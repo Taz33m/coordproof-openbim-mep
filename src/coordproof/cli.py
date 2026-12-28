@@ -643,6 +643,13 @@ def create_parser() -> argparse.ArgumentParser:
     clash_parser.add_argument("--max-results", type=int, default=10_000)
     clash_parser.add_argument("--workers", type=int, default=1)
     clash_parser.add_argument("--fail-on-clash", action="store_true")
+    compare = commands.add_parser(
+        "compare", help="track new, persistent and resolved pairs between two clash reports"
+    )
+    compare.add_argument("baseline", type=Path, help="earlier CoordProof clash JSON")
+    compare.add_argument("current", type=Path, help="later CoordProof clash JSON")
+    compare.add_argument("-o", "--output", type=Path, required=True, help="write .json or offline .html")
+    compare.add_argument("--fail-on-new", action="store_true", help="exit 1 if new pairs are present")
     return parser
 
 
@@ -658,6 +665,20 @@ def main(
     try:
         if args.command == "clash":
             return _clash(args, output, errors)
+        if args.command == "compare":
+            from .revisions import write_comparison
+
+            try:
+                summary = write_comparison(args.baseline, args.current, args.output)["summary"]
+            except (ValueError, OSError, RuntimeError) as exc:
+                print(f"coordproof compare: {exc}", file=errors)
+                return 2
+            print(
+                f"{summary['new']} new, {summary['persistent']} persistent, "
+                f"{summary['resolved']} resolved. Wrote {args.output}",
+                file=output,
+            )
+            return 1 if args.fail_on_new and summary["new"] else 0
         if args.command == "verify":
             project_id = verify_evidence(
                 args.directory, project_path=args.project, rebuild=args.rebuild

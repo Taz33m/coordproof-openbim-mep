@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Clash review · CoordProof</title><style>
+*{box-sizing:border-box}
+:root{--ink:#152c34;--muted:#53686f;--line:#d5e0df;--teal:#006a64}
+body{margin:0;background:#f5f7f6;color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main,header>div{max-width:1100px;margin:auto;padding:28px clamp(16px,4vw,42px)}
+header{background:#102f35;color:white;border-top:5px solid #5be1bc}
+header strong{letter-spacing:.1em;font-size:13px}
+header span{color:#a6d7ce;margin-left:12px}
+h1{font-size:clamp(30px,5vw,46px);letter-spacing:-.045em;margin:24px 0 4px}
+h2{font-size:18px;margin:0}
+p{margin:6px 0}
+header p{color:#d6e6e4}
+code{font:13px/1.5 ui-monospace,monospace}
+small{display:block;font-size:13px;color:var(--muted)}
+main,header{overflow-wrap:anywhere}
+nav,.tools{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+nav button{flex:1;min-width:100px;padding:12px 18px;text-align:left}
+button,input{color:var(--ink);font:inherit;background:white;border:1px solid var(--line);border-radius:8px;padding:9px 12px}
+button{cursor:pointer;font-weight:600}
+button[aria-pressed=true]{border-color:var(--teal);box-shadow:inset 0 0 0 1px var(--teal);background:#ecfbf7}
+button strong{display:block;font-size:28px;line-height:1.3}
+button:hover{border-color:var(--teal)}
+:focus-visible{outline:3px solid #2b71c1;outline-offset:3px}
+.tools{margin:26px 0 12px;justify-content:space-between}
+input{width:min(100%,340px)}
+details{background:white;border:1px solid var(--line);margin-top:8px;border-radius:8px}
+summary{cursor:pointer;padding:16px}
+summary::marker{color:var(--teal)}
+.row{display:inline-grid;width:calc(100% - 26px);vertical-align:middle;grid-template-columns:125px 1fr 1fr;align-items:center;gap:16px}
+.row b{min-width:0}
+.row small{font-weight:400;margin-top:3px}
+.badge{border-radius:4px;padding:4px 10px;font-size:13px;font-weight:650;width:fit-content}
+.new{color:#922d1b;background:#ffe6dd}
+.persistent{color:#6e4903;background:#fff0bd}
+.resolved{color:#006048;background:#d8f6e9}
+section{border-top:1px solid var(--line);padding:16px 20px}
+.compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin-bottom:16px}
+aside{color:var(--muted);margin:24px 0 10px}
+footer{margin-top:30px;font-size:14px}
+@media(max-width:700px){.compare,.row{grid-template-columns:1fr;gap:10px}nav button{min-width:42%}input{width:100%}}
+@media print{header{background:white;color:black}header p,header span{color:black}input{display:none}details{break-inside:avoid}}
+</style></head><body>
+<header><div><strong>COORDPROOF</strong><span>Revision review</span>
+<h1>Mechanical × Electrical</h1>
+<p>Collision · Baseline 3 → Current 3</p></div></header>
+<main><nav aria-label="Filter by status"><button data-filter="all" aria-pressed="true">All<strong>4</strong></button><button data-filter="new" aria-pressed="false">New<strong>1</strong></button><button data-filter="persistent" aria-pressed="false">Persistent<strong>2</strong></button><button data-filter="resolved" aria-pressed="false">Resolved<strong>1</strong></button></nav>
+<div class="tools"><h2 aria-live="polite">4 pairs</h2>
+<input type="search" placeholder="Find an element, GlobalId or pair ID" aria-label="Search pairs"></div>
+<p id="empty" hidden>No matching pairs.</p>
+<details data-status="new">
+<summary><span class="row"><span class="badge new">New</span>
+<b>Equipment_PumpSkid_01<small>Mechanical · IfcElementAssembly</small></b><b>Utility_Service_480V_001<small>Electrical · IfcElectricDistributionBoard</small></b></span></summary>
+<section><div class="compare"><div><b>Baseline</b><p>Pair absent from this report.</p></div><div><b>Current</b> · collision<p>A · Equipment_PumpSkid_01<small>XYZ in mm · 4150.0, 650.0, 400.0</small></p><p>B · Utility_Service_480V_001<small>XYZ in mm · 4150.0, 838.888889, 400.0</small></p><code>clash-5bb21f5bb4f519a9c2fedba39892e6bd</code></div></div>
+<small>A GlobalId · <code>0h9ALs6xXHD8Kf$eWFET9L</code></small>
+<small>B GlobalId · <code>20KRfja0rGo8vP_xKa054P</code></small>
+<small>Pair ID · <code>pair-4e18f84d026d3bc2c0b6e8cb57ad28be</code></small></section></details>
+<details data-status="persistent">
+<summary><span class="row"><span class="badge persistent">Persistent</span>
+<b>Equipment_PumpSkid_01<small>Mechanical · IfcElementAssembly</small></b><b>Switchboard_MSB_001<small>Electrical · IfcElectricDistributionBoard</small></b></span></summary>
+<section><div class="compare"><div><b>Baseline</b> · collision<p>A · Equipment_PumpSkid_01<small>XYZ in mm · 4200.0, 700.0, 400.0</small></p><p>B · Switchboard_MSB_001<small>XYZ in mm · 4200.0, 992.857143, 400.0</small></p><code>clash-414593547486ad7b6482301c56f6543a</code></div><div><b>Current</b> · collision<p>A · Equipment_PumpSkid_01<small>XYZ in mm · 4200.0, 700.0, 400.0</small></p><p>B · Switchboard_MSB_001<small>XYZ in mm · 4200.0, 992.857143, 400.0</small></p><code>clash-bcaedd215978a27fec2001d647c20fef</code></div></div>
+<small>A GlobalId · <code>0h9ALs6xXHD8Kf$eWFET9L</code></small>
+<small>B GlobalId · <code>1txQaXqsvKyewBy4EjvISN</code></small>
+<small>Pair ID · <code>pair-6a61055ab1aad11b7dd8f6aee21b3e91</code></small></section></details>
+<details data-status="persistent">
+<summary><span class="row"><span class="badge persistent">Persistent</span>
+<b>Equipment_AHU_01<small>Mechanical · IfcUnitaryEquipment</small></b><b>Switchboard_MSB_001<small>Electrical · IfcElectricDistributionBoard</small></b></span></summary>
+<section><div class="compare"><div><b>Baseline</b> · collision<p>A · Equipment_AHU_01<small>XYZ in mm · 1800.0, 1230.909091, 1460.0</small></p><p>B · Switchboard_MSB_001<small>XYZ in mm · 1800.0, 780.0, 1460.0</small></p><code>clash-b43f6c13c3cae8b286e965fbf7b34c1f</code></div><div><b>Current</b> · collision<p>A · Equipment_AHU_01<small>XYZ in mm · 1800.0, 1230.909091, 1460.0</small></p><p>B · Switchboard_MSB_001<small>XYZ in mm · 1800.0, 780.0, 1460.0</small></p><code>clash-9344aaba8fe62c0c706a2d3e4e5626c4</code></div></div>
+<small>A GlobalId · <code>18wZ_xw99HtutE03SjhyfW</code></small>
+<small>B GlobalId · <code>1txQaXqsvKyewBy4EjvISN</code></small>
+<small>Pair ID · <code>pair-6e1319cb0f47d5727ba8aec8d25a41d2</code></small></section></details>
+<details data-status="resolved">
+<summary><span class="row"><span class="badge resolved">Resolved</span>
+<b>Equipment_AHU_01<small>Mechanical · IfcUnitaryEquipment</small></b><b>Utility_Service_480V_001<small>Electrical · IfcElectricDistributionBoard</small></b></span></summary>
+<section><div class="compare"><div><b>Baseline</b> · collision<p>A · Equipment_AHU_01<small>XYZ in mm · 1200.0, 780.0, 1460.0</small></p><p>B · Utility_Service_480V_001<small>XYZ in mm · 1200.0, 794.444444, 1460.0</small></p><code>clash-28908877d59472c4161ff4f4edfb872c</code></div><div><b>Current</b><p>Pair absent from this report.</p></div></div>
+<small>A GlobalId · <code>18wZ_xw99HtutE03SjhyfW</code></small>
+<small>B GlobalId · <code>20KRfja0rGo8vP_xKa054P</code></small>
+<small>Pair ID · <code>pair-d47a01e41f018238edab64c1c40fa68d</code></small></section></details>
+<aside>Expand a pair to compare contact points and IDs. Resolved means the pair disappeared from the current report. Check for removed or renumbered elements before signing off.</aside>
+<footer><details><summary>Model fingerprints and test settings</summary>
+<section><p>Collision · allow_touching = False · IfcOpenShell 0.8.5</p>
+<div class="compare"><div><b>Baseline</b><p>Report SHA-256</p><code>1ec221119d31c610a5ee749566bc74e0f0e041dbf608247b09f0c348afbaf9c8</code><p>Mechanical · IFC4 · IfcUnitaryEquipment, IfcElementAssembly</p><small>Project · 0PO_PUCEDNVQb9QjhNGIIy</small><small>Model SHA-256</small><code>1c008dda548a7a2477acc1a0dc76f75cb720da193f2fa505da65b46fcd32888d</code><p>Electrical · IFC4 · IfcElectricDistributionBoard</p><small>Project · 2XSFmNqCbMsh3FM1c$bur7</small><small>Model SHA-256</small><code>1b5dd367a106dd709d08a2aadbcf874ab964405561adc1a644bb04fe2af1fff6</code></div><div><b>Current</b><p>Report SHA-256</p><code>d2ddd8834aa1ac20803d65d14f08bb5cca413b936149200cf0a7040517332a7c</code><p>Mechanical · IFC4 · IfcUnitaryEquipment, IfcElementAssembly</p><small>Project · 0PO_PUCEDNVQb9QjhNGIIy</small><small>Model SHA-256</small><code>1c008dda548a7a2477acc1a0dc76f75cb720da193f2fa505da65b46fcd32888d</code><p>Electrical · IFC4 · IfcElectricDistributionBoard</p><small>Project · 2XSFmNqCbMsh3FM1c$bur7</small><small>Model SHA-256</small><code>3fb2fc2c75ecdf742728c57befed1b7d92e8b48309edfd840a3f8a6e9920f204</code></div></div>
+</section></details></footer></main><script>
+const controls = document.querySelectorAll('nav button');
+const search = document.querySelector('input');
+const results = Array.from(document.querySelectorAll('details[data-status]'), item => ({
+  item, status: item.dataset.status, text: item.textContent.toLowerCase()
+}));
+let statusFilter = 'all';
+let pendingSearch;
+function filter() {
+  clearTimeout(pendingSearch);
+  const query = search.value.toLowerCase().trim();
+  let count = 0;
+  for (const {item, status, text} of results) {
+    const hide = (statusFilter !== 'all' && statusFilter !== status) || !text.includes(query);
+    if (item.hidden !== hide) item.hidden = hide;
+    if (!hide) count++;
+  }
+  document.querySelector('h2').textContent = count + (count === 1 ? ' pair' : ' pairs') + ' shown';
+  document.querySelector('#empty').hidden = count > 0;
+}
+for (const button of controls) {
+  button.addEventListener('click', () => {
+    statusFilter = button.dataset.filter;
+    for (const target of controls) target.setAttribute('aria-pressed', String(target === button));
+    filter();
+  });
+}
+search.addEventListener('input', () => {
+  clearTimeout(pendingSearch);
+  if (results.length > 500) pendingSearch = setTimeout(filter, 120);
+  else filter();
+});
+filter();
+</script></body></html>
