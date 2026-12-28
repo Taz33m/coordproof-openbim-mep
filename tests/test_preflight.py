@@ -100,6 +100,7 @@ def test_provenance_v2_metadata_is_enforced() -> None:
                     "ezdxf",
                     "ifcopenshell",
                     "jsonschema",
+                    "pytest",
                     "reportlab",
                 )
             },
@@ -254,6 +255,7 @@ def _valid_provenance_payload(root: Path, paths: set[str]) -> dict[str, object]:
                     "ezdxf",
                     "ifcopenshell",
                     "jsonschema",
+                    "pytest",
                     "reportlab",
                 )
             },

@@ -36,6 +36,7 @@ REQUIRED_PACKAGES = frozenset(
         "ezdxf",
         "ifcopenshell",
         "jsonschema",
+        "pytest",
         "reportlab",
     }
 )

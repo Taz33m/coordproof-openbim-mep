@@ -19,6 +19,7 @@ from provenance_contract import (
     ADDITIONAL_ARTIFACTS as ADDITIONAL_ARTIFACTS,
 )
 from provenance_contract import (
+    REQUIRED_PACKAGES,
     provenance_metadata_failures,
     required_artifact_paths,
 )
@@ -28,16 +29,7 @@ from tooling import freecad_command, openscad_command, qcad_pdf_command
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "manifest" / "build_provenance.json"
 
-PACKAGE_NAMES = (
-    "cadquery",
-    "cadquery-ocp",
-    "defusedxml",
-    "ifcopenshell",
-    "ezdxf",
-    "reportlab",
-    "Pillow",
-    "jsonschema",
-)
+PACKAGE_NAMES = tuple(sorted(REQUIRED_PACKAGES))
 VERSION_UNAVAILABLE = "version-unavailable"
 NOT_INSTALLED = "not-installed"
 NOT_PROBED = "not-probed"

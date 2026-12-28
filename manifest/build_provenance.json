@@ -78,7 +78,7 @@
     },
     "constraints-release.txt": {
       "bytes": 690,
-      "sha256": "61b12ecc518ca2aed35c4ea1c43d4180a8bd2482c69accacf2ae3adde2604718"
+      "sha256": "5a145e6787c326e85a33c19de94548a041943878faad4ed9d44e1bf452a1ad08"
     },
     "exports/step/cable_tray_overhead_001.step": {
       "bytes": 97481,
@@ -373,8 +373,8 @@
       "sha256": "832f27a9f0a261b36b670fd63c68edda950255d97fec3dda2dd67c375f46ff57"
     },
     "tools/build_provenance.py": {
-      "bytes": 7766,
-      "sha256": "0d3fd213638c252359774ffb1b01bcf3fe01a97a3a24e61c757dfa623421abb4"
+      "bytes": 7682,
+      "sha256": "1b80bdeeadcdb93dc86622d7944a574ed447999bbd65e008cabcc42e3dee389c"
     },
     "tools/desktop_artifact_contract.py": {
       "bytes": 5132,
@@ -445,8 +445,8 @@
       "sha256": "584d31edbac54a367edd018e4fc9ab4cff709bc08d8854e6a5d1fff07a8d683f"
     },
     "tools/provenance_contract.py": {
-      "bytes": 15638,
-      "sha256": "bd0a171354014e7440fde6397c94555da9c00fd43171eb58ef300ff264cf6447"
+      "bytes": 15656,
+      "sha256": "2b6efbe92dc3c74aad1b6a53b3b58674ce2aa3bea11a0d8ec7dff7464fefaba6"
     },
     "tools/reconcile_parameters.py": {
       "bytes": 63842,
@@ -507,10 +507,11 @@
       "cadquery": "2.5.2",
       "cadquery-ocp": "7.7.2",
       "defusedxml": "0.7.1",
-      "ezdxf": "1.4.4",
+      "ezdxf": "1.4.5",
       "ifcopenshell": "0.8.5",
       "jsonschema": "4.26.0",
-      "reportlab": "5.0.0"
+      "pytest": "9.2.0",
+      "reportlab": "5.2.0"
     },
     "platform": "macOS-27.0-arm64-arm-64bit",
     "python": "3.11.12"
