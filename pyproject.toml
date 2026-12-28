@@ -23,7 +23,7 @@ classifiers = [
   "Topic :: Scientific/Engineering",
 ]
 dependencies = [
-  "ifcopenshell>=0.8,<0.9",
+  "ifcopenshell>=0.8,<0.10",
   "jsonschema>=4.23,<5",
   # IfcOpenShell 0.8.x's EXPRESS rule executor imports pytest's assertion
   # rewriter at runtime. Keep this explicit while formal validation is a hard
