@@ -320,6 +320,11 @@ make test
 
 ## External IFC Clash Pilot
 
+[Reproduce the Sixty5 benchmark](benchmarks/README.md) on real IFC2X3 files.
+Testing 5,234 ventilation and 7,389 electrical segments against 354 beams
+returned four and twenty collisions respectively. Solid intersection tests
+confirmed positive overlap for all 24 reported pairs.
+
 `coordproof clash` runs a bounded A-versus-B clash set using IfcOpenShell's
 compiled geometry tree and writes deterministic, path-free JSON. Collision,
 intersection, and clearance modes are supported, with repeatable IFC-class
