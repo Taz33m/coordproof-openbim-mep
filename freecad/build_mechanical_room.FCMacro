@@ -83,6 +83,8 @@ GROUPS = {
     "clearance_zone": ("ClearanceZones", (0.20, 0.75, 0.45)),
 }
 
+PIPE_COLORS = {"System_CHWS": (0.00, 0.45, 0.85), "System_CHWR": (0.85, 0.30, 0.12)}
+
 DOC = App.newDocument("CoordProofMechanicalRoom")
 parts = []
 for item in plan["parts"]:
@@ -92,7 +94,13 @@ for item in plan["parts"]:
     add_metadata(part, item["occurrence_id"], item["type_id"], item["category"],
                  item["ifc_class"], item["role"])
     if part.ViewObject is not None:
-        part.ViewObject.ShapeColor = GROUPS[item["category"]][1]
+        color = GROUPS[item["category"]][1]
+        if item["category"] in ("flow_segment", "flow_fitting"):
+            for system in plan["systems"][item["occurrence_id"]]:
+                if system in PIPE_COLORS:
+                    color = PIPE_COLORS[system]
+                    break
+        part.ViewObject.ShapeColor = color
         if item["category"] == "clearance_zone":
             part.ViewObject.Transparency = 75
     parts.append(part)

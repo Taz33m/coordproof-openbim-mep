@@ -108,3 +108,34 @@ def test_review_ifc_checks_bore_even_when_envelope_matches(tmp_path: Path) -> No
     assert bad["format"] == "ifc_review"
     assert float(bad["max_delta_mm"]) < 1e-6
     assert "volume" in bad["diagnostic"]
+
+
+@pytest.mark.parametrize(
+    "project_names", [[], ["Unrelated"], ["Unrelated", "Project_CoordProof_MechanicalRoom"]]
+)
+def test_ifc_export_rejects_missing_unrelated_or_multiple_projects(monkeypatch, project_names):
+    import runpy
+    import sys
+    from types import SimpleNamespace
+
+    parts = [SimpleNamespace(TypeId="Part::Feature", Shape=object())]
+    projects = [
+        SimpleNamespace(IfcType="Project", TypeId="App::DocumentObjectGroup", Label=name)
+        for name in project_names
+    ]
+    document = SimpleNamespace(Objects=projects + parts)
+    fake = SimpleNamespace(ActiveDocument=document, getResourceDir=lambda: str(ROOT))
+    monkeypatch.delenv("COORDPROOF_FREECAD_BIM_PATH", raising=False)
+    monkeypatch.setattr(sys, "path", sys.path.copy())
+    monkeypatch.setitem(sys.modules, "FreeCAD", fake)
+    monkeypatch.setitem(sys.modules, "exportIFC", SimpleNamespace())
+    with pytest.raises(RuntimeError, match="Expected exactly one FreeCAD project"):
+        runpy.run_path(str(ROOT / "freecad" / "export_bim_ifc.FCMacro"))
+
+
+def test_freecad_plan_retains_pipe_systems_for_review_colors():
+    from freecad_projection import build_plan
+
+    systems = build_plan(PROJECT)["systems"]
+    assert systems["pipe_supply_001"] == ("System_CHWS",)
+    assert systems["pipe_return_001"] == ("System_CHWR",)

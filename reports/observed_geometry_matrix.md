@@ -336,7 +336,9 @@ engineering performance, or code compliance.
 ## Explicit Boundary
 
 The two FCStd files, assembly STEP and review IFC each contain 39 placed
-occurrences and 22 illustrative details. Each leaf is checked for identity,
-bounds, solid validity and volume. The space is a hierarchy node in FreeCAD.
+occurrences and 22 illustrative details. All four files are matched by label
+and checked for bounds, solid validity and volume. Only FCStd adds checks
+for occurrence ID, type ID and role. STEP and review IFC labels alone cannot
+distinguish geometrically identical parts. The space is a FreeCAD hierarchy node.
 The STEP assembly row compares the union of the measured parts, including
 the sleeve projection beyond the room. Detail rows use their parent ID.

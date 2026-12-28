@@ -183,8 +183,9 @@ review solids, including the clearance envelope. A single south wall retains
 both jambs and the lintel around a door-sized opening. Twenty-two additional
 parts, including tray rungs, are review details with explicit parent IDs.
 The STEP exporter writes only leaf shapes to avoid duplicating solids through
-the BIM hierarchy. For round parts the exporter reads the circular edges
-from the native file and encodes IFC solid or hollow sweeps. It rejects any
+the BIM hierarchy. After FreeCAD exports its review IFC, the IFC post-processor
+`preserve_round_profiles` reads circular edges from the native file and writes
+solid or hollow IFC sweeps. It rejects any
 shape whose measured volume disagrees with the proposed sweep.
 
 Before publication FreeCAD reopens both documents and the STEP. The portable

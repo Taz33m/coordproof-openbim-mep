@@ -173,12 +173,12 @@
       "sha256": "c0cf3c0a457d26f876e8b151c918b2bc3cede1c85d759eb234bcf5bd1ae93df8"
     },
     "freecad/build_mechanical_room.FCMacro": {
-      "bytes": 5376,
-      "sha256": "4f3db1378b5b9e664653826c2acd73a2670f73937c2c94c5e770d11d0a698410"
+      "bytes": 5731,
+      "sha256": "5484bf9731b6ccd62fa6ec8f5ba2a0e5ad9357b6055f0fc6154fccf1fa7305b6"
     },
     "freecad/export_bim_ifc.FCMacro": {
-      "bytes": 2125,
-      "sha256": "dc12adf666212354b9e5d1606a2660190a0f89b619d931d097d68d5a9f0ae834"
+      "bytes": 2439,
+      "sha256": "42a47c2eab21ca7e1e6db5e73516f9f8cc20c424146e6dc25db8e53dc1acdddc"
     },
     "freecad/mechanical_room.FCStd": {
       "bytes": 54417,
@@ -293,8 +293,8 @@
       "sha256": "e2e71430c6101d057f63dff195ef6c6cd759ea6b878fc4f00a6dd94a3c2e13e4"
     },
     "reports/observed_geometry_matrix.md": {
-      "bytes": 37679,
-      "sha256": "d58271b5738cb804f1452f9ee3374c99f2e3f96bab38e62b31344f08e1f6e327"
+      "bytes": 37836,
+      "sha256": "863d375de9af07f1a074605fa43fcb2c8016c715683fcdf957f8a942bff96f46"
     },
     "reports/parameter_reconciliation.csv": {
       "bytes": 23590,
@@ -401,8 +401,8 @@
       "sha256": "511d07174dd50fe98866aabd808c9d30136f2345ffee9f3f72376eac981988ae"
     },
     "tools/freecad_projection.py": {
-      "bytes": 7362,
-      "sha256": "3cc82c2eaefd5cf82cffb7c229031ffabc52e7449dd20aa38404bb671b5eb55e"
+      "bytes": 7449,
+      "sha256": "dddfa63966adffa1eae33e38694e49d5298febfce17befc8ececaeb10d8472e0"
     },
     "tools/generate_coordination_reports.py": {
       "bytes": 10546,
@@ -421,8 +421,8 @@
       "sha256": "e7069e7b2b011fc7efdc583d2441af1dd692f24df0f4ac965aab0723c0e96738"
     },
     "tools/generate_observed_geometry_matrix.py": {
-      "bytes": 41566,
-      "sha256": "dc548f0f1eb91b59c7a78afc67ebf5e2bfc1050fd9fb75c614d9d72ea8839f64"
+      "bytes": 41753,
+      "sha256": "06ab74b654bde2646e93771c168fd21daf87729ba82b4012e416ca1ce0fd028c"
     },
     "tools/generate_openscad_exports.py": {
       "bytes": 5067,

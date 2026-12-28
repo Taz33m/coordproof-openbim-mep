@@ -193,6 +193,7 @@ def project_parts(project: ProjectSpec) -> list[PartSpec]:
 
 def build_plan(project: ProjectSpec) -> dict:
     return {
+        "systems": {item.occurrence_id: item.systems for item in project.occurrences},
         "spatial": asdict(project.spatial),
         "parts": [asdict(part) for part in project_parts(project)],
     }

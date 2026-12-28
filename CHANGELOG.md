@@ -3,6 +3,8 @@
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and uses semantic versioning for source and evidence-contract releases.
 
+## [Unreleased]
+
 ## [0.3.0] - 2026-12-28
 
 ### Security
@@ -122,5 +124,6 @@ and uses semantic versioning for source and evidence-contract releases.
 - The development test range starts at pytest 9.0.3, which fixes
   CVE-2025-71176 temporary-directory handling on UNIX.
 
-[Unreleased]: https://github.com/Taz33m/coordproof-openbim-mep/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/Taz33m/coordproof-openbim-mep/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/Taz33m/coordproof-openbim-mep/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Taz33m/coordproof-openbim-mep/releases/tag/v0.2.0
