@@ -12,6 +12,19 @@ from pathlib import Path
 MANIFEST = "build-manifest.json"
 
 
+def check_options(executable: Path):
+    version = (Path(__file__).resolve().parents[1] / "VERSION").read_text().strip()
+    for flag in ("--help", "-h", "--version"):
+        result = subprocess.run(
+            [executable, flag], check=True, timeout=15, text=True, capture_output=True
+        )
+        if flag == "--version":
+            if result.stdout.strip() != f"coordproof-verify {version}":
+                raise RuntimeError(f"unexpected verifier version {result!r}")
+        elif "Usage: coordproof-verify DIRECTORY" not in result.stdout:
+            raise RuntimeError(f"unexpected verifier usage {result!r}")
+
+
 def check(executable: Path, source: Path):
     def snapshot(folder):
         result = {}
@@ -48,6 +61,7 @@ def check(executable: Path, source: Path):
         original = manifest.read_bytes()
         digest = hashlib.sha256(original).hexdigest()
         invoke(directory, succeeds=True)
+        # Informational flags must not silently skip an accompanying delivery.
         invoke("--help", directory)
         invoke("--version", directory)
         invoke(directory, "--manifest-sha256", digest, succeeds=True)
@@ -152,5 +166,7 @@ def check(executable: Path, source: Path):
 if __name__ == "__main__":
     if len(sys.argv) < 3:
         raise SystemExit("Usage: check_deliveries.py BINARY BUNDLE [BUNDLE ...]")
+    binary = Path(sys.argv[1]).resolve()
+    check_options(binary)
     for folder in sys.argv[2:]:
-        check(Path(sys.argv[1]).resolve(), Path(folder).resolve())
+        check(binary, Path(folder).resolve())

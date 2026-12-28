@@ -40,10 +40,13 @@ build/rust/release/coordproof-verify build/electrical --manifest-sha256 "$EXPECT
 - An unsigned manifest can be replaced together with its files. A trusted
   manifest digest detects such changes. Its trust depends on how it arrived.
 
-For complete validation and reproduction, use
-`coordproof verify build/electrical --project examples/electrical_room/electrical_room.project.json --rebuild` with
-the generating Python toolchain and timestamp. The Python command also
-validates ProjectSpec semantics and canonical JSON.
+For complete validation, use the Python CLI with the matching approved
+ProjectSpec, generating toolchain and timestamp. It also validates ProjectSpec
+semantics and canonical JSON. For the electrical sample only, run
+
+```sh
+.venv/bin/coordproof verify build/electrical --project examples/electrical_room/electrical_room.project.json --rebuild
+```
 
 ## Tests
 

@@ -6,7 +6,9 @@ explicitly says otherwise.
 
 The standalone verifier links Rust packages listed in
 [`verifier/Cargo.lock`](verifier/Cargo.lock). The direct dependencies declare
-the following SPDX license expressions in the locked crate metadata.
+the following SPDX license expressions in their crates.io package manifests.
+Run `cargo metadata --locked --format-version 1 --manifest-path verifier/Cargo.toml`
+and inspect each package's `license` field to check the versions listed here.
 
 | Crate | License expression |
 | --- | --- |
