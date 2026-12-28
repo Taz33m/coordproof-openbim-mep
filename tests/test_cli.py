@@ -3,7 +3,6 @@ from __future__ import annotations
 import hashlib
 import io
 import json
-import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -13,14 +12,10 @@ import pytest
 from ifcopenshell.util.element import get_psets
 from jsonschema import Draft202012Validator
 
-ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / "src"
-if str(SRC) not in sys.path:
-    sys.path.insert(0, str(SRC))
-
 from coordproof import cli
 from coordproof.cli import EVIDENCE_FILENAMES, MANIFEST_FILENAME, main
 
+ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "spec" / "mechanical_room.project.json"
 
 
@@ -118,6 +113,30 @@ def test_evidence_build_is_deterministic_and_self_verifying(tmp_path: Path) -> N
     assert "project.normalized.json" in (first / "ifc-entity-summary.md").read_text(
         encoding="utf-8"
     )
+
+
+@pytest.mark.parametrize(
+    ("source", "released_project_guid"),
+    [
+        (SOURCE, "0imiOQ7VzJWReNBxRAnTzs"),
+        (
+            ROOT / "examples/electrical_room/electrical_room.project.json",
+            "2XSFmNqCbMsh3FM1c$bur7",
+        ),
+    ],
+)
+def test_evidence_rebuilds_from_its_own_normalized_source(
+    source: Path, released_project_guid: str, tmp_path: Path
+) -> None:
+    original = cli.build_evidence(source, tmp_path / "original")
+    rebuilt = cli.build_evidence(original / "project.normalized.json", tmp_path / "rebuilt")
+
+    # Preserve the portable identities from the two published v0.2.0 archives.
+    model = ifcopenshell.open(original / "project.ifc")
+    assert model.by_type("IfcProject")[0].GlobalId == released_project_guid
+    assert "project.normalized.json" in (original / "ifc-entity-summary.md").read_text()
+    for name in cli.EVIDENCE_PACKAGE_FILENAMES:
+        assert (original / name).read_bytes() == (rebuilt / name).read_bytes(), name
 
 
 def test_electrical_example_builds_a_formally_valid_ifc(tmp_path: Path) -> None:

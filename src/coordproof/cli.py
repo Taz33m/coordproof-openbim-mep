@@ -22,16 +22,14 @@ from types import ModuleType
 from typing import Any, TextIO
 
 from . import __version__
-
-EVIDENCE_FILENAMES = (
-    "project.normalized.json",
-    "project-summary.json",
-    "project.ifc",
-    "ifc-entity-summary.md",
-    "openbim-semantic-inventory.csv",
+from .evidence import (
+    EVIDENCE_FILENAMES,
+    EVIDENCE_PACKAGE_FILENAMES,
+    MANIFEST_FILENAME,
+    NORMALIZED,
+    check_artifacts,
 )
-MANIFEST_FILENAME = "build-manifest.json"
-EVIDENCE_PACKAGE_FILENAMES = frozenset((*EVIDENCE_FILENAMES, MANIFEST_FILENAME))
+
 _SECURE_PUBLICATION_SUPPORTED = (
     os.name == "posix"
     and all(
@@ -107,11 +105,12 @@ def _load_project(path: Path) -> Any:
         raise ProjectValidationError(str(exc)) from exc
 
 
+def _json_bytes(payload: object) -> bytes:
+    return (json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode()
+
+
 def _write_json(path: Path, payload: object) -> None:
-    path.write_text(
-        json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
-        encoding="utf-8",
-    )
+    path.write_bytes(_json_bytes(payload))
 
 
 def _sha256(path: Path) -> str:
@@ -163,8 +162,7 @@ def _project_snapshot(project_path: Path) -> tuple[Any, object]:
             message = str(exc).replace(str(snapshot), str(project_path))
             raise ProjectValidationError(message) from exc
 
-    # Keep diagnostics and project-scoped canonical identity tied to the selected
-    # path while every generated value continues to come from the frozen bytes.
+    # Keep diagnostics tied to the selected path, even after the snapshot expires.
     project = replace(project, source_path=project_path)
     normalized_payload = json.loads(source.decode("utf-8"))
     normalized_payload["$schema"] = _project_schema_id()
@@ -245,16 +243,16 @@ def _secure_publication_supported() -> bool:
     return _SECURE_PUBLICATION_SUPPORTED
 
 
-def _open_pinned_output_directory(output: Path) -> int:
-    """Securely create and open *output* without following path components."""
+def _open_pinned_directory(directory: Path, *, create: bool) -> int:
+    """Open a bundle without following links. Only publication may create it."""
 
     if not _secure_publication_supported():
         raise CLIError(
-            "secure evidence publication requires POSIX directory-handle support; "
-            "this platform is not yet certified for evidence builds"
+            "evidence access requires POSIX directory-handle support; "
+            "this platform is not yet certified for evidence builds or verification"
         )
 
-    absolute = _absolute_lexical_path(output)
+    absolute = _absolute_lexical_path(directory)
     flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
     if hasattr(os, "O_CLOEXEC"):
         flags |= os.O_CLOEXEC
@@ -266,11 +264,13 @@ def _open_pinned_output_directory(output: Path) -> int:
             try:
                 next_fd = os.open(component, flags, dir_fd=current_fd)
             except FileNotFoundError:
+                if not create:
+                    raise CLIError(f"evidence directory does not exist: {directory}") from None
                 os.mkdir(component, mode=0o755, dir_fd=current_fd)
                 next_fd = os.open(component, flags, dir_fd=current_fd)
             except OSError as exc:
                 raise CLIError(
-                    "refusing to publish through a non-directory or linked path "
+                    "refusing to access a non-directory or linked path "
                     f"component: {current_path}"
                 ) from exc
             os.close(current_fd)
@@ -339,7 +339,7 @@ def _copy_to_pinned_temporary(stage_file: Path, output_fd: int) -> str:
 
 def _publish(stage: Path, output: Path) -> None:
     _preflight_evidence_output(output)
-    output_fd = _open_pinned_output_directory(output)
+    output_fd = _open_pinned_directory(output, create=True)
     temporary_names: dict[str, str] = {}
     try:
         _preflight_pinned_output(output_fd, output)
@@ -384,6 +384,25 @@ def _publish(stage: Path, output: Path) -> None:
             os.close(output_fd)
 
 
+def _render_evidence(stage: Path, project: Any) -> None:
+    """Generate the four derived artifacts from the staged normalized contract."""
+
+    _write_json(stage / "project-summary.json", project.summary())
+    openbim_core = _legacy_module("openbim_core")
+    model = openbim_core.build_openbim_model(project)
+    _validate_ifc_model(model)
+    openbim_core.write_openbim_outputs(
+        model,
+        ifc_path=stage / "project.ifc",
+        summary_path=stage / "ifc-entity-summary.md",
+        inventory_path=stage / "openbim-semantic-inventory.csv",
+        project_spec=project,
+        patch_bim_map=False,
+        ifc_display_path="project.ifc",
+        project_source_label=NORMALIZED,
+    )
+
+
 def build_evidence(project_path: Path, output: Path | None = None) -> Path:
     project_path = project_path.expanduser().resolve()
     project, normalized_payload = _project_snapshot(project_path)
@@ -399,25 +418,54 @@ def build_evidence(project_path: Path, output: Path | None = None) -> Path:
         prefix=".coordproof-stage-",
     ) as temporary_directory:
         stage = Path(temporary_directory)
-        _write_json(stage / "project.normalized.json", normalized_payload)
-        _write_json(stage / "project-summary.json", project.summary())
-
-        openbim_core = _legacy_module("openbim_core")
-        model = openbim_core.build_openbim_model(project)
-        _validate_ifc_model(model)
-        openbim_core.write_openbim_outputs(
-            model,
-            ifc_path=stage / "project.ifc",
-            summary_path=stage / "ifc-entity-summary.md",
-            inventory_path=stage / "openbim-semantic-inventory.csv",
-            project_spec=project,
-            patch_bim_map=False,
-            ifc_display_path="project.ifc",
-            project_source_label="project.normalized.json",
-        )
+        normalized = stage / NORMALIZED
+        _write_json(normalized, normalized_payload)
+        # Property order affects IFC entity numbering. Using the published bytes
+        # also keeps the checkout-only legacy GUID namespace out of this profile.
+        project = _load_project(normalized)
+        _render_evidence(stage, project)
         _write_json(stage / MANIFEST_FILENAME, _manifest(project, stage))
         _publish(stage, lexical_output)
     return resolved_output
+
+
+def verify_evidence(
+    directory: Path, *, project_path: Path | None = None, rebuild: bool = False
+) -> str:
+    """Check a v1 bundle and optionally reproduce its contents in private staging."""
+
+    with tempfile.TemporaryDirectory(prefix="coordproof-verify-") as temporary:
+        stage = Path(temporary)
+        bundle_fd = _open_pinned_directory(directory.expanduser(), create=False)
+        try:
+            project_id, digests = check_artifacts(bundle_fd, stage)
+        finally:
+            os.close(bundle_fd)
+
+        project, normalized = _project_snapshot(stage / NORMALIZED)
+        if project.project.project_id != project_id:
+            raise CLIError(f"manifest project_id disagrees with {NORMALIZED}")
+        canonical = _json_bytes(normalized)
+        if hashlib.sha256(canonical).hexdigest() != digests[NORMALIZED]:
+            raise CLIError(f"{NORMALIZED} is not in canonical form")
+        summary_hash = hashlib.sha256(_json_bytes(project.summary())).hexdigest()
+        if summary_hash != digests["project-summary.json"]:
+            raise CLIError(f"project-summary.json disagrees with {NORMALIZED}")
+        if project_path is not None:
+            _, expected = _project_snapshot(project_path.expanduser().resolve())
+            if _json_bytes(expected) != canonical:
+                raise CLIError(f"{NORMALIZED} differs from the supplied ProjectSpec")
+        if rebuild:
+            _render_evidence(stage, project)
+            changed = [
+                name for name in EVIDENCE_FILENAMES if _sha256(stage / name) != digests[name]
+            ]
+            if changed:
+                raise CLIError(
+                    f"rebuild differs for {', '.join(changed)}. "
+                    "Check the generator version, IfcOpenShell version and SOURCE_DATE_EPOCH."
+                )
+        return project_id
 
 
 def _canonical_checkout(project_path: Path) -> Path | None:
@@ -526,7 +574,7 @@ def _clash(args: argparse.Namespace, stdout: TextIO, stderr: TextIO) -> int:
 def create_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="coordproof",
-        description="Validate and build deterministic CoordProof ProjectSpec evidence.",
+        description="Build and verify deterministic CoordProof ProjectSpec evidence.",
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -553,6 +601,19 @@ def create_parser() -> argparse.ArgumentParser:
         "--output",
         type=Path,
         help="evidence output directory (default: ./build/<project-id>)",
+    )
+
+    verify_parser = commands.add_parser("verify", help="check a six-file evidence directory")
+    verify_parser.add_argument(
+        "directory", type=Path, help="directory containing build-manifest.json"
+    )
+    verify_parser.add_argument(
+        "--project", type=Path, help="compare the bundled contract with a source ProjectSpec"
+    )
+    verify_parser.add_argument(
+        "--rebuild",
+        action="store_true",
+        help="regenerate the evidence privately and require byte-identical artifacts",
     )
 
     clash_parser = commands.add_parser(
@@ -597,6 +658,17 @@ def main(
     try:
         if args.command == "clash":
             return _clash(args, output, errors)
+        if args.command == "verify":
+            project_id = verify_evidence(
+                args.directory, project_path=args.project, rebuild=args.rebuild
+            )
+            checks = ["5 artifact hashes", "ProjectSpec", "summary"]
+            if args.project is not None:
+                checks.append("source match")
+            if args.rebuild:
+                checks.append("byte-identical rebuild")
+            print(f"Verified {project_id}: {', '.join(checks)}", file=output)
+            return 0
         project_path = args.project.expanduser().resolve()
         if args.command == "validate":
             return _validate(project_path, output)

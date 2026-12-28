@@ -22,6 +22,7 @@ versioned class, geometry, and port-host contract:
 .venv/bin/coordproof validate PROJECT.json
 .venv/bin/coordproof summary PROJECT.json
 .venv/bin/coordproof build PROJECT.json --output build/project-evidence
+.venv/bin/coordproof verify build/project-evidence --project PROJECT.json --rebuild
 ```
 
 The `evidence` build publishes a normalized ProjectSpec, JSON summary, IFC,
@@ -38,6 +39,37 @@ mechanical-room builds. They can be requested with `--profile core` or
 `--profile full` for `spec/mechanical_room.project.json` from a source checkout,
 but noncanonical ProjectSpec files must use the `evidence` profile until the CAD,
 drawing, and report adapters are generalized.
+
+### Verify a delivery
+
+Use an unpacked, dedicated evidence directory on a supported POSIX filesystem.
+Verification opens the directory read-only and rejects missing files, extra
+entries, symlinks, and non-regular files. Choose checks based on the question
+you need to answer.
+
+| Question | Command |
+| --- | --- |
+| Did the five artifacts arrive intact according to their manifest? | `coordproof verify BUNDLE` |
+| Does the contract match the revision I approved? | `coordproof verify BUNDLE --project APPROVED.json` |
+| Can I reproduce the IFC, reports and inventory from that revision? | `coordproof verify BUNDLE --project APPROVED.json --rebuild` |
+
+The basic check also validates the normalized ProjectSpec, its schema ID, the
+manifest project ID and the inventory counts in `project-summary.json`. Anyone
+who can replace the files could also replace their manifest. Use an independent
+copy of the approved contract and both flags for a delivery review.
+
+The rebuild runs in temporary storage. Use the same CoordProof and IfcOpenShell
+versions and `SOURCE_DATE_EPOCH` as the producer (default `0`). Even a different
+IFC header timestamp will fail the byte comparison. The manifest records the
+generator version separately and is excluded from the five artifact hashes.
+
+The two published v0.2.0 archives pass the basic and source checks. Their IFC
+property order followed the original JSON input, so a normalized rebuild with
+the current generator reports a difference in `project.ifc`. To establish a new
+baseline, build into a **separate directory** from the approved ProjectSpec,
+then verify that directory with both flags. Portable evidence always uses
+project-scoped IFC GlobalIds, matching the installed v0.2.0 CLI. The tracked
+mechanical-room model under `bim/` retains its original reference identities.
 
 ## 1. Validate the Project Contract
 

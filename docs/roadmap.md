@@ -1,5 +1,12 @@
 # Roadmap
 
+## In development
+
+- Rebuild portable IFC evidence from the published normalized contract with
+  consistent project-scoped identities across installed and checkout builds.
+- Check a delivered bundle with `coordproof verify`, optionally matching an
+  independent source contract and reproducing the five artifacts byte for byte.
+
 ## Current release: installable evidence builder and trustworthy reference package
 
 - Installable `coordproof validate`, `summary`, `build`, and `clash` commands

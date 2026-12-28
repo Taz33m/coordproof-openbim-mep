@@ -33,7 +33,8 @@ occurrences, deliverable artifacts, systems, ports, connections, and required
 coverage. [`spec/project.schema.json`](spec/project.schema.json) and semantic
 validation in [`tools/project_spec.py`](tools/project_spec.py) reject invalid or
 dangling declarations before generators run. The installable `coordproof` CLI
-validates, summarizes, and builds generic ProjectSpec files; the independent
+validates, summarizes, and builds generic ProjectSpec files and verifies the
+resulting bundles. The independent
 [`examples/electrical_room/`](examples/electrical_room/) contract exercises that
 path without adding a second loader or project-specific generator.
 
@@ -108,7 +109,7 @@ The package connects geometry, drawings, IFC semantics, reports, and QA outputs 
 
 ```mermaid
 flowchart LR
-    P["ProjectSpec v1<br/>types + occurrences + systems + ports"] --> CLI["coordproof CLI<br/>validate + summary + build"]
+    P["ProjectSpec v1<br/>types + occurrences + systems + ports"] --> CLI["coordproof CLI<br/>validate + summary + build + verify"]
     CLI --> L["Schema + semantic validation"]
     P --> R["Reconciliation contract<br/>selectors + safe relations"]
     L --> A["openbim_core.py<br/>placed-occurrence projection"]
@@ -200,6 +201,8 @@ python3.11 -m venv .venv
 .venv/bin/coordproof summary examples/electrical_room/electrical_room.project.json
 .venv/bin/coordproof build examples/electrical_room/electrical_room.project.json \
   --output build/electrical-room-evidence
+.venv/bin/coordproof verify build/electrical-room-evidence \
+  --project examples/electrical_room/electrical_room.project.json --rebuild
 ```
 
 The default `evidence` profile publishes exactly six deterministic files into
@@ -225,6 +228,24 @@ gate, so pytest is an explicit base dependency rather than a hidden assumption.
 `--profile core` and `--profile full` invoke the canonical
 mechanical-room pipeline and are intentionally unavailable for arbitrary
 ProjectSpec paths today.
+
+### Check a delivered bundle
+
+Run `coordproof verify DIRECTORY` to check the exact six-file layout, all five
+artifact sizes and SHA-256 digests, the normalized ProjectSpec and its summary.
+The directory stays read-only. A mismatch returns a nonzero exit code and names
+the failing check.
+
+Use `--project FILE` to compare with a trusted source contract. Add `--rebuild`
+to regenerate the outputs in a temporary directory, run formal IFC validation
+and compare bytes. The electrical example above prints
+
+```text
+Verified coordproof_electrical_room: 5 artifact hashes, ProjectSpec, summary, source match, byte-identical rebuild
+```
+
+The manifest is unsigned. See the [verification workflow](docs/workflow.md#verify-a-delivery)
+for toolchain requirements and how to check v0.2.0 archives.
 
 ## Reproduction of the Reference Package
 

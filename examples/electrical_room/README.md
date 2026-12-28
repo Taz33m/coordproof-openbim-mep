@@ -24,6 +24,8 @@ From the repository root:
 .venv/bin/coordproof summary examples/electrical_room/electrical_room.project.json
 .venv/bin/coordproof build examples/electrical_room/electrical_room.project.json \
   --output build/electrical-room-evidence
+.venv/bin/coordproof verify build/electrical-room-evidence \
+  --project examples/electrical_room/electrical_room.project.json --rebuild
 .venv/bin/pytest tests/test_electrical_room_example.py
 ~~~
 
