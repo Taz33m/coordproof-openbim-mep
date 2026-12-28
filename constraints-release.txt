@@ -8,9 +8,9 @@ cadquery==2.5.2
 cadquery-ocp==7.7.2
 defusedxml==0.7.1
 ifcopenshell==0.8.5
-ezdxf==1.4.4
-reportlab==5.0.0
+ezdxf==1.4.5
+reportlab==5.2.0
 # requirements.txt selects the checksum-pinned source for this development build.
 Pillow==13.1.0.dev0
 jsonschema==4.26.0
-pytest==9.1.1
+pytest==9.2.0

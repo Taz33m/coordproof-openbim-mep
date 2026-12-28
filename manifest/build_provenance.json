@@ -78,7 +78,7 @@
     },
     "constraints-release.txt": {
       "bytes": 690,
-      "sha256": "61b12ecc518ca2aed35c4ea1c43d4180a8bd2482c69accacf2ae3adde2604718"
+      "sha256": "5a145e6787c326e85a33c19de94548a041943878faad4ed9d44e1bf452a1ad08"
     },
     "exports/step/cable_tray_overhead_001.step": {
       "bytes": 97481,
@@ -507,10 +507,10 @@
       "cadquery": "2.5.2",
       "cadquery-ocp": "7.7.2",
       "defusedxml": "0.7.1",
-      "ezdxf": "1.4.4",
+      "ezdxf": "1.4.5",
       "ifcopenshell": "0.8.5",
       "jsonschema": "4.26.0",
-      "reportlab": "5.0.0"
+      "reportlab": "5.2.0"
     },
     "platform": "macOS-27.0-arm64-arm-64bit",
     "python": "3.11.12"
