@@ -36,7 +36,7 @@ full = [
   "defusedxml>=0.7,<1",
   "ezdxf>=1.4,<2",
   "reportlab>=4.2,<6",
-  "Pillow>=9,<13",
+  "Pillow @ https://github.com/python-pillow/Pillow/archive/f1d7ae17507a9131ee5f7599dd045a6ef4d40e08.tar.gz#sha256=df52016021bf423b62e56a09d5feb303d3ff429c320df4b2dbe7dff6bff25e05",
 ]
 bcf = [
   "bcf-client>=0.8,<0.9",
@@ -47,7 +47,7 @@ dev = [
   "defusedxml>=0.7,<1",
   "ezdxf>=1.4,<2",
   "reportlab>=4.2,<6",
-  "Pillow>=9,<13",
+  "Pillow @ https://github.com/python-pillow/Pillow/archive/f1d7ae17507a9131ee5f7599dd045a6ef4d40e08.tar.gz#sha256=df52016021bf423b62e56a09d5feb303d3ff429c320df4b2dbe7dff6bff25e05",
   "pytest>=9.0.3,<10",
   "pytest-cov>=5,<8",
   "ruff>=0.9,<1",

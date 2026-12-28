@@ -5,6 +5,13 @@ and uses semantic versioning for source and evidence-contract releases.
 
 ## [Unreleased]
 
+### Security
+
+- Pin a checksum-verified Pillow revision containing the 13.0.0 fixes and
+  [the upstream ImageMath fix](https://github.com/python-pillow/Pillow/pull/10641)
+  across the review toolchain and both optional CAD dependency sets.
+  CI builds the source and renders all eight review images.
+
 ### Added
 
 - `coordproof verify DIRECTORY` checks v1 evidence bundles in place. Use
