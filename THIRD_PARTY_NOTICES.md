@@ -4,6 +4,14 @@ CoordProof calls or imports the following projects. Their own licenses govern
 their code; they are not bundled or relicensed by CoordProof unless a release
 explicitly says otherwise.
 
+The standalone verifier links Rust packages listed in
+[`verifier/Cargo.lock`](verifier/Cargo.lock). Its direct dependencies include
+[Rustix](https://github.com/bytecodealliance/rustix),
+[Serde](https://github.com/serde-rs/serde),
+[serde_json](https://github.com/serde-rs/json), and
+[RustCrypto SHA-2](https://github.com/RustCrypto/hashes/tree/master/sha2).
+Their licenses are independent of the Python distribution.
+
 | Project | Role | License/source |
 | --- | --- | --- |
 | IfcOpenShell | IFC4 generation and inspection | LGPL-3.0-or-later; <https://ifcopenshell.org/> |

@@ -229,6 +229,20 @@ gate, so pytest is an explicit base dependency rather than a hidden assumption.
 mechanical-room pipeline and are intentionally unavailable for arbitrary
 ProjectSpec paths today.
 
+### Verify a delivery without installing Python
+
+The [standalone verifier](verifier/README.md) checks six-file inventories,
+hashes, byte counts, project identity and summary counts on Linux and macOS.
+It works offline. Supply a manifest digest from a trusted source to detect a
+delivery replaced along with its manifest.
+
+```sh
+cargo build --locked --release --manifest-path verifier/Cargo.toml --target-dir build/rust
+build/rust/release/coordproof-verify build/electrical-room-evidence
+```
+
+Use the Python CLI below for ProjectSpec semantics and IFC reproduction.
+
 ### Check a delivered bundle
 
 Run `coordproof verify DIRECTORY` to check the exact six-file layout, all five
