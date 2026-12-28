@@ -185,3 +185,14 @@ def test_invalid_full_provenance_is_not_published(
         provenance.main()
 
     assert output.read_bytes() == b"last-known-good\n"
+
+
+def test_all_release_pins_are_tracked_in_provenance() -> None:
+    constraints = provenance.ROOT / "constraints-release.txt"
+    pinned = {
+        line.split("==", 1)[0].strip()
+        for line in constraints.read_text().splitlines()
+        if "==" in line and not line.startswith("#")
+    }
+    assert "pytest" in pinned
+    assert pinned == set(provenance.PACKAGE_NAMES)
