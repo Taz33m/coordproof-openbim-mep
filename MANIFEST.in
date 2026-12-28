@@ -1,0 +1,2 @@
+# The development suite uses full-checkout CAD files and integration fixtures.
+prune tests

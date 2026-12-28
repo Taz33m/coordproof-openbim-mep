@@ -14,6 +14,10 @@ This repository also carries a deeper mechanical-room reference
 package with FreeCAD review models, QCAD DXF/PDF drawings, STEP/STL CAD exports,
 asset manifests, coordination reports, and automated validation.
 
+[Download CoordProof 1.0.0](https://github.com/Taz33m/coordproof-openbim-mep/releases/tag/v1.0.0)
+· [Verify the sample deliveries](docs/release.md)
+· [Review real IFC benchmarks](benchmarks/README.md)
+
 <p align="center">
   <a href="https://youtu.be/4Ww1gH0GFy8">
     <img src="https://img.youtube.com/vi/4Ww1gH0GFy8/maxresdefault.jpg" alt="CoordProof video overview thumbnail" width="920">
@@ -232,6 +236,10 @@ mechanical-room pipeline and are intentionally unavailable for arbitrary
 ProjectSpec paths today.
 
 ### Verify a delivery without installing Python
+
+Download the archive for Apple Silicon or Linux x86-64 and follow the
+[checksum and extraction steps](docs/release.md#check-the-downloads).
+Run the extracted executable directly or build it from source as shown below.
 
 The [standalone verifier](verifier/README.md) checks six-file inventories,
 hashes, byte counts, project identity and summary counts on Linux and macOS.

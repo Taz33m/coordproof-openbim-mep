@@ -5,6 +5,19 @@ and uses semantic versioning for source and evidence-contract releases.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-28
+
+### Added
+
+- Publish the Python CLI, source distribution, pinned portable runtime,
+  electrical and mechanical samples and standalone verifiers for Apple
+  Silicon and Linux x86-64 with a SHA-256 inventory.
+- Check the installed wheel outside the repository, compare it with a
+  wheel rebuilt from source, reproduce both deliveries and exercise the
+  unpacked native binaries on intact and altered copies in CI.
+- Define [v1 compatibility and upgrade checks](docs/release.md) for
+  ProjectSpec, six-file evidence and both verification tools.
+
 ## [0.6.0] - 2026-12-28
 
 ### Added
@@ -148,7 +161,8 @@ and uses semantic versioning for source and evidence-contract releases.
 - The development test range starts at pytest 9.0.3, which fixes
   CVE-2025-71176 temporary-directory handling on UNIX.
 
-[Unreleased]: https://github.com/Taz33m/coordproof-openbim-mep/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/Taz33m/coordproof-openbim-mep/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/Taz33m/coordproof-openbim-mep/compare/v0.6.0...v1.0.0
 [0.6.0]: https://github.com/Taz33m/coordproof-openbim-mep/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/Taz33m/coordproof-openbim-mep/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Taz33m/coordproof-openbim-mep/compare/v0.3.0...v0.4.0

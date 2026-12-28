@@ -1,13 +1,23 @@
 # Roadmap
 
-## Path to v1.0
+## Delivered through v1.0
 
-- 0.3 brings the reference exports and portable delivery checks together.
-- 0.4 measures time, memory and correctness on larger, real IFC exchanges.
-- 0.5 adds a standalone Rust verifier for recipients without Python or CAD tools.
-- 0.6 targets measured bottlenecks while retaining the existing correctness gates.
-- 1.0 requires documented compatibility, reproducible installation and delivery
-  checks, regression evidence on real models, and a tested release package.
+| Version | Result |
+| --- | --- |
+| 0.3 | [314 measured geometry envelopes](../reports/observed_geometry_matrix.md), including the 61-part FreeCAD assembly |
+| 0.4 | [Real-model regression cases](../benchmarks/README.md) with fixed inputs, clash pairs, time, memory and solid checks |
+| 0.5 | [Offline Rust verifier](../verifier/README.md) for six-file deliveries |
+| 0.6 | [Batch verification](../benchmarks/README.md#batch-verification) with ordered results and bounded parallelism |
+| 1.0 | [Tested release packages and compatibility policy](release.md) for the portable workflow |
+
+## Next field test
+
+Have a second coordination team supply an approved ProjectSpec and two IFC
+revisions. Record their expected clash pairs and accepted exceptions before
+running the comparison. Flag new, persistent and resolved clashes by stable
+identity. Retain model fingerprints and an agreed, redistributable regression
+fixture with the team's permission. This tests the review decision a user
+needs to make after a model changes.
 
 ## Changes since 0.2
 
@@ -47,7 +57,7 @@
 - Versioned installable release assets: wheel, source distribution, mechanical
   and electrical evidence bundles, and a SHA-256 checksum manifest
 
-## Next: generalize the full pipeline and complete observed parity
+## Generalize the full pipeline and extend geometry checks
 
 The generic evidence profile now validates and builds supported ProjectSpec v1
 files, while the multi-tool `core` and `full` profiles still know the canonical
