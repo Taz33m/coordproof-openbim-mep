@@ -10,7 +10,7 @@ from typing import Any
 
 STYLE = """
 *{box-sizing:border-box}
-:root{color-scheme:dark;--ink:#eef1f3;--muted:#b3bac3;--line:#33373c;--blue:#71b6ff;--panel:#1b1d20}
+:root{color-scheme:dark;--ink:#eef1f3;--muted:#b3bac3;--line:#697481;--blue:#71b6ff;--panel:#1b1d20}
 body{margin:0;background:radial-gradient(#ffffff18 .65px,transparent .85px) 0 0/9px 9px #101113;color:var(--ink);font:15px/1.5 system-ui,sans-serif}
 main,header>div{max-width:1100px;margin:auto;padding:28px clamp(16px,4vw,42px)}
 header{border-bottom:1px solid var(--line);background:linear-gradient(115deg,#101113,#152338a3)}
@@ -39,7 +39,7 @@ button:enabled:hover{border-color:var(--blue)}
 #pages button+button{margin-left:6px}
 #save{font-size:14px;color:var(--blue)}
 input{width:min(100%,340px);background:#121417}
-details[open]{border-color:#4d5b70}
+details[open]{border-color:#86a6ce}
 details{background:var(--panel);border:1px solid var(--line);margin-top:8px;border-radius:8px}
 summary{cursor:pointer;padding:16px}
 summary::marker{color:var(--blue)}

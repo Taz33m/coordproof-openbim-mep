@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="https://taz33m.github.io/coordproof-openbim-mep/"><strong>Explore the 3D demo</strong></a>　·　
-  <a href="https://taz33m.github.io/coordproof-openbim-mep/assets/coordproof.mp4">Watch the film (22s)</a>　·　
+  <a href="https://taz33m.github.io/coordproof-openbim-mep/film.html">Watch the film (22s)</a>　·　
   <a href="https://taz33m.github.io/coordproof-openbim-mep/revision-review.html#new">Open the review</a>　·　
   <a href="https://github.com/Taz33m/coordproof-openbim-mep/releases/tag/v1.1.0">Download v1.1.0</a>
 </p>
@@ -14,7 +14,9 @@
   <a href="LICENSE"><img alt="Apache 2.0" src="https://img.shields.io/badge/License-Apache_2.0-444951"></a>
 </p>
 
-**CoordProof** helps MEP coordinators find the conflicts introduced by a model update.
+# CoordProof
+
+Find the MEP conflicts introduced by a model update, even when the total stays the same.
 Run the same clash test on two revisions, compare the results by IFC GlobalId,
 and send the team a single searchable HTML file. The models stay on your machine.
 

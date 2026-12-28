@@ -55,7 +55,7 @@ exports whose editable source is unavailable.
 
 ## Website and launch film
 
-GitHub Pages serves `docs/` directly. Run `python -m http.server 4176 --directory docs --bind 127.0.0.1`
+GitHub Pages serves `docs/` directly. Run `python3 -m http.server 4176 --directory docs --bind 127.0.0.1`
 and open [the local preview](http://127.0.0.1:4176/). The page needs no build
 or external scripts. The 3D room illustrates the two cabinet positions. The
 clash measurements come from the reports under `examples/revisions/`.
@@ -69,5 +69,5 @@ clash measurements come from the reports under `examples/revisions/`.
   working renders outside the repository.
 
 ```sh
-coordproof compare examples/revisions/baseline.json examples/revisions/current.json -o docs/revision-review.html
+.venv/bin/coordproof compare examples/revisions/baseline.json examples/revisions/current.json -o docs/revision-review.html
 ```

@@ -163,7 +163,7 @@ The reconciliation boundary and safe-transform policy are recorded in
 | Distribution systems | >= 5 | 5 | PASS |
 | Port connections | >= 20 | 22 | PASS |
 | Building element proxies | 0 | 0 | PASS |
-| Required exports | 35+ | 46 | PASS |
+| Required exports | 35+ | 48 | PASS |
 | Critical failures | 0 | 0 | PASS |
 
 Validation is implemented with IfcOpenShell inspection, manifest checks, export-count checks, and deterministic report generation. The generated report is available at [`validation/validation_report.md`](../validation/validation_report.md).

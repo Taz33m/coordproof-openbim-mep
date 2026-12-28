@@ -149,7 +149,6 @@ async function viewer() {
     $('#fallback').hidden = false;
     canvas.hidden = true;
     $('figcaption').hidden = true;
-    $('.callout').hidden = true;
     note.href = 'revision-review.html#new';
     note.querySelector('span').textContent = 'New clash';
   });
@@ -173,20 +172,37 @@ function diagram(canvas, index) {
     ['#272f3d', '#8493a8', '#eff3f4'],
     ['#923c16', '#ff8929', '#ffcf84'],
   ];
+  // Cache one four-pixel-wide strip per shade. Repeat horizontally to
+  // retain the vertical falloff and the pixel alignment across faces.
+  const patterns = new Map();
+  function shade(k, t) {
+    const key = k + '/' + t;
+    if (patterns.has(key)) return patterns.get(key);
+    const [lo, mid, hi] = hues[k];
+    const tile = document.createElement('canvas');
+    tile.width = 4;
+    tile.height = canvas.height;
+    const brush = tile.getContext('2d');
+    if (!brush) return mid;
+    brush.fillStyle = t >= 1 ? mid : lo;
+    brush.fillRect(0, 0, 4, tile.height);
+    brush.fillStyle = t >= 1 ? hi : mid;
+    for (let y = 0; y < tile.height; y++) {
+      const threshold = 16 * ((t % 1) + 0.15 - y * 0.0028);
+      for (let x = 0; x < 4; x++) {
+        if (bit[(y % 4) * 4 + x] < threshold) brush.fillRect(x, y, 1, 1);
+      }
+    }
+    const pattern = ctx.createPattern(tile, 'repeat-x') || mid;
+    patterns.set(key, pattern);
+    return pattern;
+  }
   function face(points, k, t) {
     ctx.beginPath();
     for (const [x, y] of points) ctx.lineTo(x, y);
     ctx.closePath();
-    ctx.save();
-    ctx.clip();
-    const [lo, mid, hi] = hues[k];
-    ctx.fillStyle = t >= 1 ? mid : lo;
-    ctx.fillRect(0, 0, 216, 110);
-    ctx.fillStyle = t >= 1 ? hi : mid;
-    for (let y = 0; y < 110; y++)
-      for (let x = 0; x < 216; x++)
-        if (bit[(y % 4) * 4 + (x % 4)] < 16 * ((t % 1) + 0.15 - y * 0.0028)) ctx.fillRect(x, y, 1, 1);
-    ctx.restore();
+    ctx.fillStyle = shade(k, t);
+    ctx.fill();
   }
   function block(x, y, w, d, h, k) {
     const a = [x, y],
