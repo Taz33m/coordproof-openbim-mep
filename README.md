@@ -55,10 +55,10 @@ safely derived, or a justified override.
 Reconciliation v1 verifies declared fallback values and the bounded plumbing
 that forwards ProjectSpec inputs into CadQuery or OpenSCAD. Differential tests
 also confirm that every current numeric CadQuery input changes generated
-geometry. A separate observed-geometry matrix measures committed geometry rather
-than trusting embedded metadata: 69 IFC, STEP, STL, and selected DXF envelope
-observations pass, none fail, and the legacy FreeCAD assembly STEP remains one
-visible exclusion.
+geometry. The [observed geometry matrix](reports/observed_geometry_matrix.md)
+checks 314 envelopes across IFC, FCStd, STEP, STL and selected DXF entities.
+Each of the 61 named FreeCAD parts has a placement, solid and volume check in
+both native models, the assembly STEP and the review IFC.
 
 The package connects geometry, drawings, IFC semantics, reports, and QA outputs as inspectable artifacts.
 
@@ -91,7 +91,7 @@ The package connects geometry, drawings, IFC semantics, reports, and QA outputs 
 | Canonical engineering parameters | 75 / 75 | Default/input bindings reconciled across the required CadQuery/OpenSCAD producers. |
 | Observed producer numeric inputs | 78 / 78 | Accounted for: 75 mapped values and 3 explicit OpenSCAD `$fn` technical exclusions. |
 | Reconciliation relations | 17 | Equal, safely derived, or justified type-to-occurrence relationships. |
-| Observed geometry bounds | 69 PASS / 0 FAIL / 1 EXCLUDED | Direct IFC, STEP, STL, and selected DXF envelope measurements; the exclusion is the legacy FreeCAD assembly STEP. |
+| Observed geometry bounds | 314 PASS / 0 FAIL / 0 EXCLUDED | Measurements from IFC, FCStd, STEP, STL and selected DXF entities. |
 | Critical validation failures | 0 | Current automated QA status. |
 
 ## Generated Package
@@ -121,7 +121,7 @@ flowchart LR
     R --> E
     T --> G["Manifest<br/>asset/export inventory"]
     T -. "optional parameters" .-> I["OpenCAD pilot<br/>feature DAG + real OCCT"]
-    C["FreeCAD macros<br/>native review model"] --> K["FCStd + review STEP/IFC"]
+    L --> C["FreeCAD macros<br/>native review model"] --> K["FCStd + review STEP/IFC"]
     P --> V["Source-contract validation"]
     A --> V
     T --> V
@@ -178,8 +178,8 @@ The reconciliation boundary and safe-transform policy are recorded in
 | Observed producer numeric inputs accounted | 78 / 78 | 78 / 78 | PASS |
 | Explicit technical exclusions | 3 OpenSCAD `$fn` controls | 3 | PASS |
 | Reconciliation evidence rows | 95 passing | 95 passing | PASS |
-| Observed geometry envelopes | 69 passing, 0 failing | 69 passing, 0 failing | PASS |
-| Explicit observed-geometry exclusions | 1 legacy FreeCAD assembly STEP | 1 | REVIEW |
+| Observed geometry envelopes | 314 passing, 0 failing | 314 passing, 0 failing | PASS |
+| Explicit observed-geometry exclusions | 0 | 0 | PASS |
 | Distribution systems | >= 5 | 5 | PASS |
 | Port connections | >= 20 | 22 | PASS |
 | Building element proxies | 0 | 0 | PASS |
@@ -265,7 +265,7 @@ make reconcile
 
 For an intentional regeneration of committed golden evidence, use
 `make install-release`. The [artifact policy](docs/artifacts.md) records the
-Pillow update since the last full desktop build.
+desktop toolchain and the current Pillow source requirement.
 
 `make spec-summary` prints the normalized type, occurrence, artifact, system,
 port, and connection counts without generating artifacts.
@@ -375,7 +375,7 @@ Current validation status:
 ```text
 Overall Status: PASSED
 Parameter Reconciliation Validation: PASSED
-Observed Geometry Validation: PASSED (69 PASS, 0 FAIL, 1 EXCLUDED)
+Observed Geometry Validation: PASSED (314 PASS, 0 FAIL, 0 EXCLUDED)
 IFC Validation: PASSED
 Manifest Validation: PASSED
 Exports Validation: PASSED
@@ -392,7 +392,7 @@ airflow calculation, and a full federation/clash-management workflow.
 Major objects are named, classified, exported, documented, mapped, coordinated,
 and validated from the versioned ProjectSpec contract. See
 [`docs/limitations.md`](docs/limitations.md) for modeling assumptions and the
-remaining FreeCAD and drawing reconciliation boundary.
+limits of the measured geometry and drawing checks.
 
 ## Project and Community
 

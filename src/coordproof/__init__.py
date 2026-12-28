@@ -31,6 +31,12 @@ def _source_tree_version(package_file: Path | None = None) -> str | None:
 
 
 def _distribution_version() -> str:
+    # A source checkout may still contain metadata from an earlier wheel build.
+    # Only give VERSION priority for the repository's own src/coordproof tree.
+    if Path(__file__).resolve().parent.parent.name == "src":
+        checkout = _source_tree_version()
+        if checkout is not None:
+            return checkout
     try:
         return version(PACKAGE_NAME)
     except PackageNotFoundError:

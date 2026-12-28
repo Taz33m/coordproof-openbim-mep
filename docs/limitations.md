@@ -39,7 +39,8 @@ must review those terms before redistributing it or automating hosted exports.
 The portable core writes ReportLab previews under `build/portable/`; only QCAD
 writes the canonical PDFs under `qcad/pdf_exports/`.
 
-OpenSCAD 2021.01 is an Intel macOS application distributed through Homebrew and may require Rosetta on Apple Silicon systems.
+See the [desktop toolchain](artifacts.md#desktop-toolchain) for the native
+OpenSCAD build used on Apple Silicon and its checksum.
 
 The optional OpenCAD integration is experimental and pinned. CoordProof does not
 persist OpenCAD topology IDs, execute agent-generated code, or treat OpenCAD as
@@ -54,13 +55,15 @@ that each current numeric input changes generated geometry.
 Cross-format geometry is now inspected directly, but not completely. The
 observed-geometry matrix verifies full axis-aligned minimum and maximum bounds
 for all 40 canonical IFC occurrences, mapped STEP/STL assets, OpenSCAD STL
-envelopes, and seven selected floor-plan DXF entities. Its current result is 69
-PASS, 0 FAIL, and one explicit exclusion. Envelope equality does not prove
-topology, voids, wall thickness, feature identity, manifold quality, assembly
-decomposition, fabrication intent, or the correctness of drawing annotations.
-The excluded `mechanical_room_assembly.step`, native FCStd structure, and
-unselected drawing geometry/annotations remain visible work on the
-[roadmap](roadmap.md).
+envelopes, and seven selected floor-plan DXF entities. Each of the 61 physical
+parts in the FreeCAD source, BIM model, assembly STEP and review IFC also has
+a solid and volume check. The matrix reports 314 passes with zero exclusions.
+The 22 review details belong to their parent occurrences and have illustrative
+proportions. They carry no independent engineering specification. The primary
+IFC uses envelope primitives, so the native doorway and bores are checked
+against their projected dimensions separately. Equal volumes and bounds can
+still hide topology changes, internal features or incorrect annotations.
+See the [roadmap](roadmap.md) for remaining coverage.
 
 The IFC box-placement correction makes `origin_mm` the lower minimum corner in
 the IFC representation, matching ProjectSpec, reports, drawings, and FreeCAD.

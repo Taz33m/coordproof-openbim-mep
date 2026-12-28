@@ -350,7 +350,7 @@
     <main>
       <section>
         <h2>Generated Package</h2>
-        <p class="section-copy">Run <code>coordproof build</code> on a ProjectSpec to generate a six-file bundle with a formally validated IFC model. Use <code>coordproof verify BUNDLE --rebuild</code> to check the files and reproduce the model from the enclosed contract. The mechanical-room reference also checks 69 geometry envelopes across IFC, STEP, STL, and DXF. All 69 pass. One legacy FreeCAD assembly remains excluded.</p>
+        <p class="section-copy">Run <code>coordproof build</code> on a ProjectSpec to generate a six-file bundle with a formally validated IFC model. Use <code>coordproof verify BUNDLE --rebuild</code> to check the files and reproduce the model from the enclosed contract. The mechanical-room reference checks 314 geometry envelopes across IFC, FCStd, STEP, STL and DXF. All 314 pass.</p>
         <img class="wide-image" src="https://raw.githubusercontent.com/Taz33m/coordproof-openbim-mep/main/screenshots/00_coordproof_system_overview.png" alt="CoordProof generated OpenBIM package overview">
       </section>
 
@@ -368,7 +368,7 @@
         <div class="artifact-grid">
           <figure class="artifact">
             <img src="https://raw.githubusercontent.com/Taz33m/coordproof-openbim-mep/main/screenshots/01_freecad_mechanical_room_overview.png" alt="FreeCAD mechanical room overview">
-            <figcaption><strong>3D coordination review</strong>Supporting FreeCAD/BIM review model; its legacy placements and dimensions remain outside the enforced reconciliation scope.</figcaption>
+            <figcaption><strong>3D coordination review</strong>All 61 FreeCAD parts have matching bounds and volumes in the native models, assembly STEP and review IFC.</figcaption>
           </figure>
           <figure class="artifact">
             <img src="https://raw.githubusercontent.com/Taz33m/coordproof-openbim-mep/main/screenshots/04_qcad_floor_plan.png" alt="QCAD floor plan preview">
@@ -391,10 +391,10 @@
           <div class="metric"><strong>57</strong><span>catalog records</span></div>
           <div class="metric"><strong>75/75</strong><span>engineering parameters</span></div>
           <div class="metric"><strong>78/78</strong><span>producer inputs accounted</span></div>
-          <div class="metric"><strong>69/69</strong><span>observed bounds passing</span></div>
+          <div class="metric"><strong>314/314</strong><span>observed bounds passing</span></div>
           <div class="metric"><strong>0</strong><span>critical failures</span></div>
         </div>
-        <p class="section-copy">The 78 observed top-level producer inputs comprise 75 mapped engineering values and three explicitly excluded OpenSCAD <code>$fn</code> facet controls. Direct export observation is a separate check with 69 passes, zero failures, and one visible FreeCAD assembly exclusion.</p>
+        <p class="section-copy">The 78 observed top-level producer inputs comprise 75 mapped engineering values and three explicitly excluded OpenSCAD <code>$fn</code> facet controls. Direct export observation is a separate check with 314 passes, zero failures and zero exclusions.</p>
       </section>
 
       <section>
@@ -408,7 +408,7 @@
           <tr><td>Python projections</td><td>Validated catalog and OpenBIM schedules consumed by generators without duplicating project declarations.</td></tr>
           <tr><td>IFC/OpenBIM</td><td>IFC4 model, distribution systems, ports, property sets, semantic inventory, and entity summary.</td></tr>
           <tr><td>CAD/Drawing package</td><td>FreeCAD review files, QCAD DXF sheets, PDF exports, CadQuery assets, and OpenSCAD assets.</td></tr>
-          <tr><td>QA layer</td><td>Parameter reconciliation, 69 direct observed-geometry passes, manifest coverage, export checks, IFC validation, BOM, clearance report, and public-package preflight.</td></tr>
+          <tr><td>QA layer</td><td>Parameter reconciliation, 314 direct observed-geometry passes, manifest coverage, export checks, IFC validation, BOM, clearance report, and public-package preflight.</td></tr>
           <tr><td>External IFC pilot</td><td>Bounded two-model collision/intersection/clearance checks with deterministic JSON and optional BCF 3.0.</td></tr>
         </table>
       </section>
@@ -426,8 +426,8 @@
           <tr><td>Observed producer numeric inputs accounted</td><td>78 / 78</td><td>78 / 78</td><td>PASS</td></tr>
           <tr><td>Explicit technical exclusions</td><td>3 OpenSCAD <code>$fn</code> controls</td><td>3</td><td>PASS</td></tr>
           <tr><td>Reconciliation evidence rows</td><td>95 passing</td><td>95 passing</td><td>PASS</td></tr>
-          <tr><td>Observed geometry envelopes</td><td>69 passing, 0 failing</td><td>69 passing, 0 failing</td><td>PASS</td></tr>
-          <tr><td>Explicit observed exclusions</td><td>1 legacy FreeCAD assembly</td><td>1</td><td>REVIEW</td></tr>
+          <tr><td>Observed geometry envelopes</td><td>314 passing, 0 failing</td><td>314 passing, 0 failing</td><td>PASS</td></tr>
+          <tr><td>Explicit observed exclusions</td><td>0</td><td>0</td><td>PASS</td></tr>
           <tr><td>Port connections</td><td>&gt;= 20</td><td>22</td><td>PASS</td></tr>
           <tr><td>Building element proxies</td><td>0</td><td>0</td><td>PASS</td></tr>
           <tr><td>Required exports</td><td>35+</td><td>46</td><td>PASS</td></tr>

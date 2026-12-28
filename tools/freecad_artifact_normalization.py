@@ -148,6 +148,8 @@ def normalize_step_header(path: Path) -> None:
         text,
         field="STEP FILE_NAME header",
     )
+    # OCCT appends spaces after open records on wrapped lines.
+    normalized = re.sub(r"(?<=[(,)])[ \t]+(?=\n)", "", normalized)
     _atomic_write_bytes(path, normalized.encode("utf-8"))
 
 

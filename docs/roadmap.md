@@ -1,13 +1,22 @@
 # Roadmap
 
-## In development
+## Path to v1.0
+
+- 0.3 brings the reference exports and portable delivery checks together.
+- 0.4 measures time, memory and correctness on larger, real IFC exchanges.
+- 0.5 adds a standalone Rust verifier for recipients without Python or CAD tools.
+- 0.6 targets measured bottlenecks while retaining the existing correctness gates.
+- 1.0 requires documented compatibility, reproducible installation and delivery
+  checks, regression evidence on real models, and a tested release package.
+
+## Changes since 0.2
 
 - Rebuild portable IFC evidence from the published normalized contract with
   consistent project-scoped identities across installed and checkout builds.
 - Check a delivered bundle with `coordproof verify`, optionally matching an
   independent source contract and reproducing the five artifacts byte for byte.
 
-## Current release: installable evidence builder and trustworthy reference package
+## Reference package and portable CLI
 
 - Installable `coordproof validate`, `summary`, `build`, and `clash` commands
 - Deterministic six-file IFC evidence bundles for supported, semantically valid
@@ -29,8 +38,8 @@
   type-to-occurrence relationships
 - Bounded CadQuery input consumption plus differential geometry sensitivity for
   all 53 current numeric CadQuery inputs
-- Direct observed-geometry evidence across IFC, STEP, STL, and selected DXF:
-  69 PASS, 0 FAIL, and one explicit legacy FreeCAD assembly exclusion
+- 314 passing geometry observations across IFC, FCStd, STEP, STL and selected
+  DXF entities, including native and exported FreeCAD assembly checks
 - A bounded external two-IFC clash pilot with deterministic JSON, optional BCF
   3.0, collision/intersection/clearance modes, and explicit resource limits
 - Corrected IFC box placement so ProjectSpec lower-corner origins agree with
@@ -50,9 +59,6 @@ Remaining work:
   adapter discovery and clean output layouts;
 - make report, drawing, CadQuery/OpenSCAD, and desktop-tool adapters selectable
   from generic ProjectSpec declarations rather than checkout globals;
-- add FreeCAD primitive/decomposition adapters and reconcile its legacy model;
-- inspect the native FCStd assembly and remove the explicit assembly STEP
-  exclusion;
 - derive all engineering drawing geometry and annotations from declared type or
   occurrence values, then extend DXF observation beyond the seven selected
   floor-plan entities;
@@ -60,8 +66,8 @@ Remaining work:
   classified;
 - add topology- and feature-aware checks where axis-aligned bounds cannot detect
   void, wall-thickness, connectivity, or decomposition regressions;
-- eliminate remaining hardcoded project values from FreeCAD and drawing
-  generators once their ProjectSpec projection is covered by tests;
+- move remaining illustrative review-detail ratios and drawing constants into
+  documented project-specific adapter settings;
 - evolve the external clash pilot with alignment transforms, selector/ruleset
   configuration, intra-model and multi-model sets, snapshots, and workflow
   integration without weakening deterministic or resource-limit contracts;

@@ -101,11 +101,11 @@ Status: **PASSED**
 
 | Metric | Value |
 | --- | --- |
-| `observation_count` | 70 |
-| `passing_observation_count` | 69 |
+| `observation_count` | 314 |
+| `passing_observation_count` | 314 |
 | `failed_observation_count` | 0 |
-| `explicit_exclusion_count` | 1 |
-| `format_observation_counts` | dxf: 7, ifc: 40, step: 10, stl: 13 |
+| `explicit_exclusion_count` | 0 |
+| `format_observation_counts` | dxf: 7, fcstd: 61, fcstd_bim: 61, ifc: 40, ifc_review: 61, step: 71, stl: 13 |
 | `committed_report_count` | 2 |
 | `failure_count` | 0 |
 
@@ -115,7 +115,7 @@ Status: **PASSED**
 
 ### Warnings
 
-- [EXPLICIT_EXCLUSION] exports/step/mechanical_room_assembly.step: The assembly combines many legacy FreeCAD primitives; it is explicitly outside v1 observed-envelope certification until its decomposition adapter is complete.
+- None
 
 ## Manifest Validation
 

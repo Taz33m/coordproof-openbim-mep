@@ -20,8 +20,9 @@ STL, DXF, PDF, FCStd, reports, manifests, and review images. These files must be
 regenerated from reviewed source changes and pass `make spec-validate`,
 `make reconcile`, `make observed-geometry`, `make validate`, and
 `make preflight`. The tracked observed-geometry CSV/Markdown pair must be
-derived from the live committed IFC/STEP/STL/DXF files; one explicit FreeCAD assembly
-exclusion remains visible until that legacy decomposition is reconciled.
+derived from the committed IFC, FCStd, STEP, STL and DXF files. Regenerate the
+native files through `tools/generate_freecad_assets.py` to validate the complete
+assembly before publication.
 
 `manifest/build_provenance.json` records artifact SHA-256 hashes and the software
 environment used to refresh the package. `source_date` uses
@@ -29,19 +30,17 @@ environment used to refresh the package. `source_date` uses
 Use `make install-release` with `constraints-release.txt` when refreshing this
 golden package.
 
-### December 2026 dependency update
+### Desktop toolchain
 
 The [Pillow security update](../SECURITY.md#temporary-pillow-source-pin)
-refreshed the byte counts and hashes for `requirements.txt` and
-`constraints-release.txt` only. The environment section describes the
-[original full desktop build](https://github.com/Taz33m/coordproof-openbim-mep/blob/02c9a67777e9af41f5b5f45a2727464f74965e0b/manifest/build_provenance.json).
-Its Pillow 12.3.0 entry records the producer of the retained PNG files.
-Install the current requirements for new builds.
-
-Regenerating all eight review images with the patched Pillow source on
-macOS arm64 produced identical decoded pixels with different PNG encoding.
-The reference images, CAD files, and their hashes are unchanged. The next
-full desktop regeneration will record its own producer environment.
+requires a source build. The full build uses FreeCAD 1.1.1, QCAD 3.32.9
+and the OpenSCAD 2026.12.27 snapshot. On Apple Silicon, set `OPENSCAD_CMD`
+to the native executable. The Intel-only 2021.01 application may fail to
+launch. The Apple Silicon [disk image](https://files.openscad.org/snapshots/OpenSCAD-2026.12.27.dmg)
+used here has SHA-256
+`78e67e3914107b101ea157739eab41cde4aa55b7610f76021bb6647e9daa911a`.
+The model sources remain portable. STL triangulation can vary with the
+backend, so direct measurements and regeneration checks both matter.
 
 ## Untracked local outputs
 

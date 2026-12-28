@@ -3,21 +3,21 @@ solid openscad_duct_connector_type_b
     outer loop
       vertex -30 -195 -105
       vertex -30 -195 105
-      vertex -30 -190 100
+      vertex -30 -190 -100
     endloop
   endfacet
   facet normal -1 0 0
     outer loop
       vertex -30 -195 -105
       vertex -30 -190 -100
+      vertex -30 190 -100
+    endloop
+  endfacet
+  facet normal -1 0 0
+    outer loop
+      vertex -30 -195 -105
+      vertex -30 190 -100
       vertex -30 195 -105
-    endloop
-  endfacet
-  facet normal -1 0 0
-    outer loop
-      vertex -30 -195 -105
-      vertex -30 -190 100
-      vertex -30 -190 -100
     endloop
   endfacet
   facet normal 0 0 -1
@@ -51,6 +51,13 @@ solid openscad_duct_connector_type_b
   facet normal -1 0 0
     outer loop
       vertex -30 -195 105
+      vertex -30 -190 100
+      vertex -30 -190 -100
+    endloop
+  endfacet
+  facet normal -1 0 0
+    outer loop
+      vertex -30 -195 105
       vertex -30 195 105
       vertex -30 -190 100
     endloop
@@ -66,14 +73,7 @@ solid openscad_duct_connector_type_b
     outer loop
       vertex -30 -190 -100
       vertex -30 -190 100
-      vertex -25 -190 -100
-    endloop
-  endfacet
-  facet normal -1 0 0
-    outer loop
-      vertex -30 -190 -100
-      vertex -30 190 -100
-      vertex -30 195 -105
+      vertex -25 -190 100
     endloop
   endfacet
   facet normal 0 0 1
@@ -81,27 +81,27 @@ solid openscad_duct_connector_type_b
       vertex -30 -190 -100
       vertex -25 -190 -100
       vertex -30 190 -100
-    endloop
-  endfacet
-  facet normal 0 0 -1
-    outer loop
-      vertex -30 -190 100
-      vertex -30 190 100
-      vertex -25 190 100
-    endloop
-  endfacet
-  facet normal -1 0 0
-    outer loop
-      vertex -30 -190 100
-      vertex -30 195 105
-      vertex -30 190 100
     endloop
   endfacet
   facet normal 0 1 0
     outer loop
-      vertex -30 -190 100
+      vertex -30 -190 -100
       vertex -25 -190 100
       vertex -25 -190 -100
+    endloop
+  endfacet
+  facet normal 0 0 -1
+    outer loop
+      vertex -30 -190 100
+      vertex -30 190 100
+      vertex -25 190 100
+    endloop
+  endfacet
+  facet normal -1 0 0
+    outer loop
+      vertex -30 -190 100
+      vertex -30 195 105
+      vertex -30 190 100
     endloop
   endfacet
   facet normal 0 0 -1
@@ -115,13 +115,6 @@ solid openscad_duct_connector_type_b
     outer loop
       vertex -30 190 -100
       vertex -30 190 100
-      vertex -30 195 105
-    endloop
-  endfacet
-  facet normal -1 0 0
-    outer loop
-      vertex -30 190 -100
-      vertex -30 195 105
       vertex -30 195 -105
     endloop
   endfacet
@@ -136,14 +129,21 @@ solid openscad_duct_connector_type_b
     outer loop
       vertex -30 190 -100
       vertex -25 190 -100
-      vertex -25 190 100
+      vertex -30 190 100
+    endloop
+  endfacet
+  facet normal -1 0 0
+    outer loop
+      vertex -30 190 100
+      vertex -30 195 105
+      vertex -30 195 -105
     endloop
   endfacet
   facet normal 0 -1 0
     outer loop
-      vertex -30 190 -100
-      vertex -25 190 100
       vertex -30 190 100
+      vertex -25 190 -100
+      vertex -25 190 100
     endloop
   endfacet
   facet normal 0 1 0
@@ -171,6 +171,13 @@ solid openscad_duct_connector_type_b
     outer loop
       vertex -25 -195 -105
       vertex -25 -190 -100
+      vertex -25 -190 100
+    endloop
+  endfacet
+  facet normal 1 0 0
+    outer loop
+      vertex -25 -195 -105
+      vertex -25 -190 100
       vertex -25 -195 105
     endloop
   endfacet
@@ -184,14 +191,14 @@ solid openscad_duct_connector_type_b
   facet normal 1 0 0
     outer loop
       vertex -25 -195 105
-      vertex -25 -190 -100
       vertex -25 -190 100
+      vertex -25 190 100
     endloop
   endfacet
   facet normal 1 0 0
     outer loop
       vertex -25 -195 105
-      vertex -25 -190 100
+      vertex -25 190 100
       vertex -25 195 105
     endloop
   endfacet
@@ -202,32 +209,25 @@ solid openscad_duct_connector_type_b
       vertex -25 190 -100
     endloop
   endfacet
-  facet normal 1 0 0
-    outer loop
-      vertex -25 -190 100
-      vertex -25 190 100
-      vertex -25 195 105
-    endloop
-  endfacet
   facet normal -1 0 0
     outer loop
       vertex -25 -180 -90
       vertex -25 -180 90
-      vertex -25 -175 85
+      vertex -25 -175 -85
     endloop
   endfacet
   facet normal -1 0 0
     outer loop
       vertex -25 -180 -90
       vertex -25 -175 -85
+      vertex -25 175 -85
+    endloop
+  endfacet
+  facet normal -1 0 0
+    outer loop
+      vertex -25 -180 -90
+      vertex -25 175 -85
       vertex -25 180 -90
-    endloop
-  endfacet
-  facet normal -1 0 0
-    outer loop
-      vertex -25 -180 -90
-      vertex -25 -175 85
-      vertex -25 -175 -85
     endloop
   endfacet
   facet normal 0 0 -1
@@ -261,6 +261,13 @@ solid openscad_duct_connector_type_b
   facet normal -1 0 0
     outer loop
       vertex -25 -180 90
+      vertex -25 -175 85
+      vertex -25 -175 -85
+    endloop
+  endfacet
+  facet normal -1 0 0
+    outer loop
+      vertex -25 -180 90
       vertex -25 180 90
       vertex -25 -175 85
     endloop
@@ -276,14 +283,7 @@ solid openscad_duct_connector_type_b
     outer loop
       vertex -25 -175 -85
       vertex -25 -175 85
-      vertex 25 -175 -85
-    endloop
-  endfacet
-  facet normal -1 0 0
-    outer loop
-      vertex -25 -175 -85
-      vertex -25 175 -85
-      vertex -25 180 -90
+      vertex 25 -175 85
     endloop
   endfacet
   facet normal 0 0 1
@@ -291,27 +291,27 @@ solid openscad_duct_connector_type_b
       vertex -25 -175 -85
       vertex 25 -175 -85
       vertex -25 175 -85
-    endloop
-  endfacet
-  facet normal 0 0 -1
-    outer loop
-      vertex -25 -175 85
-      vertex -25 175 85
-      vertex 25 175 85
-    endloop
-  endfacet
-  facet normal -1 0 0
-    outer loop
-      vertex -25 -175 85
-      vertex -25 180 90
-      vertex -25 175 85
     endloop
   endfacet
   facet normal 0 1 0
     outer loop
-      vertex -25 -175 85
+      vertex -25 -175 -85
       vertex 25 -175 85
       vertex 25 -175 -85
+    endloop
+  endfacet
+  facet normal 0 0 -1
+    outer loop
+      vertex -25 -175 85
+      vertex -25 175 85
+      vertex 25 175 85
+    endloop
+  endfacet
+  facet normal -1 0 0
+    outer loop
+      vertex -25 -175 85
+      vertex -25 180 90
+      vertex -25 175 85
     endloop
   endfacet
   facet normal 0 0 -1
@@ -325,13 +325,6 @@ solid openscad_duct_connector_type_b
     outer loop
       vertex -25 175 -85
       vertex -25 175 85
-      vertex -25 180 90
-    endloop
-  endfacet
-  facet normal -1 0 0
-    outer loop
-      vertex -25 175 -85
-      vertex -25 180 90
       vertex -25 180 -90
     endloop
   endfacet
@@ -346,14 +339,21 @@ solid openscad_duct_connector_type_b
     outer loop
       vertex -25 175 -85
       vertex 25 175 -85
-      vertex 25 175 85
+      vertex -25 175 85
+    endloop
+  endfacet
+  facet normal -1 0 0
+    outer loop
+      vertex -25 175 85
+      vertex -25 180 90
+      vertex -25 180 -90
     endloop
   endfacet
   facet normal 0 -1 0
     outer loop
-      vertex -25 175 -85
-      vertex 25 175 85
       vertex -25 175 85
+      vertex 25 175 -85
+      vertex 25 175 85
     endloop
   endfacet
   facet normal 0 1 0
@@ -381,35 +381,35 @@ solid openscad_duct_connector_type_b
     outer loop
       vertex -25 190 -100
       vertex -25 195 -105
-      vertex -25 190 100
-    endloop
-  endfacet
-  facet normal 1 0 0
-    outer loop
-      vertex -25 190 100
-      vertex -25 195 -105
       vertex -25 195 105
     endloop
   endfacet
+  facet normal 1 0 0
+    outer loop
+      vertex -25 190 -100
+      vertex -25 195 105
+      vertex -25 190 100
+    endloop
+  endfacet
   facet normal -1 0 0
     outer loop
       vertex 25 -195 -105
       vertex 25 -195 105
-      vertex 25 -190 100
+      vertex 25 -190 -100
     endloop
   endfacet
   facet normal -1 0 0
     outer loop
       vertex 25 -195 -105
       vertex 25 -190 -100
+      vertex 25 190 -100
+    endloop
+  endfacet
+  facet normal -1 0 0
+    outer loop
+      vertex 25 -195 -105
+      vertex 25 190 -100
       vertex 25 195 -105
-    endloop
-  endfacet
-  facet normal -1 0 0
-    outer loop
-      vertex 25 -195 -105
-      vertex 25 -190 100
-      vertex 25 -190 -100
     endloop
   endfacet
   facet normal 0 0 -1
@@ -438,6 +438,13 @@ solid openscad_duct_connector_type_b
       vertex 25 -195 -105
       vertex 30 195 -105
       vertex 30 -195 -105
+    endloop
+  endfacet
+  facet normal -1 0 0
+    outer loop
+      vertex 25 -195 105
+      vertex 25 -190 100
+      vertex 25 -190 -100
     endloop
   endfacet
   facet normal -1 0 0
@@ -458,14 +465,7 @@ solid openscad_duct_connector_type_b
     outer loop
       vertex 25 -190 -100
       vertex 25 -190 100
-      vertex 30 -190 -100
-    endloop
-  endfacet
-  facet normal -1 0 0
-    outer loop
-      vertex 25 -190 -100
-      vertex 25 190 -100
-      vertex 25 195 -105
+      vertex 30 -190 100
     endloop
   endfacet
   facet normal 0 0 1
@@ -473,6 +473,13 @@ solid openscad_duct_connector_type_b
       vertex 25 -190 -100
       vertex 30 -190 -100
       vertex 25 190 -100
+    endloop
+  endfacet
+  facet normal 0 1 0
+    outer loop
+      vertex 25 -190 -100
+      vertex 30 -190 100
+      vertex 30 -190 -100
     endloop
   endfacet
   facet normal 0 0 -1
@@ -487,13 +494,6 @@ solid openscad_duct_connector_type_b
       vertex 25 -190 100
       vertex 25 195 105
       vertex 25 190 100
-    endloop
-  endfacet
-  facet normal 0 1 0
-    outer loop
-      vertex 25 -190 100
-      vertex 30 -190 100
-      vertex 30 -190 -100
     endloop
   endfacet
   facet normal 0 0 -1
@@ -507,6 +507,13 @@ solid openscad_duct_connector_type_b
     outer loop
       vertex 25 -180 -90
       vertex 25 -175 -85
+      vertex 25 -175 85
+    endloop
+  endfacet
+  facet normal 1 0 0
+    outer loop
+      vertex 25 -180 -90
+      vertex 25 -175 85
       vertex 25 -180 90
     endloop
   endfacet
@@ -520,14 +527,14 @@ solid openscad_duct_connector_type_b
   facet normal 1 0 0
     outer loop
       vertex 25 -180 90
-      vertex 25 -175 -85
       vertex 25 -175 85
+      vertex 25 175 85
     endloop
   endfacet
   facet normal 1 0 0
     outer loop
       vertex 25 -180 90
-      vertex 25 -175 85
+      vertex 25 175 85
       vertex 25 180 90
     endloop
   endfacet
@@ -540,36 +547,22 @@ solid openscad_duct_connector_type_b
   endfacet
   facet normal 1 0 0
     outer loop
-      vertex 25 -175 85
-      vertex 25 175 85
+      vertex 25 175 -85
+      vertex 25 180 -90
       vertex 25 180 90
     endloop
   endfacet
   facet normal 1 0 0
     outer loop
       vertex 25 175 -85
-      vertex 25 180 -90
-      vertex 25 175 85
-    endloop
-  endfacet
-  facet normal 1 0 0
-    outer loop
-      vertex 25 175 85
-      vertex 25 180 -90
       vertex 25 180 90
+      vertex 25 175 85
     endloop
   endfacet
   facet normal -1 0 0
     outer loop
       vertex 25 190 -100
       vertex 25 190 100
-      vertex 25 195 105
-    endloop
-  endfacet
-  facet normal -1 0 0
-    outer loop
-      vertex 25 190 -100
-      vertex 25 195 105
       vertex 25 195 -105
     endloop
   endfacet
@@ -584,14 +577,21 @@ solid openscad_duct_connector_type_b
     outer loop
       vertex 25 190 -100
       vertex 30 190 -100
-      vertex 30 190 100
+      vertex 25 190 100
+    endloop
+  endfacet
+  facet normal -1 0 0
+    outer loop
+      vertex 25 190 100
+      vertex 25 195 105
+      vertex 25 195 -105
     endloop
   endfacet
   facet normal 0 -1 0
     outer loop
-      vertex 25 190 -100
-      vertex 30 190 100
       vertex 25 190 100
+      vertex 30 190 -100
+      vertex 30 190 100
     endloop
   endfacet
   facet normal 0 1 0
@@ -619,6 +619,13 @@ solid openscad_duct_connector_type_b
     outer loop
       vertex 30 -195 -105
       vertex 30 -190 -100
+      vertex 30 -190 100
+    endloop
+  endfacet
+  facet normal 1 0 0
+    outer loop
+      vertex 30 -195 -105
+      vertex 30 -190 100
       vertex 30 -195 105
     endloop
   endfacet
@@ -632,14 +639,14 @@ solid openscad_duct_connector_type_b
   facet normal 1 0 0
     outer loop
       vertex 30 -195 105
-      vertex 30 -190 -100
       vertex 30 -190 100
+      vertex 30 190 100
     endloop
   endfacet
   facet normal 1 0 0
     outer loop
       vertex 30 -195 105
-      vertex 30 -190 100
+      vertex 30 190 100
       vertex 30 195 105
     endloop
   endfacet
@@ -652,23 +659,16 @@ solid openscad_duct_connector_type_b
   endfacet
   facet normal 1 0 0
     outer loop
-      vertex 30 -190 100
-      vertex 30 190 100
+      vertex 30 190 -100
+      vertex 30 195 -105
       vertex 30 195 105
     endloop
   endfacet
   facet normal 1 0 0
     outer loop
       vertex 30 190 -100
-      vertex 30 195 -105
-      vertex 30 190 100
-    endloop
-  endfacet
-  facet normal 1 0 0
-    outer loop
-      vertex 30 190 100
-      vertex 30 195 -105
       vertex 30 195 105
+      vertex 30 190 100
     endloop
   endfacet
 endsolid openscad_duct_connector_type_b
