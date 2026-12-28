@@ -5,6 +5,13 @@ assets, drawings, validation, portability, and documentation. Every model change
 must remain traceable to a stable ProjectSpec ID and include machine-checkable
 evidence.
 
+## Browser workspace
+
+Serve `docs/` directly and follow the [browser development guide](web/README.md).
+Changes to comparison logic should include a geometry regression and a real
+IFC example with stable IDs. Use synthetic data and keep private models out
+of issues, screenshots and commits.
+
 ## Development setup
 
 Supported Python versions are 3.11 and 3.12. Python 3.11 is the reference CI

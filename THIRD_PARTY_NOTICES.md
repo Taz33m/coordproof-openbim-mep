@@ -47,3 +47,19 @@ font is distributed under the SIL Open Font License 1.1 with its notice alongsid
 the file. [Dither UI](https://dither-ui.com/) inspired the visual design.
 The WebGL model, shaders and page controls were written for CoordProof.
 The launch film was composed in [Remotion](https://www.remotion.dev/).
+
+## Browser app
+
+The static distribution in [docs/app/vendor](docs/app/vendor) includes
+[Three.js](https://github.com/mrdoob/three.js) and OrbitControls
+([MIT](docs/app/vendor/three.txt)), [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh)
+([MIT](docs/app/vendor/three-mesh-bvh.txt)) and the single-threaded WebAssembly
+module and API from [web-ifc](https://github.com/ThatOpen/engine_web-ifc)
+([MPL 2.0](docs/app/vendor/web-ifc.txt)).
+
+The web-ifc source is available from [That Open Engine, version 0.0.81](https://github.com/ThatOpen/engine_web-ifc/tree/43189a7d65cd6e471d3fb674939dd1844ee46ac6)
+and the [published npm package](https://www.npmjs.com/package/web-ifc/v/0.0.81).
+The WebAssembly binary is unchanged. [The build script](web/vendor.mjs)
+bundles and minifies JavaScript and sets the Emscripten virtual home directory
+to `/web_ifc`. The web-ifc code and modifications to it remain under MPL 2.0.
+See [web/package-lock.json](web/package-lock.json) for exact inputs and integrity values.
