@@ -1,0 +1,13 @@
+[package]
+name = "coordproof-verify"
+version = "0.5.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Standalone integrity verifier for CoordProof v1 evidence deliveries"
+publish = false
+
+[dependencies]
+rustix = { version = "1", features = ["fs"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"

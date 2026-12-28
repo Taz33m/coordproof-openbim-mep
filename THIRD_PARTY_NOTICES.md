@@ -4,6 +4,19 @@ CoordProof calls or imports the following projects. Their own licenses govern
 their code; they are not bundled or relicensed by CoordProof unless a release
 explicitly says otherwise.
 
+The standalone verifier links Rust packages listed in
+[`verifier/Cargo.lock`](verifier/Cargo.lock). The direct dependencies declare
+the following SPDX license expressions in their crates.io package manifests.
+Run `cargo metadata --locked --format-version 1 --manifest-path verifier/Cargo.toml`
+and inspect each package's `license` field to check the versions listed here.
+
+| Crate | License expression |
+| --- | --- |
+| [rustix 1.1.7](https://crates.io/crates/rustix/1.1.7) | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
+| [serde 1.0.230](https://crates.io/crates/serde/1.0.230) | MIT OR Apache-2.0 |
+| [serde_json 1.0.157](https://crates.io/crates/serde_json/1.0.157) | MIT OR Apache-2.0 |
+| [sha2 0.11.3](https://crates.io/crates/sha2/0.11.3) | MIT OR Apache-2.0 |
+
 | Project | Role | License/source |
 | --- | --- | --- |
 | IfcOpenShell | IFC4 generation and inspection | LGPL-3.0-or-later; <https://ifcopenshell.org/> |

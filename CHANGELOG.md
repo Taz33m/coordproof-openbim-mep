@@ -5,6 +5,14 @@ and uses semantic versioning for source and evidence-contract releases.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-28
+
+### Added
+
+- Standalone Rust delivery verifier on macOS and Linux. Compare a separately
+  trusted manifest digest, stream artifact hashes and cross-check summary
+  counts without installing a CAD runtime. Test against actual Python builds.
+
 ## [0.4.0] - 2026-12-28
 
 ### Added
@@ -132,7 +140,8 @@ and uses semantic versioning for source and evidence-contract releases.
 - The development test range starts at pytest 9.0.3, which fixes
   CVE-2025-71176 temporary-directory handling on UNIX.
 
-[Unreleased]: https://github.com/Taz33m/coordproof-openbim-mep/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/Taz33m/coordproof-openbim-mep/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/Taz33m/coordproof-openbim-mep/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Taz33m/coordproof-openbim-mep/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Taz33m/coordproof-openbim-mep/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Taz33m/coordproof-openbim-mep/releases/tag/v0.2.0

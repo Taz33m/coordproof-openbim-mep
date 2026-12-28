@@ -11,6 +11,7 @@ __pycache__/
 htmlcov/
 build/
 dist/
+/verifier/target/
 *.egg-info/
 
 # CAD/BIM working backups

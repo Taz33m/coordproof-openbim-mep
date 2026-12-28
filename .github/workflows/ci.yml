@@ -141,6 +141,17 @@ jobs:
               package.close()
           PY
 
+      - name: Test the standalone Rust verifier against the installed wheel
+        working-directory: verifier
+        run: |
+          export CARGO_TARGET_DIR="$RUNNER_TEMP/coordproof-rust"
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+          cargo build --release --locked
+          python check_deliveries.py "$CARGO_TARGET_DIR/release/coordproof-verify" \
+            "$RUNNER_TEMP/electrical-evidence-a" "$RUNNER_TEMP/mechanical-evidence"
+
   opencad-pilot:
     runs-on: ubuntu-latest
     timeout-minutes: 30
