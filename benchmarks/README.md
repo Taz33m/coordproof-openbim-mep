@@ -79,3 +79,14 @@ run the benchmark from the repository root.
 python benchmarks/verify_batch.py build/rust/release/coordproof-verify \
   build/electrical build/mechanical
 ```
+
+## Controlled revision check
+
+With the models downloaded above and the CLI installed, run
+`python benchmarks/sixty5_revision.py build/sixty5`. This test uses the
+same pinned Sixty5 ventilation and structural inputs. In temporary storage
+it swaps the shape and placement of two flow segments while retaining their
+GlobalIds. It checks both versions against the same 354 beams, compares the
+reports and checks the exact identities of one new, three persistent and
+one resolved pair. Both versions have four collisions. The second version
+is a controlled edit of the attributed dataset, not a field-issued revision.

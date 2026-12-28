@@ -97,6 +97,27 @@ def pack_python(stage: Path, output: Path) -> None:
         run(cli, "verify", directory, "--project", project, "--rebuild", cwd=stage)
         files = {f"{directory.name}/{p.name}": p.read_bytes() for p in directory.iterdir()}
         archive(output / f"{directory.name}.tar.gz", files)
+    pack_review(cli, stage, output)
+
+
+def pack_review(cli: Path, stage: Path, output: Path) -> None:
+    """Run the installed comparison on the two reports a recipient will use."""
+    source = ROOT / "examples/revisions"
+    prefix = f"coordproof-{VERSION}-revision-review"
+    inputs = [source / "baseline.json", source / "current.json"]
+    review, changes = stage / "review.html", stage / "changes.json"
+    for path in (review, changes):
+        run(cli, "compare", *inputs, "--output", path, cwd=stage)
+    if review.read_bytes() != (ROOT / "docs/revision-review.html").read_bytes():
+        raise ValueError("Published HTML review differs from the installed CLI output")
+    actual = json.loads(changes.read_bytes())["summary"]
+    expected = {"baseline_count": 3, "current_count": 3, "new": 1, "persistent": 2, "resolved": 1}
+    if actual != expected:
+        raise ValueError(f"Unexpected revision review totals {actual}")
+    archive(
+        output / f"{prefix}.tar.gz",
+        {f"{prefix}/{path.name}": path.read_bytes() for path in (*inputs, changes, review)},
+    )
 
 
 def pack_native(stage: Path, output: Path) -> None:

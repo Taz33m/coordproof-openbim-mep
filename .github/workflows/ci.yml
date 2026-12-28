@@ -122,6 +122,9 @@ jobs:
           "$smoke/bin/coordproof" build "$GITHUB_WORKSPACE/spec/mechanical_room.project.json" --output "$mechanical"
           "$smoke/bin/coordproof" verify "$mechanical" --project "$GITHUB_WORKSPACE/spec/mechanical_room.project.json" --rebuild
           "$smoke/bin/coordproof" clash --help
+          "$smoke/bin/coordproof" compare "$GITHUB_WORKSPACE/examples/revisions/baseline.json" \
+            "$GITHUB_WORKSPACE/examples/revisions/current.json" -o "$RUNNER_TEMP/review.html"
+          cmp "$RUNNER_TEMP/review.html" "$GITHUB_WORKSPACE/docs/revision-review.html"
           "$smoke/bin/coordproof" clash "$GITHUB_WORKSPACE/bim/mechanical_room.ifc" "$evidence_a/project.ifc" --a-class IfcUnitaryEquipment --b-class IfcElectricDistributionBoard --output "$clashes" --bcf "$bcf"
           "$smoke/bin/python" - <<'PY'
           import json

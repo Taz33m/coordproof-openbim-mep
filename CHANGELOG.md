@@ -5,6 +5,24 @@ and uses semantic versioning for source and evidence-contract releases.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-28
+
+### Added
+
+- Compare two CoordProof clash reports by ordered IFC GlobalId pair. Keep
+  both revisions' measurements, model fingerprints and original clash IDs.
+- Review new, persistent and resolved pairs in a searchable offline HTML
+  report or export deterministic JSON. Gate CI on new pairs with
+  `--fail-on-new`. Reject incomplete and incompatible checks.
+- Ship a [revision example](examples/revisions/README.md) with equal clash
+  counts and different results. Rebuild the review with the installed wheel.
+
+### Changed
+
+- Refresh the full reference build with ezdxf 1.4.5, ReportLab 5.2.0 and
+  pytest 9.2.0. Track the pytest runtime in the checkout provenance record.
+- Use CodeQL Action 4.39.7 for both Python and Rust.
+
 ## [1.0.0] - 2026-12-28
 
 ### Added
@@ -161,7 +179,8 @@ and uses semantic versioning for source and evidence-contract releases.
 - The development test range starts at pytest 9.0.3, which fixes
   CVE-2025-71176 temporary-directory handling on UNIX.
 
-[Unreleased]: https://github.com/Taz33m/coordproof-openbim-mep/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/Taz33m/coordproof-openbim-mep/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/Taz33m/coordproof-openbim-mep/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/Taz33m/coordproof-openbim-mep/compare/v0.6.0...v1.0.0
 [0.6.0]: https://github.com/Taz33m/coordproof-openbim-mep/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/Taz33m/coordproof-openbim-mep/compare/v0.4.0...v0.5.0

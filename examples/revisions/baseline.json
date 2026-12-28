@@ -1,0 +1,141 @@
+{
+  "clashes": [
+    {
+      "a": {
+        "global_id": "18wZ_xw99HtutE03SjhyfW",
+        "ifc_class": "IfcUnitaryEquipment",
+        "name": "Equipment_AHU_01"
+      },
+      "b": {
+        "global_id": "20KRfja0rGo8vP_xKa054P",
+        "ifc_class": "IfcElectricDistributionBoard",
+        "name": "Utility_Service_480V_001"
+      },
+      "clash_id": "clash-28908877d59472c4161ff4f4edfb872c",
+      "clash_type": "collision",
+      "distance_mm": 0.0,
+      "point_a_mm": [
+        1200.0,
+        780.0,
+        1460.0
+      ],
+      "point_b_mm": [
+        1200.0,
+        794.444444,
+        1460.0
+      ]
+    },
+    {
+      "a": {
+        "global_id": "0h9ALs6xXHD8Kf$eWFET9L",
+        "ifc_class": "IfcElementAssembly",
+        "name": "Equipment_PumpSkid_01"
+      },
+      "b": {
+        "global_id": "1txQaXqsvKyewBy4EjvISN",
+        "ifc_class": "IfcElectricDistributionBoard",
+        "name": "Switchboard_MSB_001"
+      },
+      "clash_id": "clash-414593547486ad7b6482301c56f6543a",
+      "clash_type": "collision",
+      "distance_mm": 0.0,
+      "point_a_mm": [
+        4200.0,
+        700.0,
+        400.0
+      ],
+      "point_b_mm": [
+        4200.0,
+        992.857143,
+        400.0
+      ]
+    },
+    {
+      "a": {
+        "global_id": "18wZ_xw99HtutE03SjhyfW",
+        "ifc_class": "IfcUnitaryEquipment",
+        "name": "Equipment_AHU_01"
+      },
+      "b": {
+        "global_id": "1txQaXqsvKyewBy4EjvISN",
+        "ifc_class": "IfcElectricDistributionBoard",
+        "name": "Switchboard_MSB_001"
+      },
+      "clash_id": "clash-b43f6c13c3cae8b286e965fbf7b34c1f",
+      "clash_type": "collision",
+      "distance_mm": 0.0,
+      "point_a_mm": [
+        1800.0,
+        1230.909091,
+        1460.0
+      ],
+      "point_b_mm": [
+        1800.0,
+        780.0,
+        1460.0
+      ]
+    }
+  ],
+  "configuration": {
+    "mode": "collision",
+    "parameters": {
+      "allow_touching": false
+    }
+  },
+  "generator": {
+    "backend": "ifcopenshell.geom.tree",
+    "ifcopenshell_version": "0.8.5",
+    "name": "coordproof.external_ifc_clash"
+  },
+  "inputs": [
+    {
+      "geometry_element_count": 2,
+      "ifc_schema": "IFC4",
+      "label": "Mechanical",
+      "project_global_ids": [
+        "0PO_PUCEDNVQb9QjhNGIIy"
+      ],
+      "selected_classes": [
+        "IfcUnitaryEquipment",
+        "IfcElementAssembly"
+      ],
+      "selected_element_count": 2,
+      "sha256": "1c008dda548a7a2477acc1a0dc76f75cb720da193f2fa505da65b46fcd32888d",
+      "size_bytes": 140999,
+      "skipped_without_geometry_count": 0,
+      "triangle_count": 24
+    },
+    {
+      "geometry_element_count": 3,
+      "ifc_schema": "IFC4",
+      "label": "Electrical",
+      "project_global_ids": [
+        "2XSFmNqCbMsh3FM1c$bur7"
+      ],
+      "selected_classes": [
+        "IfcElectricDistributionBoard"
+      ],
+      "selected_element_count": 3,
+      "sha256": "1b5dd367a106dd709d08a2aadbcf874ab964405561adc1a644bb04fe2af1fff6",
+      "size_bytes": 65787,
+      "skipped_without_geometry_count": 0,
+      "triangle_count": 36
+    }
+  ],
+  "limits": {
+    "max_candidate_pairs": 10000000,
+    "max_elements_per_side": 5000,
+    "max_file_bytes": 268435456,
+    "max_results": 10000,
+    "max_triangles_per_side": 5000000,
+    "workers": 1
+  },
+  "schema_version": "1.0",
+  "summary": {
+    "clash_count": 3,
+    "geometry_candidate_pair_count": 6,
+    "native_result_count": 3,
+    "selected_candidate_pair_count": 6,
+    "status": "clashes_found"
+  }
+}

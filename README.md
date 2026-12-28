@@ -14,8 +14,9 @@ This repository also carries a deeper mechanical-room reference
 package with FreeCAD review models, QCAD DXF/PDF drawings, STEP/STL CAD exports,
 asset manifests, coordination reports, and automated validation.
 
-[Download CoordProof 1.0.0](https://github.com/Taz33m/coordproof-openbim-mep/releases/tag/v1.0.0)
+[Download CoordProof 1.1.0](https://github.com/Taz33m/coordproof-openbim-mep/releases/tag/v1.1.0)
 · [Verify the sample deliveries](docs/release.md)
+· [Try the clash review](https://taz33m.github.io/coordproof-openbim-mep/revision-review.html)
 · [Review real IFC benchmarks](benchmarks/README.md)
 
 <p align="center">
@@ -353,6 +354,22 @@ make install-dev
 make lint
 make test
 ```
+
+## Compare two revisions
+
+Both [example reports](examples/revisions/README.md) show three collisions.
+Moving the electrical service cabinet clears the air handling unit and
+introduces a collision with the pump skid. Two other pairs persist.
+
+```sh
+.venv/bin/coordproof compare examples/revisions/baseline.json examples/revisions/current.json \
+  --output build/review.html
+```
+
+Open [the offline review](https://taz33m.github.io/coordproof-openbim-mep/revision-review.html)
+and select **New**. Expand the pair to see the element IDs and coordinates.
+Use `--output build/changes.json --fail-on-new` in CI. The comparison writes
+the report before exiting 1 for new pairs. Incompatible inputs exit 2.
 
 ## External IFC Clash Pilot
 

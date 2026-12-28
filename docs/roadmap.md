@@ -1,6 +1,6 @@
 # Roadmap
 
-## Delivered through v1.0
+## Delivered through v1.1
 
 | Version | Result |
 | --- | --- |
@@ -9,13 +9,15 @@
 | 0.5 | [Offline Rust verifier](../verifier/README.md) for six-file deliveries |
 | 0.6 | [Batch verification](../benchmarks/README.md#batch-verification) with ordered results and bounded parallelism |
 | 1.0 | [Tested release packages and compatibility policy](release.md) for the portable workflow |
+| 1.1 | [Compare clash reports](../examples/revisions/README.md), filter an offline review and flag new pairs in CI |
 
 ## Next field test
 
 Have a second coordination team supply an approved ProjectSpec and two IFC
 revisions. Record their expected clash pairs and accepted exceptions before
-running the comparison. Flag new, persistent and resolved clashes by stable
-identity. Retain model fingerprints and an agreed, redistributable regression
+running the comparison. Check the reported pair transitions against the
+team's decisions, especially for replaced elements and changed IDs.
+Retain model fingerprints and an agreed, redistributable regression
 fixture with the team's permission. This tests the review decision a user
 needs to make after a model changes.
 
