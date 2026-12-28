@@ -76,6 +76,18 @@ def check(executable: Path, source: Path):
         order = [line.split()[0] for line in mixed.stdout.splitlines()]
         if mixed.returncode != 1 or order != ["OK", "FAIL", "OK"]:
             raise RuntimeError(f"incorrect batch result {mixed!r}")
+        manifest.write_text(json.dumps({**json.loads(original), "bad\nOK second": 1}))
+        malformed = subprocess.run(
+            [executable, "--batch", directory, second],
+            capture_output=True,
+            check=False,
+            text=True,
+            timeout=15,
+        )
+        order = [line.split()[0] for line in malformed.stdout.splitlines()]
+        if malformed.returncode != 1 or order != ["FAIL", "OK"]:
+            raise RuntimeError(f"incorrect diagnostic line count {malformed!r}")
+        manifest.write_bytes(original)
         # Informational flags must not silently skip an accompanying delivery.
         invoke("--help", directory)
         invoke("--version", directory)

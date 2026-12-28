@@ -259,7 +259,8 @@ fn batch(paths: Vec<PathBuf>) -> Result<()> {
                     Ok(Ok((id, digest))) => println!("OK {path:?} {id} {digest}"),
                     Ok(Err(error)) => {
                         failed += 1;
-                        println!("FAIL {path:?} {error}")
+                        // Metadata errors can contain line breaks from JSON keys.
+                        println!("FAIL {path:?} {}", error.escape_debug())
                     }
                     Err(_) => {
                         failed += 1;
@@ -321,7 +322,7 @@ fn main() -> ExitCode {
     match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
-            eprintln!("coordproof-verify: {e}");
+            eprintln!("coordproof-verify: {}", e.to_string().escape_debug());
             ExitCode::FAILURE
         }
     }
