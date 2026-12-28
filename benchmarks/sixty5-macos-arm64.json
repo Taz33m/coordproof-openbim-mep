@@ -1,0 +1,31 @@
+{
+  "dataset_revision": "2cf7ed638dda9e2e5ab8ffbf235d66c938ad6bc1",
+  "platform": "macOS-27.0-arm64-arm-64bit",
+  "python": "3.11.12",
+  "runs": 3,
+  "workers": 1,
+  "results": [
+    {
+      "system": "ventilation",
+      "candidate_pairs": 1852836,
+      "clashes": 4,
+      "pair_sha256": "4e58b504048e6d400de438e0eb6e98adf6766f8ff818a5f15e5c6bd8dd7dbc70",
+      "report_sha256": "fd9185bbb70643a3dc1c68f689bf5ea52b4012be89bd2b8c8a1c224102785f3c",
+      "median_seconds": 9.344,
+      "peak_mib": 1426.0,
+      "ifcopenshell": "0.8.5",
+      "min_overlap_mm3": 32170.42
+    },
+    {
+      "system": "electrical",
+      "candidate_pairs": 2615706,
+      "clashes": 20,
+      "pair_sha256": "d44a7c8eeb86a4617bd6092e9ddcbf2407dd1c106adc5b3faebbcc7b9f22575c",
+      "report_sha256": "685bef6a90cbf0e483adfc223e33d68dbae387edec156bec40250220a22843ec",
+      "median_seconds": 8.763,
+      "peak_mib": 1217.8,
+      "ifcopenshell": "0.8.5",
+      "min_overlap_mm3": 2211.681
+    }
+  ]
+}
