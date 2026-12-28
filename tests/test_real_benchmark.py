@@ -45,6 +45,7 @@ def test_report_rejects_changed_pair_at_same_count(monkeypatch):
         "inputs": [
             {
                 "sha256": sixty5.MODELS[name][1],
+                "selected_classes": ["IfcBeam" if name == "str" else "IfcFlowSegment"],
                 "selected_element_count": count,
                 "geometry_element_count": count,
             }
@@ -53,6 +54,12 @@ def test_report_rejects_changed_pair_at_same_count(monkeypatch):
         "clashes": [{"a": {"global_id": "A"}, "b": {"global_id": "B"}}],
     }
     assert sixty5.check_report(report, "ventilation") == digest
+    for side in report["inputs"]:
+        original = side["selected_classes"]
+        side["selected_classes"] = ["IfcElement"]
+        with pytest.raises(ValueError, match="Input selection"):
+            sixty5.check_report(report, "ventilation")
+        side["selected_classes"] = original
     report["clashes"][0]["b"]["global_id"] = "C"
     with pytest.raises(ValueError, match="colliding pairs"):
         sixty5.check_report(report, "ventilation")

@@ -71,9 +71,13 @@ def check_report(report: dict, case: str) -> str:
         if report["summary"][key] != count * 354:
             raise ValueError(f"Unexpected pair coverage for {case}")
     first, second = report["inputs"]
-    for side, name, expected in ((first, case, count), (second, "str", 354)):
+    for side, name, expected, ifc_class in (
+        (first, case, count, "IfcFlowSegment"),
+        (second, "str", 354, "IfcBeam"),
+    ):
         if (
             side["sha256"] != MODELS[name][1]
+            or side["selected_classes"] != [ifc_class]
             or side["geometry_element_count"] != expected
             or side["selected_element_count"] != expected
         ):
