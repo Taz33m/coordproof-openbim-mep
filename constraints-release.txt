@@ -1,4 +1,5 @@
-# Exact direct package versions used for the committed golden evidence.
+# Exact direct package versions for release regeneration. See docs/artifacts.md
+# for the historical desktop build and the interim Pillow security update.
 # CI and release regeneration install this file with requirements.txt so the
 # CAD/IFC serialization toolchain is deliberate and reproducible. Supported
 # version ranges remain declared in requirements.txt for separate compatibility
@@ -9,6 +10,7 @@ defusedxml==0.7.1
 ifcopenshell==0.8.5
 ezdxf==1.4.4
 reportlab==5.0.0
-Pillow==12.3.0
+# requirements.txt selects the checksum-pinned source for this development build.
+Pillow==13.1.0.dev0
 jsonschema==4.26.0
 pytest==9.1.1

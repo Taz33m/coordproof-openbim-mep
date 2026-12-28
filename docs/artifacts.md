@@ -27,8 +27,21 @@ exclusion remains visible until that legacy decomposition is reconciled.
 environment used to refresh the package. `source_date` uses
 `SOURCE_DATE_EPOCH`, which defaults to the reproducible Unix epoch when unset.
 Use `make install-release` with `constraints-release.txt` when refreshing this
-golden package; ordinary compatibility CI continues to exercise the supported
-ranges in `requirements.txt`.
+golden package.
+
+### December 2026 dependency update
+
+The [Pillow security update](../SECURITY.md#temporary-pillow-source-pin)
+refreshed the byte counts and hashes for `requirements.txt` and
+`constraints-release.txt` only. The environment section describes the
+[original full desktop build](https://github.com/Taz33m/coordproof-openbim-mep/blob/02c9a67777e9af41f5b5f45a2727464f74965e0b/manifest/build_provenance.json).
+Its Pillow 12.3.0 entry records the producer of the retained PNG files.
+Install the current requirements for new builds.
+
+Regenerating all eight review images with the patched Pillow source on
+macOS arm64 produced identical decoded pixels with different PNG encoding.
+The reference images, CAD files, and their hashes are unchanged. The next
+full desktop regeneration will record its own producer environment.
 
 ## Untracked local outputs
 

@@ -13,7 +13,7 @@ explicitly says otherwise.
 | Open CASCADE / OCP | Geometry kernel bindings | LGPL-2.1 with exception; <https://dev.opencascade.org/> |
 | ezdxf | DXF generation and parsing | MIT; <https://github.com/mozman/ezdxf> |
 | ReportLab | PDF generation | BSD; <https://www.reportlab.com/> |
-| Pillow | Review-image generation | HPND; <https://python-pillow.github.io/> |
+| Pillow | Review-image generation | [MIT-CMU](https://github.com/python-pillow/Pillow/blob/f1d7ae17507a9131ee5f7599dd045a6ef4d40e08/LICENSE) |
 | FreeCAD | Native CAD review model | LGPL-2.0-or-later; <https://www.freecad.org/> |
 | OpenSCAD | Declarative solid assets | GPL-2.0-or-later; <https://openscad.org/> |
 | QCAD | Optional DXF-to-PDF exporter | Edition-dependent; <https://www.qcad.org/> |

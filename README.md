@@ -249,10 +249,11 @@ for toolchain requirements and how to check v0.2.0 archives.
 
 ## Reproduction of the Reference Package
 
-Python 3.11 is the reference environment; Python 3.12 is also supported. Start
-with the portable environment check:
-
-Install Python dependencies:
+Python 3.11 is the reference environment. Python 3.12 is also supported.
+The CAD and review-image tools currently build Pillow from a
+[checksum-pinned source archive](SECURITY.md#temporary-pillow-source-pin).
+Install a C/C++ compiler, JPEG, zlib and FreeType development libraries
+before installing the reference toolchain. The base CLI has no Pillow dependency.
 
 ```bash
 python3.11 -m venv .venv
@@ -263,8 +264,8 @@ make reconcile
 ```
 
 For an intentional regeneration of committed golden evidence, use
-`make install-release`; `constraints-release.txt` pins the direct CAD/IFC
-toolchain versions recorded by the package.
+`make install-release`. The [artifact policy](docs/artifacts.md) records the
+Pillow update since the last full desktop build.
 
 `make spec-summary` prints the normalized type, occurrence, artifact, system,
 port, and connection counts without generating artifacts.

@@ -77,8 +77,8 @@
       "sha256": "5d7a3106fc4aae27d4bc27ab9fd2965fa22c62eb9e28421bd3ca7c15c6b10ed4"
     },
     "constraints-release.txt": {
-      "bytes": 527,
-      "sha256": "d3d5dbac895cc4291d9a96a0027ea8b8edb9b35e2d831f8a4f5478ced6baaf1d"
+      "bytes": 697,
+      "sha256": "48ef52f3744bf6d5f6caa57abf071eb1e267f079f27d444091ab0d7df28fc733"
     },
     "exports/step/cable_tray_overhead_001.step": {
       "bytes": 97481,
@@ -305,8 +305,8 @@
       "sha256": "ecb850b7f9bd80f33f4687e4e647dd0a3a4090d92ae3c1acff6935d99172e716"
     },
     "requirements.txt": {
-      "bytes": 365,
-      "sha256": "8c6f48c0a194fee3ea734b1da8aad0d35ce512086d8e3a9be4cbddda60b8e329"
+      "bytes": 595,
+      "sha256": "5a06be8ca61b24fabeee7875d1e40ce964a0aabc81ca2588df61d42997ee7313"
     },
     "screenshots/00_coordproof_system_overview.png": {
       "bytes": 262280,

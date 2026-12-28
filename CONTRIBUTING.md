@@ -10,6 +10,9 @@ evidence.
 Supported Python versions are 3.11 and 3.12. Python 3.11 is the reference CI
 environment.
 
+The reference toolchain currently builds Pillow from source. Install the
+[native dependencies](SECURITY.md#temporary-pillow-source-pin) first.
+
 ```bash
 make install-dev
 make doctor
