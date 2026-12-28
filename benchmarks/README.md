@@ -90,3 +90,42 @@ GlobalIds. It checks both versions against the same 354 beams, compares the
 reports and checks the exact identities of one new, three persistent and
 one resolved pair. Both versions have four collisions. The second version
 is a controlled edit of the attributed dataset, not a field-issued revision.
+
+## Large revision review
+
+Two synthetic reports have 10,000 clashes each. Their overlap leaves 1,000
+new, 9,000 persistent and 1,000 resolved pairs. This isolates comparison
+and offline review after the geometry checks. The benchmark checks every
+run for deterministic output and the complete JSON against v1.1.0 after
+normalizing whitespace and key order.
+
+| Measurement | v1.1.0 | Paged review |
+| --- | ---: | ---: |
+| CLI to JSON | 344 ms / 164.2 MiB | 149 ms / 70.4 MiB |
+| CLI to HTML | 219 ms / 136.5 MiB | 149 ms / 70.5 MiB |
+| HTML size | 10,761,324 bytes | 8,607,077 bytes |
+| Open local HTML through initial layout | 636 ms | 55 ms |
+| Browser elements after opening | 322,060 | 1,370 |
+| Find the final pair by ID | 482 ms | 29 ms |
+
+Times are medians of five runs after one warm-up on macOS arm64, CPython
+3.11.12 and headless Chrome 159. Memory is maximum peak RSS across the
+five fresh CLI processes. Browser runs open fresh offline pages in one
+browser. Search includes the delay before filtering, layout and checking
+the visible result. File size and parsing still scale with the full report.
+The timings exclude IFC loading, geometry generation and human review.
+
+From the repo root with the CLI installed, choose a fresh output directory.
+The optional browser check uses Node, a local Chrome and Playwright Core.
+It also checks mobile paging, filter history, printing, untrusted names,
+large integer coordinates and downloading all records while a filter is active.
+
+```sh
+python benchmarks/revision_review.py build/review
+npm install --prefix build/browser --ignore-scripts playwright-core@1.66.1
+NODE_PATH="$PWD/build/browser/node_modules" node benchmarks/review_browser.cjs build/review
+```
+
+To repeat the baseline, run the same scripts in an environment with the
+v1.1.0 wheel installed and a separate output directory. The browser check
+skips pagination and download checks for the older format.

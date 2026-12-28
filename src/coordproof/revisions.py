@@ -9,6 +9,8 @@ import os
 import re
 import stat
 import tempfile
+from collections.abc import Iterator
+from functools import cache
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +23,7 @@ SHA256 = re.compile("[0-9a-f]{64}")
 IFC_CLASS = re.compile("Ifc[A-Za-z0-9]+")
 Report = dict[str, Any]
 Pair = tuple[str, str]
+_JSON = json.JSONEncoder(sort_keys=True, separators=(",", ":"), allow_nan=False)
 
 
 def _require(ok: bool, message: str) -> None:
@@ -40,13 +43,19 @@ def _integer(value: Any, minimum: int = 0) -> bool:
     return type(value) is int and value >= minimum
 
 
+@cache
+def _field_names(names: str) -> frozenset[str]:
+    return frozenset(names.split())
+
+
 def _fields(obj: Any, names: str, label: str) -> None:
-    _require(isinstance(obj, dict) and set(obj) == set(names.split()), f"invalid {label} fields")
+    _require(isinstance(obj, dict) and obj.keys() == _field_names(names), f"invalid {label} fields")
 
 
-def _digest(value: Any) -> str:
-    data = json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
-    return hashlib.sha256(data).hexdigest()
+def _pair_digest(template: str, pair: Pair) -> str:
+    # Only validated GlobalIds vary. Their ASCII alphabet needs no JSON
+    # escapes. The fixed fields are enums, numbers, booleans, IDs and hashes.
+    return hashlib.sha256((template % pair).encode("ascii")).hexdigest()[:32]
 
 
 def _validate_settings(report: Report) -> None:
@@ -117,7 +126,9 @@ def _validate_side(side: Report, limits: Report) -> None:
         ("selected_element_count", "max_elements_per_side", 1),
         ("triangle_count", "max_triangles_per_side", 0),
     ):
-        _require(_integer(side[field], minimum) and side[field] <= limits[limit], f"invalid {field}")
+        _require(
+            _integer(side[field], minimum) and side[field] <= limits[limit], f"invalid {field}"
+        )
     _require(
         _integer(side["geometry_element_count"], 1)
         and side["selected_element_count"] == side["geometry_element_count"]
@@ -150,6 +161,27 @@ def _validate_counts(report: Report) -> None:
     )
 
 
+def _element(obj: Any, seen: dict[str, Report]) -> Report:
+    # A recurring GlobalId must have exactly the same fields and values.
+    # Validated element records contain only strings and null.
+    guid = obj.get("global_id") if isinstance(obj, dict) else None
+    _require(isinstance(guid, str), "invalid element GlobalId")
+    previous = seen.get(guid)
+    if previous is not None:
+        _require(previous == obj, "inconsistent element metadata")
+        return previous
+    _fields(obj, "name ifc_class global_id", "element")
+    _require(GUID.fullmatch(guid) is not None, "invalid element GlobalId")
+    _require(
+        _text(obj["ifc_class"])
+        and IFC_CLASS.fullmatch(obj["ifc_class"])
+        and (obj["name"] is None or isinstance(obj["name"], str)),
+        "invalid element metadata",
+    )
+    seen[guid] = obj
+    return obj
+
+
 def _index(report: Report) -> dict[Pair, Report]:
     _validate_settings(report)
     inputs = report["inputs"]
@@ -163,6 +195,15 @@ def _index(report: Report) -> dict[Pair, Report]:
         "ambiguous side identity, A and B must have distinct IfcProject GlobalIds",
     )
     _validate_counts(report)
+    clash_template = _JSON.encode(
+        {
+            "a_global_id": "%s",
+            "a_sha256": a["sha256"],
+            "b_global_id": "%s",
+            "b_sha256": b["sha256"],
+            "mode": report["configuration"]["mode"],
+        }
+    )
     index = {}
     elements: dict[str, dict[str, Report]] = {"a": {}, "b": {}}
     for row in report["clashes"]:
@@ -170,41 +211,23 @@ def _index(report: Report) -> dict[Pair, Report]:
         _require(
             _text(row["clash_type"]) and _number(row["distance_mm"]), "invalid clash measurement"
         )
-        for key in ("a", "b"):
-            obj, point = row[key], row[f"point_{key}_mm"]
-            _fields(obj, "name ifc_class global_id", "element")
-            guid = obj["global_id"]
-            _require(_text(guid) and GUID.fullmatch(guid), "invalid element GlobalId")
-            _require(
-                _text(obj["ifc_class"])
-                and IFC_CLASS.fullmatch(obj["ifc_class"])
-                and (obj["name"] is None or isinstance(obj["name"], str)),
-                "invalid element metadata",
-            )
+        for key, point_key in (("a", "point_a_mm"), ("b", "point_b_mm")):
+            row[key] = _element(row[key], elements[key])
+            point = row[point_key]
             _require(
                 isinstance(point, list) and len(point) == 3 and all(_number(n) for n in point),
                 "invalid contact point",
             )
-            _require(elements[key].setdefault(guid, obj) == obj, "inconsistent element metadata")
         pair = (row["a"]["global_id"], row["b"]["global_id"])
         _require(pair not in index, "duplicate clash pair")
         # A v1 clash_id is specific to the model bytes. Check it, but never use
         # it as a cross-revision identity.
-        signature = _digest(
-            {
-                "a_global_id": pair[0],
-                "a_sha256": a["sha256"],
-                "b_global_id": pair[1],
-                "b_sha256": b["sha256"],
-                "mode": report["configuration"]["mode"],
-            }
-        )
         _require(
-            row["clash_id"] == f"clash-{signature[:32]}",
+            row["clash_id"] == "clash-" + _pair_digest(clash_template, pair),
             "clash_id disagrees with models or GlobalIds",
         )
         index[pair] = row
-    _require(not (elements["a"].keys() & elements["b"].keys()), "GlobalId occurs on both sides")
+    _require(elements["a"].keys().isdisjoint(elements["b"]), "GlobalId occurs on both sides")
     for key, side in zip(("a", "b"), inputs, strict=True):
         _require(
             len(elements[key]) <= side["selected_element_count"],
@@ -234,10 +257,12 @@ def _read(path: Path) -> tuple[Report, str, dict[Pair, Report]]:
     _require(len(raw) <= MAX_REPORT_BYTES, f"{path.name} exceeds {MAX_REPORT_BYTES} bytes")
     try:
         data = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_keys)
+        fingerprint = hashlib.sha256(raw).hexdigest()
+        del raw
         pairs = _index(data)
     except (ValueError, TypeError, RecursionError, OverflowError) as exc:
         raise ValueError(f"invalid clash report {path.name}: {exc}") from exc
-    return data, hashlib.sha256(raw).hexdigest(), pairs
+    return data, fingerprint, pairs
 
 
 def compare(baseline: Path, current: Path) -> Report:
@@ -265,10 +290,13 @@ def compare(baseline: Path, current: Path) -> Report:
     if all(x["sha256"] == y["sha256"] for x, y in zip(old["inputs"], new["inputs"], strict=True)):
         _require(before.keys() == after.keys(), "different clash sets for identical model inputs")
 
-    scope = {
-        "configuration": old["configuration"],
-        "projects": [s["project_global_ids"][0] for s in old["inputs"]],
-    }
+    pair_template = _JSON.encode(
+        {
+            "configuration": old["configuration"],
+            "global_ids": ("%s", "%s"),
+            "projects": [s["project_global_ids"][0] for s in old["inputs"]],
+        }
+    )
     changes = []
     summary = {
         "baseline_count": len(before),
@@ -286,7 +314,7 @@ def compare(baseline: Path, current: Path) -> Report:
         for pair in sorted(pairs):
             changes.append(
                 {
-                    "pair_id": "pair-" + _digest({**scope, "global_ids": pair})[:32],
+                    "pair_id": "pair-" + _pair_digest(pair_template, pair),
                     "status": status,
                     "baseline": before.get(pair),
                     "current": after.get(pair),
@@ -304,6 +332,26 @@ def compare(baseline: Path, current: Path) -> Report:
     }
 
 
+def _embedded_json(value: Any) -> str:
+    # The CLI download and HTML text must be identical after HTML parsing.
+    return _JSON.encode(value).replace("&", r"\u0026").replace("<", r"\u003c")
+
+
+def _comparison_json(report: Report) -> Iterator[str]:
+    """Stream one portable JSON document suitable for a preformatted text block."""
+    # Use the fast encoder on bounded batches. Avoid building a second copy
+    # of the entire report or allocating one string per pretty-printed token.
+    metadata = {k: v for k, v in report.items() if k != "changes"}
+    yield _embedded_json(metadata)[:-1] + ',"changes":['
+    rows = report["changes"]
+    batch = 256
+    for start in range(0, len(rows), batch):
+        if start:
+            yield ","
+        yield _embedded_json(rows[start : start + batch])[1:-1]
+    yield "]}\n"
+
+
 def write_comparison(baseline: Path, current: Path, output: Path) -> Report:
     suffix = output.suffix.lower()
     _require(suffix in (".json", ".html"), "comparison output must end in .json or .html")
@@ -319,16 +367,16 @@ def write_comparison(baseline: Path, current: Path, output: Path) -> Report:
             "output would overwrite an input",
         )
     report = compare(baseline, current)
+    payload = _comparison_json(report)
     if suffix == ".html":
         from .revision_html import render
 
-        payload = render(report)
-    else:
-        payload = json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n"
+        payload = render(report, payload)
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=output.parent, delete=False) as stage:
         try:
-            stage.write(payload.encode("utf-8"))
+            for chunk in payload:
+                stage.write(chunk.encode("utf-8"))
             stage.flush()
             os.fsync(stage.fileno())
             stage.close()

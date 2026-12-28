@@ -10,7 +10,15 @@ or use the [installed CLI](../../README.md#installable-cli) from the checkout ro
 
 Each report contains three collisions. Select **New**, then expand the pair
 to see the pump skid, the cabinet and the reported contact points. Search
-for `Utility_Service` to see both changes involving the same cabinet.
+for `Utility_Service` under **All** to see both changes involving the same cabinet.
+
+The [current review](https://taz33m.github.io/coordproof-openbim-mep/revision-review.html#new)
+opens directly on new pairs. Reviews generated from the latest source show
+up to 50 pairs at a time. Search covers every page of the selected status
+and both revisions. Printing includes every match across pages. **Download all
+pairs as JSON** saves the complete comparison even if a filter is active.
+The file works offline. With JavaScript disabled,
+expand **All comparison data (JSON)** to read the records.
 
 | Pair | Baseline | Current | Status |
 | --- | --- | --- | --- |

@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
+from collections.abc import Iterator
 from html import escape
 from typing import Any
 
@@ -26,9 +29,12 @@ button,input{color:var(--ink);font:inherit;background:white;border:1px solid var
 button{cursor:pointer;font-weight:600}
 button[aria-pressed=true]{border-color:var(--teal);box-shadow:inset 0 0 0 1px var(--teal);background:#ecfbf7}
 button strong{display:block;font-size:28px;line-height:1.3}
-button:hover{border-color:var(--teal)}
+button:disabled{opacity:.5;cursor:default}
+button:enabled:hover{border-color:var(--teal)}
 :focus-visible{outline:3px solid #2b71c1;outline-offset:3px}
 .tools{margin:26px 0 12px;justify-content:space-between}
+#pages button+button{margin-left:6px}
+#save{font-size:14px;color:var(--teal)}
 input{width:min(100%,340px)}
 details{background:white;border:1px solid var(--line);margin-top:8px;border-radius:8px}
 summary{cursor:pointer;padding:16px}
@@ -43,79 +49,191 @@ summary::marker{color:var(--teal)}
 section{border-top:1px solid var(--line);padding:16px 20px}
 .compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin-bottom:16px}
 aside{color:var(--muted);margin:24px 0 10px}
+pre{white-space:pre-wrap;padding:15px}
 footer{margin-top:30px;font-size:14px}
 @media(max-width:700px){.compare,.row{grid-template-columns:1fr;gap:10px}nav button{min-width:42%}input{width:100%}}
-@media print{header{background:white;color:black}header p,header span{color:black}input{display:none}details{break-inside:avoid}}
+#print{display:none}
+@media print{
+header{background:white;color:black}header p,header span{color:black}
+.tools,#save,#help,#results,nav{display:none}
+#print{display:block;font-size:11px;padding:0}
+details{break-inside:avoid}
+}
 """
 
-SCRIPT = """
+SCRIPT = r"""
+function readReport(text) {
+  // JSON.parse rounds integers beyond 2^53. Only scan tokens if a number
+  // could need that precision. Keep all numeric spellings on this path.
+  if (!/[:,\[]-?\d{16}/.test(text)) return JSON.parse(text);
+  let inString = false;
+  const tokens = /\\.|"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
+  return JSON.parse(text.replace(tokens, token => {
+    if (token === '"') inString = !inString;
+    if (inString || token === '"' || token.startsWith('\\')) return token;
+    return '"' + token + '"';
+  }));
+}
+const source = document.getElementById('report');
+const report = readReport(source.textContent);
 const controls = document.querySelectorAll('nav button');
 const search = document.querySelector('input');
-const results = Array.from(document.querySelectorAll('details[data-status]'), item => ({
-  item, status: item.dataset.status, text: item.textContent.toLowerCase()
-}));
-let statusFilter = 'all';
-let pendingSearch;
-function filter() {
-  clearTimeout(pendingSearch);
-  const query = search.value.toLowerCase().trim();
-  let count = 0;
-  for (const {item, status, text} of results) {
-    const hide = (statusFilter !== 'all' && statusFilter !== status) || !text.includes(query);
-    if (item.hidden !== hide) item.hidden = hide;
-    if (!hide) count++;
+const results = document.getElementById('results');
+const previous = document.getElementById('previous');
+const next = document.getElementById('next');
+const labels = report.current.inputs.map(input => input.label);
+const pageSize = 50;
+const expanded = new Set();
+const searchText = new Map();
+let matches, offset, pendingSearch, appliedHash;
+
+// Report fields are always text, including labels and IFC names.
+function node(tag, text) {
+  const el = document.createElement(tag);
+  if (text !== undefined) el.textContent = text;
+  return el;
+}
+function elementName(element) {
+  return element.name || element.ifc_class;
+}
+function evidence(title, row) {
+  const box = node('div');
+  box.append(node('b', title));
+  if (!row) {
+    box.append(node('p', 'Pair absent from this report.'));
+    return box;
   }
-  document.querySelector('h2').textContent = count + (count === 1 ? ' pair' : ' pairs') + ' shown';
-  document.querySelector('#empty').hidden = count > 0;
+  box.append(' · ' + row.clash_type);
+  if (row.clash_type !== 'collision') box.append(' · ' + row.distance_mm + ' mm');
+  for (const side of ['a', 'b']) {
+    const line = node('p', side.toUpperCase() + ' · ' + elementName(row[side]));
+    line.append(node('small', 'XYZ in mm · ' + row['point_' + side + '_mm'].join(', ')));
+    box.append(line);
+  }
+  box.append(node('code', row.clash_id));
+  return box;
+}
+function card(change) {
+  const row = change.current || change.baseline;
+  const details = node('details');
+  details.dataset.status = change.status;
+  details.open = expanded.has(change.pair_id);
+  details.addEventListener('toggle', () => {
+    if (details.open) expanded.add(change.pair_id);
+    else expanded.delete(change.pair_id);
+  });
+  const summary = node('summary');
+  const line = node('span');
+  line.className = 'row';
+  const badge = node('span', change.status[0].toUpperCase() + change.status.slice(1));
+  badge.className = 'badge ' + change.status;
+  line.append(badge);
+  [row.a, row.b].forEach((element, index) => {
+    const name = node('b', elementName(element));
+    name.append(node('small', labels[index] + ' · ' + element.ifc_class));
+    line.append(name);
+  });
+  summary.append(line);
+  const section = node('section');
+  const comparison = node('div');
+  comparison.className = 'compare';
+  comparison.append(evidence('Baseline', change.baseline), evidence('Current', change.current));
+  section.append(comparison);
+  for (const [label, id] of [['A GlobalId', row.a.global_id], ['B GlobalId', row.b.global_id], ['Pair ID', change.pair_id]]) {
+    const field = node('small', label + ' · ');
+    field.append(node('code', id));
+    section.append(field);
+  }
+  details.append(summary, section);
+  return details;
+}
+function showPage(start) {
+  offset = start;
+  const count = matches.length;
+  const end = Math.min(offset + pageSize, count);
+  results.replaceChildren(...matches.slice(offset, end).map(card));
+  const range = count > pageSize ? (offset + 1) + '–' + end + ' of ' : '';
+  document.querySelector('h2').textContent = range + count + (count === 1 ? ' pair' : ' pairs');
+  document.getElementById('empty').hidden = count > 0;
+  document.getElementById('pages').hidden = count <= pageSize;
+  previous.disabled = offset === 0;
+  next.disabled = end >= count;
+}
+function searchable(change) {
+  // Build search text only for statuses a reviewer actually searches.
+  if (!searchText.has(change)) {
+    const fields = [change.pair_id, change.status];
+    for (const row of [change.baseline, change.current]) {
+      if (!row) continue;
+      fields.push(row.clash_id, row.clash_type, row.distance_mm, row.point_a_mm.join(', '), row.point_b_mm.join(', '));
+      for (const el of [row.a, row.b]) fields.push(el.name, el.ifc_class, el.global_id);
+    }
+    searchText.set(change, fields.join(' ').toLowerCase());
+  }
+  return searchText.get(change);
+}
+function filter() {
+  cancelAnimationFrame(pendingSearch);
+  pendingSearch = null;
+  appliedHash = location.hash;
+  const active = Array.from(controls).find(button => button.dataset.filter === location.hash.slice(1)) || controls[0];
+  for (const button of controls) button.setAttribute('aria-pressed', String(button === active));
+  const status = active.dataset.filter;
+  const query = search.value.toLowerCase().trim();
+  const allNames = !query || labels.some(label => label.toLowerCase().includes(query));
+  matches = report.changes.filter(change =>
+    (status === 'all' || status === change.status) && (allNames || searchable(change).includes(query))
+  );
+  showPage(0);
 }
 for (const button of controls) {
   button.addEventListener('click', () => {
-    statusFilter = button.dataset.filter;
-    for (const target of controls) target.setAttribute('aria-pressed', String(target === button));
+    location.hash = button.dataset.filter;
     filter();
   });
 }
+window.addEventListener('hashchange', () => {
+  if (appliedHash !== location.hash) filter();
+});
 search.addEventListener('input', () => {
-  clearTimeout(pendingSearch);
-  if (results.length > 500) pendingSearch = setTimeout(filter, 120);
+  cancelAnimationFrame(pendingSearch);
+  if (report.changes.length > 500) pendingSearch = requestAnimationFrame(filter);
   else filter();
 });
+previous.addEventListener('click', () => showPage(offset - pageSize));
+next.addEventListener('click', () => showPage(offset + pageSize));
+// Print every match as text without creating thousands of interactive cards.
+const printList = document.getElementById('print');
+window.addEventListener('beforeprint', () => {
+  if (pendingSearch != null) filter();
+  const status = document.querySelector('[aria-pressed=true]').dataset.filter;
+  const total = matches.length + (matches.length === 1 ? ' pair' : ' pairs');
+  const lines = [total + ' · ' + status + (search.value ? ' · ' + search.value : '')];
+  for (const change of matches) {
+    const row = change.current || change.baseline;
+    lines.push('', change.status + ' · ' + change.pair_id);
+    for (const el of [row.a, row.b]) lines.push(elementName(el) + ' · ' + el.global_id);
+    for (const [title, item] of [['Baseline', change.baseline], ['Current', change.current]]) {
+      if (!item) continue;
+      const metric = item.clash_type === 'collision' ? 'collision' : item.clash_type + ' · ' + item.distance_mm + ' mm';
+      lines.push(title + ' · ' + metric + ' · ' + item.clash_id,
+        'A XYZ (mm) ' + item.point_a_mm.join(', ') + ' · B XYZ (mm) ' + item.point_b_mm.join(', '));
+    }
+  }
+  printList.textContent = lines.join('\n');
+});
+window.addEventListener('afterprint', () => { printList.textContent = ''; });
+document.getElementById('save').addEventListener('click', () => {
+  // Preserve the original bytes, even for numbers beyond JavaScript's precision.
+  const link = node('a');
+  link.href = URL.createObjectURL(new Blob([source.textContent], {type: 'application/json'}));
+  link.download = 'changes.json';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+});
 filter();
+document.getElementById('raw').hidden = true;
 """
-
-
-def _element(item: dict[str, Any], label: str) -> str:
-    return (
-        f"<b>{escape(item['name'] or item['ifc_class'])}"
-        f"<small>{escape(label)} · {escape(item['ifc_class'])}</small></b>"
-    )
-
-
-def _evidence(title: str, row: dict[str, Any] | None) -> str:
-    if row is None:
-        return f"<div><b>{title}</b><p>Pair absent from this report.</p></div>"
-    metric = escape(row["clash_type"])
-    if row["clash_type"] != "collision":
-        metric += f" · {row['distance_mm']} mm"
-    cells = [f"<div><b>{title}</b> · {metric}"]
-    for side in ("a", "b"):
-        name = escape(row[side]["name"] or row[side]["ifc_class"])
-        point = ", ".join(str(n) for n in row[f"point_{side}_mm"])
-        cells.append(f"<p>{side.upper()} · {name}<small>XYZ in mm · {point}</small></p>")
-    cells.append(f"<code>{escape(row['clash_id'])}</code></div>")
-    return "".join(cells)
-
-
-def _card(change: dict[str, Any], labels: list[str]) -> str:
-    row = change["current"] or change["baseline"]
-    status = change["status"]
-    return f"""<details data-status="{status}">
-<summary><span class="row"><span class="badge {status}">{status.title()}</span>
-{_element(row["a"], labels[0])}{_element(row["b"], labels[1])}</span></summary>
-<section><div class="compare">{_evidence("Baseline", change["baseline"])}{_evidence("Current", change["current"])}</div>
-<small>A GlobalId · <code>{row["a"]["global_id"]}</code></small>
-<small>B GlobalId · <code>{row["b"]["global_id"]}</code></small>
-<small>Pair ID · <code>{change["pair_id"]}</code></small></section></details>"""
 
 
 def _source(title: str, source: dict[str, Any]) -> str:
@@ -130,7 +248,8 @@ def _source(title: str, source: dict[str, Any]) -> str:
     return "".join(rows) + "</div>"
 
 
-def render(report: dict[str, Any]) -> str:
+def render(report: dict[str, Any], payload: Iterator[str]) -> Iterator[str]:
+    script_hash = base64.b64encode(hashlib.sha256(SCRIPT.encode()).digest()).decode("ascii")
     counts = report["summary"]
     labels = [side["label"] for side in report["current"]["inputs"]]
     mode = report["configuration"]["mode"]
@@ -142,22 +261,27 @@ def render(report: dict[str, Any]) -> str:
         f'<button data-filter="{key}" aria-pressed="{str(key == "all").lower()}">{key.title()}<strong>{n}</strong></button>'
         for key, n in [("all", total), *((s, counts[s]) for s in ("new", "persistent", "resolved"))]
     )
-    cards = "\n".join(_card(c, labels) for c in report["changes"])
-    return f"""<!doctype html>
+    yield f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-{script_hash}'; base-uri 'none'; form-action 'none'">
 <title>Clash review · CoordProof</title><style>{STYLE}</style></head><body>
 <header><div><strong>COORDPROOF</strong><span>Revision review</span>
 <h1>{escape(labels[0])} × {escape(labels[1])}</h1>
-<p>{mode.title()} · Baseline {counts["baseline_count"]} → Current {counts["current_count"]}</p></div></header>
-<main><nav aria-label="Filter by status">{buttons}</nav>
+<p>{mode.title()} · Baseline {counts["baseline_count"]} → Current {counts["current_count"]} · {counts["new"]} new {"pair" if counts["new"] == 1 else "pairs"}</p></div></header>
+<main><noscript><style>.tools,#save,#help{{display:none}}</style>Open the comparison data below to inspect all pairs. Enable JavaScript for search and filtering.</noscript>
+<nav aria-label="Filter by status">{buttons}</nav>
 <div class="tools"><h2 aria-live="polite">{total} pairs</h2>
+<div id="pages" hidden><button id="previous">Previous</button><button id="next">Next</button></div>
 <input type="search" placeholder="Find an element, GlobalId or pair ID" aria-label="Search pairs"></div>
 <p id="empty" hidden>No matching pairs.</p>
-{cards}
-<aside>Expand a pair to compare contact points and IDs. Resolved means the pair disappeared from the current report. Check for removed or renumbered elements before signing off.</aside>
-<footer><details><summary>Model fingerprints and test settings</summary>
+<div id="results"></div>
+<pre id="print"></pre>
+<aside id="help">Expand a pair to compare contact points and IDs. Resolved means the pair disappeared from the current report. Check for removed or renumbered elements before signing off.</aside>
+<footer><button id="save">Download all pairs as JSON</button><details><summary>Model fingerprints and test settings</summary>
 <section><p>{mode.title()} · {escape(params)} · IfcOpenShell {escape(report["generator"]["ifcopenshell_version"])}</p>
 <div class="compare">{_source("Baseline", report["baseline"])}{_source("Current", report["current"])}</div>
-</section></details></footer></main><script>{SCRIPT}</script></body></html>
+</section></details></footer>
+<details id="raw"><summary>All comparison data (JSON)</summary><pre id="report">"""
+    yield from payload
+    yield f"""</pre></details></main><script>{SCRIPT}</script></body></html>
 """

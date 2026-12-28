@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import io
 import json
@@ -243,10 +244,95 @@ def test_html_is_reproducible_and_escapes_untrusted_names(tmp_path):
     assert output.read_bytes() == (ROOT / "docs/revision-review.html").read_bytes()
     payload = json.loads(NEW.read_bytes())
     for row in payload["clashes"]:
-        row["b"]["name"] = '</script><img src=x onerror="alert(1)">'
+        row["b"]["name"] = '</script></pre>&lt;<img src=x onerror="alert(1)">'
     source = tmp_path / "unsafe.json"
     source.write_text(json.dumps(payload))
     assert invoke(OLD, source, output, "--fail-on-new")[0] == 1
     html = output.read_text()
-    assert "<img" not in html and "&lt;/script&gt;" in html
-    assert html.count("<script>") == 1 and html.count("data-status=") == 4
+    assert "<img" not in html and r"\u003c/script>" in html
+    assert html.count("<script>") == 1 and html.count("</script>") == 1
+    script = html.split("<script>")[1].split("</script>")[0]
+    digest = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
+    assert f"script-src 'sha256-{digest}'" in html
+    comparison = tmp_path / "report.json"
+    assert invoke(OLD, source, comparison)[0] == 0
+    embedded = html.split('<pre id="report">')[1].split("</pre>")[0]
+    assert embedded.encode() == comparison.read_bytes()
+    changes = json.loads(embedded)["changes"]
+    assert len(changes) == 4
+    assert changes[0]["current"]["b"]["name"] == payload["clashes"][0]["b"]["name"]
+
+
+@pytest.mark.parametrize("count", [0, 1, 255, 256, 257, 512, 513])
+def test_streamed_json_round_trips_across_batch_boundaries(count):
+    report = {
+        "label": "A < B &lt; C",
+        "changes": [{"index": i, "text": "</SCRIPT> Δ"} for i in range(count)],
+    }
+    payload = "".join(revisions._comparison_json(report))
+    assert "<" not in payload and "&" not in payload
+    assert json.loads(payload) == report
+
+
+def test_late_encoding_failure_keeps_prior_output(tmp_path, monkeypatch):
+    def broken_stream(_report):
+        yield '{"changes":['
+        raise ValueError("failed mid-stream")
+
+    monkeypatch.setattr(revisions, "_comparison_json", broken_stream)
+    dest = tmp_path / "prior.html"
+    dest.write_text("original")
+    assert invoke(OLD, NEW, dest)[0] == 2
+    assert dest.read_text() == "original"
+    assert list(tmp_path.iterdir()) == [dest]
+
+
+@pytest.mark.parametrize("edit", [{"name": None}, {"name": 0}, {"extra": "key"}])
+def test_repeated_element_must_match_all_fields(tmp_path, edit):
+    data = json.loads(OLD.read_bytes())
+    data["clashes"][2]["a"].update(edit)
+    path = tmp_path / "bad-metadata.json"
+    path.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match="inconsistent element metadata"):
+        revisions.compare(path, NEW)
+
+
+@pytest.mark.parametrize(
+    "mode,parameters",
+    [
+        ("collision", {"allow_touching": False}),
+        ("intersection", {"check_all": True, "tolerance_mm": 0.1}),
+        ("clearance", {"check_all": True, "clearance_mm": 25}),
+    ],
+)
+def test_ids_match_canonical_encoding_in_all_modes(tmp_path, mode, parameters):
+    def digest(obj):
+        encoded = json.dumps(obj, sort_keys=True, separators=(",", ":")).encode()
+        return hashlib.sha256(encoded).hexdigest()[:32]
+
+    data = json.loads(OLD.read_bytes())
+    a, b = data["inputs"]
+    data["configuration"] = {"mode": mode, "parameters": parameters}
+    pairs = {}
+    for row in data["clashes"]:
+        pair = row["a"]["global_id"], row["b"]["global_id"]
+        row["clash_id"] = "clash-" + digest(
+            {
+                "a_global_id": pair[0],
+                "a_sha256": a["sha256"],
+                "b_global_id": pair[1],
+                "b_sha256": b["sha256"],
+                "mode": mode,
+            }
+        )
+        pairs[row["clash_id"]] = "pair-" + digest(
+            {
+                "global_ids": pair,
+                "configuration": data["configuration"],
+                "projects": [side["project_global_ids"][0] for side in (a, b)],
+            }
+        )
+    path = tmp_path / "source.json"
+    path.write_text(json.dumps(data))
+    rows = revisions.compare(path, path)["changes"]
+    assert {r["current"]["clash_id"]: r["pair_id"] for r in rows} == pairs
