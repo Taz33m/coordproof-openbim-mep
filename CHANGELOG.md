@@ -5,6 +5,15 @@ and uses semantic versioning for source and evidence-contract releases.
 
 ## [Unreleased]
 
+### Changed
+
+- Page through 50 pairs at a time in large offline reviews. Search across
+  pages, open the new pairs with `#new`, and download the complete comparison
+  as JSON from the same file.
+- Stream compact comparison output and reuse validated element metadata.
+  JSON whitespace and object key order changed. Pair IDs, evidence values,
+  row order, schema and exit codes are unchanged.
+
 ## [1.1.0] - 2026-12-28
 
 ### Added

@@ -1,18 +1,25 @@
 # CoordProof
 
-**Deterministic OpenBIM builds and regression evidence for MEP coordination.**
+**Which IFC clashes need attention after a model update?**
 
 [![CI](https://github.com/Taz33m/coordproof-openbim-mep/actions/workflows/ci.yml/badge.svg)](https://github.com/Taz33m/coordproof-openbim-mep/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/Taz33m/coordproof-openbim-mep/actions/workflows/codeql.yml/badge.svg)](https://github.com/Taz33m/coordproof-openbim-mep/actions/workflows/codeql.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Python 3.11–3.12](https://img.shields.io/badge/python-3.11%E2%80%933.12-3776AB.svg)](CONTRIBUTING.md)
 
-CoordProof is an installable ProjectSpec validator and OpenBIM evidence builder.
-It turns supported, semantically valid ProjectSpec v1 files into deterministic
-six-file IFC evidence bundles and formally validates the IFC before publication.
-This repository also carries a deeper mechanical-room reference
-package with FreeCAD review models, QCAD DXF/PDF drawings, STEP/STL CAD exports,
-asset manifests, coordination reports, and automated validation.
+Both revisions in the [worked example](examples/revisions/README.md) have
+three clashes. Moving a cabinet cleared the air handler and introduced a
+collision with the pump skid. [Open the new pair](https://taz33m.github.io/coordproof-openbim-mep/revision-review.html#new)
+and expand it to see the two elements, their IDs and the contact points.
+
+CoordProof compares two clash reports so an MEP coordinator can separate
+new pairs from existing issues before a coordination meeting. Matching
+requires stable IFC identifiers and the same test scope. A disappearing pair
+can also mean an element was deleted or renumbered.
+
+The CLI also builds formally validated, reproducible six-file IFC deliveries
+from ProjectSpec v1 and verifies them offline. The mechanical-room reference
+includes FreeCAD models, QCAD drawings, STEP/STL exports and automated checks.
 
 [Download CoordProof 1.1.0](https://github.com/Taz33m/coordproof-openbim-mep/releases/tag/v1.1.0)
 · [Verify the sample deliveries](docs/release.md)
@@ -366,8 +373,8 @@ introduces a collision with the pump skid. Two other pairs persist.
   --output build/review.html
 ```
 
-Open [the offline review](https://taz33m.github.io/coordproof-openbim-mep/revision-review.html)
-and select **New**. Expand the pair to see the element IDs and coordinates.
+Open [the offline review](https://taz33m.github.io/coordproof-openbim-mep/revision-review.html#new)
+and expand the new pair to see the element IDs and coordinates.
 Use `--output build/changes.json --fail-on-new` in CI. The comparison writes
 the report before exiting 1 for new pairs. Incompatible inputs exit 2.
 

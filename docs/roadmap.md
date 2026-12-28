@@ -13,13 +13,29 @@
 
 ## Next field test
 
-Have a second coordination team supply an approved ProjectSpec and two IFC
-revisions. Record their expected clash pairs and accepted exceptions before
-running the comparison. Check the reported pair transitions against the
-team's decisions, especially for replaced elements and changed IDs.
-Retain model fingerprints and an agreed, redistributable regression
-fixture with the team's permission. This tests the review decision a user
-needs to make after a model changes.
+**Hypothesis.** An MEP coordinator preparing the weekly issue list loses time
+matching last week's clashes to this week's export. The expensive mistake is
+missing a new conflict because the total stayed flat. The
+[cabinet example](../examples/revisions/README.md) and
+[controlled Sixty5 edit](../benchmarks/README.md#controlled-revision-check)
+show how that can happen. Neither tells us how often it happens on a job.
+
+1. Ask a coordinator to walk through the last issue they reopened. Where did
+   they spend time, what did they send to the trade, and how did the recipient
+   locate the elements? Check whether their existing tool already does this.
+2. Use two completed reviews with known outcomes. Keep models local. Record the
+   expected new issues, accepted exceptions and reissued IDs before each trial.
+   Use the team's normal workflow on one review and CoordProof on the other.
+   Have a second reviewer swap workflows to limit familiarity bias.
+3. Time the work from receiving the IFCs through a handoff the other trade can
+   locate. Include export, alignment, checks and manual triage. Count missed
+   new issues, false alarms and mistaken closures. Record incompatible exports,
+   including shared project IDs, even when no comparison can run.
+
+Pursue this workflow if it shortens that handoff without increasing misses
+or mistaken closures. If IDs change too often, test how to detect unreliable
+matches first. If the team already finds changes quickly, observe what
+delays assignment or confirmation before building more review features.
 
 ## Changes since 0.2
 
