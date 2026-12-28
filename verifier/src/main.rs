@@ -240,6 +240,9 @@ const USAGE: &str = "Usage: coordproof-verify DIRECTORY [--manifest-sha256 HEX]\
 fn run() -> Result<()> {
     let mut args = std::env::args_os().skip(1);
     let first = args.next().ok_or(USAGE)?;
+    if (first == "--help" || first == "-h" || first == "--version") && args.len() != 0 {
+        return Err(USAGE.into());
+    }
     if first == "--help" || first == "-h" {
         println!("{USAGE}");
         return Ok(());

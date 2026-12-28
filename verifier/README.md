@@ -4,6 +4,16 @@ Check a six-file evidence directory on macOS or Linux without Python, a CAD
 application or a network connection. Build the executable from the repository
 root using a stable Rust toolchain with edition 2024 support.
 
+The commands below use two sample deliveries. If you already have a delivery,
+substitute its directory for `build/electrical`. To generate both samples,
+install the [Python CLI](../README.md#installable-cli) and run these commands
+from the project root.
+
+```sh
+.venv/bin/coordproof build examples/electrical_room/electrical_room.project.json --output build/electrical
+.venv/bin/coordproof build spec/mechanical_room.project.json --output build/mechanical
+```
+
 ```sh
 cargo build --release --locked --manifest-path verifier/Cargo.toml --target-dir build/rust
 build/rust/release/coordproof-verify build/electrical
@@ -31,7 +41,7 @@ build/rust/release/coordproof-verify build/electrical --manifest-sha256 "$EXPECT
   manifest digest detects such changes. Its trust depends on how it arrived.
 
 For complete validation and reproduction, use
-`coordproof verify build/electrical --project source.json --rebuild` with
+`coordproof verify build/electrical --project examples/electrical_room/electrical_room.project.json --rebuild` with
 the generating Python toolchain and timestamp. The Python command also
 validates ProjectSpec semantics and canonical JSON.
 

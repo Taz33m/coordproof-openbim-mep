@@ -13,10 +13,22 @@ MANIFEST = "build-manifest.json"
 
 
 def check(executable: Path, source: Path):
+    def snapshot(folder):
+        result = {}
+        for path in folder.iterdir():
+            if path.is_symlink() or not path.is_file():
+                raise RuntimeError(f"unexpected delivery entry {path}")
+            result[path.name] = path.read_bytes()
+        return result
+
+    pristine = snapshot(source)
+
     def invoke(folder, *args, succeeds=False):
         result = subprocess.run(
             [executable, folder, *args], check=False, timeout=15, text=True, capture_output=True
         )
+        if snapshot(source) != pristine:
+            raise RuntimeError("verification modified the source delivery")
         if result.returncode != int(not succeeds):
             raise RuntimeError(f"unexpected verifier result {result!r}")
         if succeeds and "Integrity verified" not in result.stdout:
@@ -36,13 +48,12 @@ def check(executable: Path, source: Path):
         original = manifest.read_bytes()
         digest = hashlib.sha256(original).hexdigest()
         invoke(directory, succeeds=True)
+        invoke("--help", directory)
+        invoke("--version", directory)
         invoke(directory, "--manifest-sha256", digest, succeeds=True)
         invoke(directory, "--manifest-sha256", "b" * 64)
         invoke(directory, "--manifest-sha256")
-        if any(
-            p.read_bytes() != (directory / p.name).read_bytes()
-            for p in source.iterdir()
-        ):
+        if snapshot(directory) != pristine:
             raise RuntimeError("verification modified an input")
 
         for record in json.loads(original)["artifacts"]:
@@ -52,8 +63,12 @@ def check(executable: Path, source: Path):
             invoke(directory)
             artifact.unlink()
             invoke(directory)
-            artifact.symlink_to(source / record["path"])
+            target = root / "external"
+            target.write_bytes(raw)
+            artifact.symlink_to(target)
             invoke(directory)
+            if target.read_bytes() != raw:
+                raise RuntimeError("verification modified the symlink target")
             artifact.unlink()
             os.mkfifo(artifact)
             invoke(directory)
@@ -72,8 +87,12 @@ def check(executable: Path, source: Path):
         manifest.write_bytes(original + b" " * 65536)
         invoke(directory)
         manifest.unlink()
-        manifest.symlink_to(source / MANIFEST)
+        target = root / "external-manifest"
+        target.write_bytes(original)
+        manifest.symlink_to(target)
         invoke(directory)
+        if target.read_bytes() != original:
+            raise RuntimeError("verification modified the linked manifest")
         reset()
 
         for key, value in [
