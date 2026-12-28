@@ -59,7 +59,7 @@ def test_installed_pillow_uses_patched_revision() -> None:
             assert hashes["sha256"] == digest
 
 
-def test_pillow_renders_all_review_images(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_pillow_preserves_review_pixels(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert features.check("freetype2"), "Pillow needs FreeType for the bundled review font"
     monkeypatch.setattr(generate_review_images, "SCREENSHOTS", tmp_path)
     generate_review_images.main()
@@ -69,4 +69,6 @@ def test_pillow_renders_all_review_images(tmp_path: Path, monkeypatch: pytest.Mo
         with Image.open(reference) as original, Image.open(tmp_path / reference.name) as result:
             assert result.format == "PNG"
             assert result.size == original.size
-            result.verify()
+            assert result.mode == original.mode
+            # Compression and PNG metadata may change between builds.
+            assert result.tobytes() == original.tobytes(), reference.name
