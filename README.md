@@ -201,6 +201,8 @@ python3.11 -m venv .venv
 .venv/bin/coordproof summary examples/electrical_room/electrical_room.project.json
 .venv/bin/coordproof build examples/electrical_room/electrical_room.project.json \
   --output build/electrical-room-evidence
+.venv/bin/coordproof build spec/mechanical_room.project.json \
+  --output build/mechanical-room-evidence
 .venv/bin/coordproof verify build/electrical-room-evidence \
   --project examples/electrical_room/electrical_room.project.json --rebuild
 ```
@@ -236,16 +238,19 @@ hashes, byte counts, project identity and summary counts on Linux and macOS.
 It works offline. Supply a manifest digest from a trusted source to detect a
 delivery replaced along with its manifest.
 
+From the repository root, build the verifier with a stable Rust toolchain
+that supports edition 2024. Replace the two example paths with the directories
+you received. The [Installable CLI example](#installable-cli) above generates
+both samples for developers who want to create their own deliveries.
+
 ```sh
 cargo build --locked --release --manifest-path verifier/Cargo.toml --target-dir build/rust
 build/rust/release/coordproof-verify build/electrical-room-evidence
 ```
 
-To check the two sample deliveries in order, generate the second one and
-run the same binary in batch mode.
+To check both directories in order, run the same binary in batch mode.
 
 ```sh
-.venv/bin/coordproof build spec/mechanical_room.project.json --output build/mechanical-room-evidence
 build/rust/release/coordproof-verify --batch build/electrical-room-evidence build/mechanical-room-evidence
 ```
 
