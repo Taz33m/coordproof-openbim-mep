@@ -1,5 +1,5 @@
 # Exact direct package versions for release regeneration. See docs/artifacts.md
-# for the historical desktop build and the interim Pillow security update.
+# for the desktop toolchain and the interim Pillow security update.
 # CI and release regeneration install this file with requirements.txt so the
 # CAD/IFC serialization toolchain is deliberate and reproducible. Supported
 # version ranges remain declared in requirements.txt for separate compatibility

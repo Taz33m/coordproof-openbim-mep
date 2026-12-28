@@ -3,7 +3,7 @@
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and uses semantic versioning for source and evidence-contract releases.
 
-## [Unreleased]
+## [0.3.0] - 2026-12-28
 
 ### Security
 
@@ -14,12 +14,19 @@ and uses semantic versioning for source and evidence-contract releases.
 
 ### Added
 
+- Generate both native FreeCAD files, assembly STEP and review IFC from one
+  validated projection. Read back all 61 named parts per file, check bounds
+  and volumes, and measure the whole STEP assembly. The reference matrix
+  now includes 314 observations with no exclusions.
 - `coordproof verify DIRECTORY` checks v1 evidence bundles in place. Use
   `--project FILE` to match an independent source and `--rebuild` to reproduce
   the five artifacts without writing to the delivery.
 
 ### Fixed
 
+- Corrected the tray and drop IDs and placements, aligned the remaining
+  primary solids with the contract, cut the south-wall opening, preserved
+  round profiles in IFC and removed duplicate BIM container solids from STEP.
 - Portable builds now generate IFC from the published normalized ProjectSpec.
   Rebuilding either example preserves all six files. Checkout builds use the
   same portable GlobalIds as the released wheel. The tracked reference IFC

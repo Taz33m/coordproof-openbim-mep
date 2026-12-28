@@ -26,6 +26,8 @@ CADQUERY_DIR = ROOT / "cadquery"
 if str(CADQUERY_DIR) not in sys.path:
     sys.path.insert(0, str(CADQUERY_DIR))
 
+from freecad_geometry import read_fcstd, read_review_ifc, read_step  # noqa: E402
+from freecad_projection import PartSpec, project_parts  # noqa: E402
 from generate_all import ASSET_BINDINGS  # noqa: E402
 from project_spec import (  # noqa: E402
     DEFAULT_PROJECT_SPEC_PATH,
@@ -173,7 +175,7 @@ def _perpendicular_reference(axis: tuple[float, float, float]) -> tuple[float, f
     return _unit(tuple(a - projection * b for a, b in zip(candidate, normalized, strict=True)))
 
 
-def occurrence_bounds(occurrence: OccurrenceSpec) -> Bounds:
+def occurrence_bounds(occurrence: OccurrenceSpec | PartSpec) -> Bounds:
     origin = tuple(float(value) for value in occurrence.origin_mm)
     if occurrence.geometry == "box":
         length, width, height = (float(value) for value in occurrence.dimensions_mm)
@@ -848,25 +850,96 @@ def observe_dxf(project: ProjectSpec) -> list[dict[str, str]]:
     return rows
 
 
-def excluded_legacy_assembly(project: ProjectSpec) -> dict[str, str]:
-    asset_type = project.asset_types_by_id[project.spatial.space_type_id]
-    relative = str(asset_type.exports.get("step", "exports/step/mechanical_room_assembly.step"))
-    return _row(
-        subject_kind="project_assembly",
-        type_id=asset_type.type_id,
-        occurrence_id=project.spatial.space_occurrence_id,
-        format_name="step",
-        artifact_path=relative,
-        expected_source="Legacy FreeCAD decomposition awaiting ProjectSpec adapter",
-        expected=None,
-        observed=None,
-        tolerance=0.001,
-        status="EXCLUDED",
-        diagnostic=(
-            "The assembly combines many legacy FreeCAD primitives; it is explicitly outside "
-            "v1 observed-envelope certification until its decomposition adapter is complete."
-        ),
-    )
+def _union(bounds: Sequence[Bounds]) -> Bounds:
+    axes = list(zip(*(box.values for box in bounds), strict=True))
+    return Bounds(*(min(axis) for axis in axes[:3]), *(max(axis) for axis in axes[3:]))
+
+
+def _part_volume(part: PartSpec) -> float:
+    if part.geometry == "box":
+        volume = math.prod(part.dimensions_mm)
+        if part.opening:
+            _, width, height = part.opening
+            volume -= width * height * part.dimensions_mm[1]
+        return volume
+    radius, depth = part.dimensions_mm
+    return math.pi * (radius**2 - part.bore_radius_mm**2) * depth
+
+
+def observe_freecad(
+    project: ProjectSpec, *, staged: Mapping[str, Path] | None = None
+) -> list[dict[str, str]]:
+    """Measure every named leaf in both native models, assembly STEP and review IFC."""
+    exports = project.asset_types_by_id[project.spatial.space_type_id].exports
+    expected_parts = {part.label: part for part in project_parts(project)}
+    occurrences = project.occurrences_by_id
+    expected_bounds = {
+        label: occurrence_bounds(occurrences[part.occurrence_id] if part.role == "occurrence" else part)
+        for label, part in expected_parts.items()
+    }
+    rows = []
+    for key, fmt in (("freecad", "fcstd"), ("freecad_bim", "fcstd_bim"),
+                     ("step", "step"), ("freecad_review_ifc", "ifc_review")):
+        relative = exports[key]
+        path = staged[key] if staged is not None else _safe_repo_path(relative)
+        native = {}
+        try:
+            if fmt == "step":
+                shapes = read_step(path)
+            elif fmt == "ifc_review":
+                shapes = read_review_ifc(path)
+            else:
+                native = read_fcstd(path)
+                shapes = {name: entry.shape for name, entry in native.items()}
+        except Exception as exc:
+            raise ValueError(f"Could not measure {relative}: {exc}") from exc
+        if shapes.keys() != expected_parts.keys():
+            raise ValueError(f"{relative} part inventory differs: "
+                             f"missing {sorted(expected_parts.keys() - shapes.keys())}, "
+                             f"unexpected {sorted(shapes.keys() - expected_parts.keys())}")
+        observed = []
+        for label, part in expected_parts.items():
+            shape = shapes[label]
+            box = shape.BoundingBox()
+            bounds = Bounds(box.xmin, box.ymin, box.zmin, box.xmax, box.ymax, box.zmax)
+            observed.append(bounds)
+            problems = []
+            if native:
+                record = native[label]
+                if (record.occurrence_id, record.type_id, record.role) != (
+                    part.occurrence_id, part.type_id, part.role
+                ):
+                    problems.append(f"{label}: native occurrence, type or role differs")
+            if not shape.isValid() or len(shape.Solids()) != 1:
+                problems.append(f"{label}: expected a single valid solid")
+            if not math.isclose(shape.Volume(), _part_volume(part), rel_tol=1e-7, abs_tol=1e-3):
+                problems.append(f"{label}: unexpected volume, check bore or opening")
+            rows.append(_row(
+                subject_kind="occurrence" if part.role == "occurrence" else "review_detail",
+                type_id=part.type_id,
+                occurrence_id=part.occurrence_id,
+                format_name=fmt,
+                artifact_path=relative,
+                expected_source=f"ProjectSpec {part.role} / {label}",
+                expected=expected_bounds[label],
+                observed=bounds,
+                tolerance=0.001,
+                status="FAIL" if problems else None,
+                diagnostic=", ".join(problems),
+            ))
+        if fmt == "step":
+            rows.append(_row(
+                subject_kind="project_assembly",
+                type_id=project.spatial.space_type_id,
+                occurrence_id=project.spatial.space_occurrence_id,
+                format_name=fmt,
+                artifact_path=relative,
+                expected_source="Union of projected parts including review details",
+                expected=_union(list(expected_bounds.values())),
+                observed=_union(observed),
+                tolerance=0.001,
+            ))
+    return rows
 
 
 def build_rows(
@@ -889,7 +962,7 @@ def build_rows(
         *observe_cadquery(project),
         *observe_openscad(project),
         *observe_dxf(project),
-        excluded_legacy_assembly(project),
+        *observe_freecad(project),
     ]
     return sorted(
         rows,
@@ -918,7 +991,7 @@ def write_markdown(rows: Sequence[dict[str, str]], path: Path) -> None:
         "# Observed Geometry Matrix",
         "",
         "This deterministic report compares authoritative ProjectSpec geometry with",
-        "the bounding envelopes measured directly from committed IFC, STEP, STL, and",
+        "the bounding envelopes measured directly from committed IFC, FCStd, STEP, STL and",
         "selected DXF entities. Embedded property-set values are not treated as observed",
         "geometry. Envelope parity does not certify topology, fabrication readiness,",
         "engineering performance, or code compliance.",
@@ -945,8 +1018,9 @@ def write_markdown(rows: Sequence[dict[str, str]], path: Path) -> None:
             _fmt(float(row[f"observed_max_{axis}_mm"]) - float(row[f"observed_min_{axis}_mm"]))
             for axis in ("x", "y", "z")
         ) if row["observed_min_x_mm"] else "—"
+        subject = row["expected_source"].split(" / ")[-1] if row["subject_kind"] == "review_detail" else row["type_id"]
         lines.append(
-            f"| `{row['format']}` | `{row['type_id']}` | `{row['occurrence_id'] or '—'}` | "
+            f"| `{row['format']}` | `{subject}` | `{row['occurrence_id'] or '—'}` | "
             f"{expected} | {observed} | {row['max_delta_mm'] or '—'} | `{row['status']}` |"
         )
     lines.extend(
@@ -954,9 +1028,11 @@ def write_markdown(rows: Sequence[dict[str, str]], path: Path) -> None:
             "",
             "## Explicit Boundary",
             "",
-            "`mechanical_room_assembly.step` remains an explicit exclusion because its",
-            "legacy FreeCAD decomposition is not yet projected completely from ProjectSpec.",
-            "The exclusion is visible in the CSV and cannot be mistaken for a passing check.",
+            "The two FCStd files, assembly STEP and review IFC each contain 39 placed",
+            "occurrences and 22 illustrative details. Each leaf is checked for identity,",
+            "bounds, solid validity and volume. The space is a hierarchy node in FreeCAD.",
+            "The STEP assembly row compares the union of the measured parts, including",
+            "the sleeve projection beyond the room. Detail rows use their parent ID.",
             "",
         ]
     )

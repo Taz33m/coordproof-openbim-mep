@@ -25,8 +25,8 @@
       "sha256": "1c008dda548a7a2477acc1a0dc76f75cb720da193f2fa505da65b46fcd32888d"
     },
     "bim/mechanical_room_freecad_review.ifc": {
-      "bytes": 117793,
-      "sha256": "2ebbc039df49d6e4a1841aea5358fe25b26784db4e64b47b70f4f11b9a0522a2"
+      "bytes": 70239,
+      "sha256": "ee77575927979918ec89bcd5e24fc3b040cc4155d0340f701e832673340ad231"
     },
     "bim/openbim_semantic_inventory.csv": {
       "bytes": 3354,
@@ -77,8 +77,8 @@
       "sha256": "5d7a3106fc4aae27d4bc27ab9fd2965fa22c62eb9e28421bd3ca7c15c6b10ed4"
     },
     "constraints-release.txt": {
-      "bytes": 697,
-      "sha256": "48ef52f3744bf6d5f6caa57abf071eb1e267f079f27d444091ab0d7df28fc733"
+      "bytes": 690,
+      "sha256": "61b12ecc518ca2aed35c4ea1c43d4180a8bd2482c69accacf2ae3adde2604718"
     },
     "exports/step/cable_tray_overhead_001.step": {
       "bytes": 97481,
@@ -89,28 +89,28 @@
       "sha256": "ff30af6e8ef5803aa16185d0548989942e672aedc77e42014f6f772c44c983ad"
     },
     "exports/step/equipment_base_type_a.step": {
-      "bytes": 47588,
-      "sha256": "c34c2dc3e318e360481c41dec225d66249cc4197ebac9e6ef23c430d4f44a675"
+      "bytes": 47970,
+      "sha256": "d431dbbf196046c0a86ddac48b013d8a3f77c4cf907da4442da64485f053ac48"
     },
     "exports/step/equipment_pump_skid_001.step": {
-      "bytes": 159174,
-      "sha256": "67c1a94b13584ce2585266a4373d1af600c3fd036fd01b7da51af8768576cb80"
+      "bytes": 161297,
+      "sha256": "a0bcdacdda77a169e825c10b62089a267263eb78da616be58a30c1debe2a48db"
     },
     "exports/step/mechanical_room_assembly.step": {
-      "bytes": 451652,
-      "sha256": "7980d9af246bcc4cf5c37fc752640123efde9b08bfb319b35a98bde1a7e597d2"
+      "bytes": 392088,
+      "sha256": "24c43862aaa2880a4bfdf8e15ccb2e32b3b8bf16a539fefd22418649dd3089d0"
     },
     "exports/step/pipe_clamp_type_a.step": {
-      "bytes": 45301,
-      "sha256": "365b553af974760079199dc8b5ea0ed04984db8334df317a68a4596fcd93f01f"
+      "bytes": 45369,
+      "sha256": "2231a3241fc516e409cf405e0f478c6e5c44dbb5c45e5695ac277ab5a54d49a0"
     },
     "exports/step/plate_mounting_type_a.step": {
-      "bytes": 63533,
-      "sha256": "a0ef32639dde066a7332fef8f3ebc1304ff73237684937de0c0147761d1fe3ca"
+      "bytes": 63918,
+      "sha256": "fdc1243f217105ea2d29aea1a1642906dae50faf4e7140762dcba040ce08a723"
     },
     "exports/step/sleeve_wall_penetration_type_a.step": {
-      "bytes": 18615,
-      "sha256": "c9eb80f2f250b6486a9a6949616d38236bc239ac07ff25b7f5a19745b3d61edf"
+      "bytes": 18620,
+      "sha256": "7c9c2ef6e8c6023145f7c462ae72533b89d231b7a8b407bfa253bb649a6b2273"
     },
     "exports/step/support_duct_hanger_type_a.step": {
       "bytes": 100295,
@@ -122,75 +122,75 @@
     },
     "exports/stl/cable_tray_overhead_001.stl": {
       "bytes": 180684,
-      "sha256": "b6f9d7d95429969c423706e243fbb1bf01b030a45152d7f3b9730a43de5c9f7a"
+      "sha256": "60fd24ef3de2b4abaef98ccc72c0107cf20b8c6b0dbdb3d4697d9316b9e19865"
     },
     "exports/stl/duct_main_001.stl": {
       "bytes": 4884,
-      "sha256": "91d50a0cfa94d79bb283495fe0ce59baa9357bc47e9d1a23d470a0c5b31162dd"
+      "sha256": "1a4d71fb8b7a35c47a294a6f8aa9710ee66d361b1e0c4acf6003d932f56b8be2"
     },
     "exports/stl/equipment_base_type_a.stl": {
       "bytes": 51884,
-      "sha256": "4af43bc8a42e0ecc6c8320e327d133d135dcd93bc0dd1e3b990a45c13a03b05a"
+      "sha256": "ba7203416822ce9c3faa5667a4c21609cf4ab3649285c2009f758e20ada9e07a"
     },
     "exports/stl/equipment_pump_skid_001.stl": {
       "bytes": 9484,
-      "sha256": "aee23a6bb992ad918730fc39b2799245e88bf586fa07ec11e3ccb397da40fd05"
+      "sha256": "3fa6fb387cc44c6e3bdd6ff56530cc5cfbffb21f7f6a7ce88d6888ec6a3efd84"
     },
     "exports/stl/openscad_bracket_plate_type_b.stl": {
-      "bytes": 65415,
-      "sha256": "ea223c3413e64294dbbf5e52c5c60920ea901cb6ed7ac8cf480781e1b6b2f4a8"
+      "bytes": 88623,
+      "sha256": "71e6b50dc20c30b9aed41fb6902a1f86e73d033fae029e3e573e6b258eac818b"
     },
     "exports/stl/openscad_cable_tray_segment_type_b.stl": {
-      "bytes": 236349,
-      "sha256": "7e406980ad22a589a5a6df51d8dcdbcfee8f559d0405a92d4f63fd632c368dd8"
+      "bytes": 334369,
+      "sha256": "1e03f0cec8513f237696afd3962ace73e62948eccc82d5300aaec0419533d069"
     },
     "exports/stl/openscad_duct_connector_type_b.stl": {
       "bytes": 13037,
-      "sha256": "38aaa2c05d7df35693cd761d0bdbe08abb2f27304b40b96deac6ae7c6ff5af82"
+      "sha256": "09fdc4de2cfe6702c88395af22d3afe425109fd15c3992d869c28a4be1a94083"
     },
     "exports/stl/openscad_pipe_clamp_type_b.stl": {
-      "bytes": 179873,
-      "sha256": "9314374e8956337dd6ee14995edfb3cd263befb9b7bdcdbebbf6d0fcf871eca4"
+      "bytes": 270133,
+      "sha256": "4305d41d60006a28b523c1e578fc707dee2c8c71cbcdcce0d81eff5f685e117d"
     },
     "exports/stl/pipe_clamp_type_a.stl": {
       "bytes": 49884,
-      "sha256": "4f88ead6eef10e575893d747eb09fe2274899d917e3a11ce203d62d55634f1a8"
+      "sha256": "ae291b8f42704bf5b84af6c7e25617929823351b2a7f64682108a1ffb3512cdd"
     },
     "exports/stl/plate_mounting_type_a.stl": {
       "bytes": 28284,
-      "sha256": "099046c33b6ea91172d427f0d8d7fbfbcdd0b63db7440c1e81eb92d4b3a72285"
+      "sha256": "bb6878c15794d6c14826a748e1847ec4162530f8507a8dabf78832134b65e261"
     },
     "exports/stl/sleeve_wall_penetration_type_a.stl": {
       "bytes": 50484,
-      "sha256": "afb29422114aab4b7b111732c6c5f57a58b99b369057b80bbcbb7c35f6bd5e53"
+      "sha256": "e76a8732f5217c2521525bd970d720726413091e81543facddb02b64851dce4d"
     },
     "exports/stl/support_duct_hanger_type_a.stl": {
       "bytes": 30084,
-      "sha256": "dae29fe56e61065f5779d17cab0cbb60d128e0d223a4e2628ed46e7a0fe25cf6"
+      "sha256": "ee15a5e5dbd8eb8de60c7a4604dae7b679bce622016fa9b2b7e8a7fde150f585"
     },
     "exports/stl/support_pipe_bracket_type_a.stl": {
       "bytes": 37884,
-      "sha256": "63632697d4b385b93a0eaae20c71552cf2ffd70188cdbaf560c22e57d6491dd3"
+      "sha256": "c0cf3c0a457d26f876e8b151c918b2bc3cede1c85d759eb234bcf5bd1ae93df8"
     },
     "freecad/build_mechanical_room.FCMacro": {
-      "bytes": 17098,
-      "sha256": "513fd069af68b9e59257264adb03eb7578deb7886261ef3d977d3cc6d15584e5"
+      "bytes": 5376,
+      "sha256": "4f3db1378b5b9e664653826c2acd73a2670f73937c2c94c5e770d11d0a698410"
     },
     "freecad/export_bim_ifc.FCMacro": {
-      "bytes": 2172,
-      "sha256": "6925df0b3d774c8f1f46ba65baa1c5843efc432ddf0906a27fca2e5d8d3d3106"
+      "bytes": 2125,
+      "sha256": "dc12adf666212354b9e5d1606a2660190a0f89b619d931d097d68d5a9f0ae834"
     },
     "freecad/mechanical_room.FCStd": {
-      "bytes": 54524,
-      "sha256": "74476282509f3ed6d4e74581b9b5e743721f8801dac20851cd0641e73075b89e"
+      "bytes": 54417,
+      "sha256": "f4a6ca8bbbf6ad57b159659769e6474a522fd1b6a9d02e7e55f3af7412747df7"
     },
     "freecad/mechanical_room_bim.FCStd": {
-      "bytes": 64585,
-      "sha256": "ca0e3046cf071feeb385bede54afbd38345c03f9250b506fd57955180fcb2f62"
+      "bytes": 64497,
+      "sha256": "d2c7ca35c62f8b22e0d66e020f78c9928658c8936f911bdde5f7c2d3ad616d08"
     },
     "freecad/validate_staged_outputs.FCMacro": {
-      "bytes": 2963,
-      "sha256": "667f595a36bc9d3d782435112c3668ba15d3705b90f45e5b80be840f43149c2f"
+      "bytes": 3021,
+      "sha256": "f5af92066a3304cfdf48624354109bed62460558c1e6a6be70701d2462425f65"
     },
     "manifest/asset_manifest.json": {
       "bytes": 33656,
@@ -289,12 +289,12 @@
       "sha256": "6ad24dda3a400c6c4d135c4841edad2a87723d5d58dc1d99c0fac23e33e48069"
     },
     "reports/observed_geometry_matrix.csv": {
-      "bytes": 15189,
-      "sha256": "d0076dfecfe9740eec245f424cc6844d8d3a1d3205d027f894555a6ea1566864"
+      "bytes": 67877,
+      "sha256": "e2e71430c6101d057f63dff195ef6c6cd759ea6b878fc4f00a6dd94a3c2e13e4"
     },
     "reports/observed_geometry_matrix.md": {
-      "bytes": 8883,
-      "sha256": "38405f31193872d07a07472724f895dc82db5dabd72f25766dd235f91f41a924"
+      "bytes": 37679,
+      "sha256": "d58271b5738cb804f1452f9ee3374c99f2e3f96bab38e62b31344f08e1f6e327"
     },
     "reports/parameter_reconciliation.csv": {
       "bytes": 23590,
@@ -309,36 +309,36 @@
       "sha256": "5a06be8ca61b24fabeee7875d1e40ce964a0aabc81ca2588df61d42997ee7313"
     },
     "screenshots/00_coordproof_system_overview.png": {
-      "bytes": 262280,
-      "sha256": "044bab0535a5690218c027d2517fe97edd7d3d2edd879097cd53d62f04b78e5a"
+      "bytes": 264747,
+      "sha256": "10c1d4c24fb3ecfb56861db7f0bd28c2a192a0c0e6590de1c6aa96e1dde924d2"
     },
     "screenshots/01_freecad_mechanical_room_overview.png": {
-      "bytes": 98851,
-      "sha256": "581c91b4c3f97f4264117efc194b9ba148ae14e871648daed2b99ceda727ad1e"
+      "bytes": 100341,
+      "sha256": "8eb9d19402e6fba9865484c2c494ec34190dcdd01d8027caa6a8e4ec6389747c"
     },
     "screenshots/02_freecad_bim_structure.png": {
-      "bytes": 111302,
-      "sha256": "8c4927ab68d4426db5e4a16e48171eb4f39862525201012328cc85b3945c58bd"
+      "bytes": 112515,
+      "sha256": "701b1fcd906eab76019e6939408e6e4a9aedef6e498209088c9cf79aaee53769"
     },
     "screenshots/03_cadquery_asset_grid.png": {
-      "bytes": 89350,
-      "sha256": "a8b9b5769a9ba597a83bab4f5c3224b678e2c4fa254fe75c2e23f4ba070fcc0b"
+      "bytes": 90878,
+      "sha256": "e96d1e6952495f1758820cc23aa1bae5ed80ed92acd2fbb056406567c0276f7b"
     },
     "screenshots/04_qcad_floor_plan.png": {
-      "bytes": 81039,
-      "sha256": "df7d560d35d1a233d059215dfb28be842533ba964dd2b2943a34adb7c97da66b"
+      "bytes": 82056,
+      "sha256": "01b61e0ff5af04f0785c6451fc4bc0b108cfe937e0636d49ff2f21003a9a54c2"
     },
     "screenshots/05_ifc_validation_report.png": {
-      "bytes": 92441,
-      "sha256": "0e46150c094f8d65beba2541411e9bd79bd9acf3dcd93db00d6060deda86e78d"
+      "bytes": 93717,
+      "sha256": "dbe6b808f129310c47fc6181acc72c7b453a6d9425eaeeb1189b5a77d813d5d0"
     },
     "screenshots/06_export_formats_overview.png": {
-      "bytes": 71560,
-      "sha256": "ea95eafab8a03ce2a106121410dabac312435a8a1f4c080ab4c790233927b976"
+      "bytes": 72469,
+      "sha256": "d14c514e62735ca5df5363f036d0061a3d63142212ffc0830dbab3172a56edea"
     },
     "screenshots/07_qcad_section_and_riser.png": {
-      "bytes": 72659,
-      "sha256": "d2fcd29c582afd1aa199cd7cd9b7b2a670d682b90fe497d506b13c38ff763074"
+      "bytes": 73893,
+      "sha256": "fbbf4d84d2010c58ea32bfc07691d50a99e1e3e45376e3ca7976450dcabc4618"
     },
     "spec/mechanical_room.project.json": {
       "bytes": 67330,
@@ -393,8 +393,16 @@
       "sha256": "9ad76736fd09f4add0103d31227987d7bafc1c01141f0fcdf2116d2877b8249a"
     },
     "tools/freecad_artifact_normalization.py": {
-      "bytes": 27333,
-      "sha256": "08f70ddf0700956f9dd8949b5202c5cc71fb69a330fd1a0f716ccf612fb4aa74"
+      "bytes": 27463,
+      "sha256": "3a8efb3ab12eb5dd784f8b966b4e921145dab491be29b8065e7921be22213f21"
+    },
+    "tools/freecad_geometry.py": {
+      "bytes": 7613,
+      "sha256": "511d07174dd50fe98866aabd808c9d30136f2345ffee9f3f72376eac981988ae"
+    },
+    "tools/freecad_projection.py": {
+      "bytes": 7362,
+      "sha256": "3cc82c2eaefd5cf82cffb7c229031ffabc52e7449dd20aa38404bb671b5eb55e"
     },
     "tools/generate_coordination_reports.py": {
       "bytes": 10546,
@@ -405,16 +413,16 @@
       "sha256": "3dee971f258c3df97c41d81e3c815320fc3c3d8d7ffd2622072e565f7ad63b45"
     },
     "tools/generate_freecad_assets.py": {
-      "bytes": 5508,
-      "sha256": "d996a28190c9a6bfe8d6b6b93192668b2b6eccfeae3a15984fc38254161d6763"
+      "bytes": 6461,
+      "sha256": "bc2c5625a5f17a86a892e76a1c70274adb2c1c4022721d4c55e456a8879b2e53"
     },
     "tools/generate_ifc.py": {
       "bytes": 335,
       "sha256": "e7069e7b2b011fc7efdc583d2441af1dd692f24df0f4ac965aab0723c0e96738"
     },
     "tools/generate_observed_geometry_matrix.py": {
-      "bytes": 37727,
-      "sha256": "4a1951c86668ff6a71dbd516cc295c7b1cfe6436b5cca5e2dd5d0f68cff95535"
+      "bytes": 41566,
+      "sha256": "dc548f0f1eb91b59c7a78afc67ebf5e2bfc1050fd9fb75c614d9d72ea8839f64"
     },
     "tools/generate_openscad_exports.py": {
       "bytes": 5067,
@@ -481,21 +489,21 @@
       "sha256": "e3fe03697eebe834543dee50c3249e52c056d24fa508166f5fe261eb52694671"
     },
     "validation/validation_report.md": {
-      "bytes": 4755,
-      "sha256": "b41b057b553930ea4af889a2cbb7d242e3b7cf55defcb0bec1bcbf859cf806a3"
+      "bytes": 4580,
+      "sha256": "8e8e8070f622ee01c4c812ade9671694365761d0100ce635b3242cc1bd6a16c4"
     }
   },
   "build_profile": "full",
   "environment": {
     "desktop_tools": {
       "freecad": "1.1.1",
-      "openscad": "2021.01",
+      "openscad": "2026.12.27",
       "qcad": "3.32.9"
     },
     "implementation": "CPython",
-    "machine": "x86_64",
+    "machine": "arm64",
     "packages": {
-      "Pillow": "12.3.0",
+      "Pillow": "13.1.0.dev0",
       "cadquery": "2.5.2",
       "cadquery-ocp": "7.7.2",
       "defusedxml": "0.7.1",
@@ -504,8 +512,8 @@
       "jsonschema": "4.26.0",
       "reportlab": "5.0.0"
     },
-    "platform": "macOS-15.4.1-x86_64-i386-64bit",
-    "python": "3.11.13"
+    "platform": "macOS-27.0-arm64-arm-64bit",
+    "python": "3.11.12"
   },
   "schema_version": 2,
   "source_date": "1970-01-01T00:00:00Z"

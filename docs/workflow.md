@@ -105,8 +105,8 @@ without a rationale, then writes:
 
 The first enforced scope covers all required CadQuery and OpenSCAD producers,
 75/75 canonical engineering parameters, 78/78 observed top-level numeric inputs,
-and selected occurrence relations. FreeCAD and drawing adapters remain an
-explicit follow-up boundary.
+and selected occurrence relations. FreeCAD placement and volume checks run separately in
+the observed geometry matrix. Drawing coverage remains partial.
 
 For CadQuery, the source gate requires canonical ProjectSpec forwarding, bounded
 literal reads of the merged mapping, consumption of every numeric fallback, and
@@ -164,9 +164,8 @@ exports.
 
 ## 6. Create the FreeCAD Model
 
-Use the deterministic macro at `freecad/build_mechanical_room.FCMacro`.
-
-Automated FreeCAD build:
+Run the generator from a checkout with FreeCADCmd available. It validates
+ProjectSpec and stages a plan for the macro in FreeCAD’s embedded Python.
 
 ```bash
 .venv/bin/python tools/generate_freecad_assets.py
@@ -176,7 +175,23 @@ Target outputs:
 
 - `freecad/mechanical_room.FCStd`
 - `freecad/mechanical_room_bim.FCStd`
-- screenshots in `screenshots/`
+- `exports/step/mechanical_room_assembly.step`
+- `bim/mechanical_room_freecad_review.ifc`
+
+The space is a BIM hierarchy node. The other 39 occurrences are physical
+review solids, including the clearance envelope. A single south wall retains
+both jambs and the lintel around a door-sized opening. Twenty-two additional
+parts, including tray rungs, are review details with explicit parent IDs.
+The STEP exporter writes only leaf shapes to avoid duplicating solids through
+the BIM hierarchy. For round parts the exporter reads the circular edges
+from the native file and encodes IFC solid or hollow sweeps. It rejects any
+shape whose measured volume disagrees with the proposed sweep.
+
+Before publication FreeCAD reopens both documents and the STEP. The portable
+observer then reads each FCStd BRep, STEP instance, and review IFC shape by
+label. Native asset IDs, type IDs and roles must agree with the plan. Volumes
+are compared in cubic millimetres with a relative tolerance of 1e-7 and
+absolute tolerance of 0.001. Bounds must match to 0.001 mm on each axis.
 
 ## 7. Generate IFC-First OpenBIM
 
@@ -211,11 +226,11 @@ IFC, STEP, STL, and selected floor-plan DXF entities. It writes:
 - `reports/observed_geometry_matrix.csv`
 - `reports/observed_geometry_matrix.md`
 
-The current matrix contains 69 passing observations, no failures, and one
-explicit exclusion for `mechanical_room_assembly.step`, whose legacy FreeCAD
-decomposition has not yet been completely projected from ProjectSpec. Bounds
-parity verifies placement and envelope dimensions; it does not certify topology,
-fabrication readiness, or engineering performance.
+The matrix contains 314 passing observations and no failures or exclusions.
+It includes 244 individual FreeCAD part checks, the complete assembly STEP
+bounds and 69 independent IFC, STEP, STL and DXF checks. These measurements
+cover placement and dimensions. Fabrication and engineering performance
+require separate review.
 
 These reviewed adapters currently certify only the canonical mechanical-room
 package. Passing another `--project-spec` fails cleanly until project-scoped CAD

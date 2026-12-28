@@ -18,8 +18,8 @@ Validators:
 - `validate_ifc.py`: opens the IFC with IfcOpenShell and checks hierarchy, semantics, stable identity, millimetre units, ports, and connectivity.
 - `validate_observed_geometry.py`: derives expected minimum/maximum bounds from
   ProjectSpec, reads committed IFC/STEP/STL and selected DXF geometry, rejects
-  failing or stale evidence, and reports the one explicit legacy FreeCAD
-  assembly exclusion. The current matrix is 69 PASS, 0 FAIL, and 1 EXCLUDED.
+  failing or stale evidence, and measures all 61 parts in the native models,
+  assembly STEP and review IFC. The matrix is 314 PASS, 0 FAIL and 0 EXCLUDED.
 - `validate_manifest.py`: checks required fields, file sizes, and exact catalog
   field/order parity with the ProjectSpec projection.
 - `validate_exports.py`: parses STEP, STL, DXF, PDF, and FCStd structure and

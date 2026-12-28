@@ -5,6 +5,7 @@ from pathlib import Path
 
 from jsonschema import Draft202012Validator
 
+import coordproof
 from coordproof import _source_tree_version
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -35,3 +36,8 @@ def test_source_version_discovery_does_not_require_a_fixed_package_depth(
     (source_root / "VERSION").write_text("9.8.7\n", encoding="utf-8")
 
     assert _source_tree_version(package_file) == "9.8.7"
+
+
+def test_checkout_version_wins_over_stale_package_metadata(monkeypatch) -> None:
+    monkeypatch.setattr(coordproof, "version", lambda _package: "0.0.1")
+    assert coordproof._distribution_version() == (ROOT / "VERSION").read_text().strip()

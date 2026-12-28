@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import tempfile
@@ -14,6 +15,10 @@ from freecad_artifact_normalization import (
     normalize_review_ifc,
     normalize_step_header,
 )
+from freecad_geometry import preserve_round_profiles
+from freecad_projection import build_plan
+from generate_observed_geometry_matrix import observe_freecad
+from project_spec import load_project_spec
 from tooling import freecad_command
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -109,6 +114,16 @@ def normalize_and_publish(
     )
     run_macro(executable, VALIDATION_MACRO, env=macro_environment(staged))
 
+    rows = observe_freecad(load_project_spec(), staged={
+        "freecad": staged.source_model, "freecad_bim": staged.bim_model,
+        "step": staged.assembly_step, "freecad_review_ifc": staged.review_ifc,
+    })
+    for row in rows:
+        if row["status"] != "PASS":
+            raise RuntimeError(
+                f"{row['artifact_path']} {row['expected_source']}: "
+                f"{row['diagnostic'] or 'placement differs from ProjectSpec'}"
+            )
     pairs = tuple(zip(staged.paths(), canonical.paths(), strict=True))
     for staged_path, canonical_path in pairs:
         require_output(staged_path)
@@ -146,7 +161,10 @@ def main() -> int:
             assembly_step=Path(step_stage) / ASSEMBLY_STEP.name,
             review_ifc=Path(ifc_stage) / REVIEW_IFC.name,
         )
+        plan = Path(freecad_stage) / "parts.json"
+        plan.write_text(json.dumps(build_plan(load_project_spec()), allow_nan=False), encoding="utf-8")
         env = macro_environment(staged)
+        env["COORDPROOF_FREECAD_PLAN"] = str(plan)
         run_macro(
             executable,
             freecad_dir / "build_mechanical_room.FCMacro",
@@ -160,6 +178,7 @@ def main() -> int:
             env=env,
         )
         require_output(staged.review_ifc)
+        preserve_round_profiles(staged.bim_model, staged.review_ifc)
         normalize_and_publish(staged, CANONICAL_OUTPUTS, executable=executable)
     return 0
 

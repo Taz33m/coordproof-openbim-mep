@@ -1,4 +1,4 @@
-"""Best-effort FreeCAD BIM/IFC review export helper.
+"""FreeCAD BIM/IFC review export helper.
 
 Run after organizing the model with FreeCAD BIM. This macro exports all visible
 document objects to `bim/mechanical_room_freecad_review.ifc` where possible.
@@ -46,7 +46,7 @@ try:
     for obj in doc.Objects:
         if (
             getattr(obj, "IfcType", None) == "Project"
-            and getattr(obj, "Label", "") == "Project_CoordProof_MechanicalRoom"
+            and obj.TypeId != "Part::Feature"
         ):
             project = obj
             break

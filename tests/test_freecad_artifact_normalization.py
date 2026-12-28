@@ -433,7 +433,8 @@ def test_freecad_macros_stage_outputs_and_fail_closed_on_step_export() -> None:
     assert ") from exc" in build_macro
     assert "Shape.isValid()" in validation_macro
     assert "Part.read(ASSEMBLY_STEP_PATH)" in validation_macro
-    assert "len(step_shape.Solids) != 122" in validation_macro
+    assert "Import.export(parts," in build_macro
+    assert "len(step_shape.Solids) != len(source_parts)" in validation_macro
 
 
 def test_freecad_macros_use_reliable_command_mode(

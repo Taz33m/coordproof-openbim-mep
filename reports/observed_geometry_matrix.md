@@ -1,7 +1,7 @@
 # Observed Geometry Matrix
 
 This deterministic report compares authoritative ProjectSpec geometry with
-the bounding envelopes measured directly from committed IFC, STEP, STL, and
+the bounding envelopes measured directly from committed IFC, FCStd, STEP, STL and
 selected DXF entities. Embedded property-set values are not treated as observed
 geometry. Envelope parity does not certify topology, fabrication readiness,
 engineering performance, or code compliance.
@@ -9,10 +9,10 @@ engineering performance, or code compliance.
 ## Result
 
 - Status: `PASSED`
-- Passing observations: `69`
+- Passing observations: `314`
 - Failed observations: `0`
-- Explicit exclusions: `1`
-- Formats: `dxf, ifc, step, stl`
+- Explicit exclusions: `0`
+- Formats: `dxf, fcstd, fcstd_bim, ifc, ifc_review, step, stl`
 
 ## Observations
 
@@ -25,6 +25,128 @@ engineering performance, or code compliance.
 | `dxf` | `equipment_ahu_001` | `equipment_ahu_001` | 1500 × 850 × 0 | 1500 × 850 × 0 | 0 | `PASS` |
 | `dxf` | `equipment_pump_skid_001` | `equipment_pump_skid_001` | 1400 × 800 × 0 | 1400 × 800 × 0 | 0 | `PASS` |
 | `dxf` | `slab_concrete_base_001` | `slab_concrete_base_001` | 6000 × 4200 × 0 | 6000 × 4200 × 0 | 0 | `PASS` |
+| `fcstd` | `ahu_coil_001` | `ahu_coil_001` | 160 × 800 × 760 | 160 × 800 × 760 | 0 | `PASS` |
+| `fcstd` | `ahu_fan_001` | `ahu_fan_001` | 420 × 520 × 520 | 420 × 520 × 520 | 0 | `PASS` |
+| `fcstd` | `ahu_filter_001` | `ahu_filter_001` | 120 × 800 × 760 | 120 × 800 × 760 | 0 | `PASS` |
+| `fcstd` | `air_terminal_return_001` | `air_terminal_return_001` | 420 × 420 × 60 | 420 × 420 × 60 | 0 | `PASS` |
+| `fcstd` | `air_terminal_supply_001` | `air_terminal_supply_001` | 450 × 450 × 60 | 450 × 450 × 60 | 0 | `PASS` |
+| `fcstd` | `cable_tray_drop_001` | `cable_tray_drop_001` | 120 × 120 × 520 | 120 × 120 × 520 | 0 | `PASS` |
+| `fcstd` | `cable_tray_overhead_001` | `cable_tray_overhead_001` | 3200 × 220 × 80 | 3200 × 220 × 80 | 0 | `PASS` |
+| `fcstd` | `clearance_ahu_service_zone_001` | `clearance_ahu_service_zone_001` | 1800 × 1000 × 1900 | 1800 × 1000 × 1900 | 0 | `PASS` |
+| `fcstd` | `damper_fire_001` | `damper_fire_001` | 120 × 420 × 220 | 120 × 420 × 220 | 0 | `PASS` |
+| `fcstd` | `door_access_001` | `door_access_001` | 1000 × 70 × 2100 | 1000 × 70 × 2100 | 0 | `PASS` |
+| `fcstd` | `duct_branch_001` | `duct_branch_001` | 650 × 360 × 180 | 650 × 360 × 180 | 0 | `PASS` |
+| `fcstd` | `duct_main_001` | `duct_main_001` | 3600 × 420 × 220 | 3600 × 420 × 220 | 0 | `PASS` |
+| `fcstd` | `duct_return_001` | `duct_return_001` | 1350 × 340 × 180 | 1350 × 340 × 180 | 0 | `PASS` |
+| `fcstd` | `equipment_ahu_001` | `equipment_ahu_001` | 1500 × 850 × 1100 | 1500 × 850 × 1100 | 0 | `PASS` |
+| `fcstd` | `equipment_base_type_a` | `equipment_base_type_a` | 1800 × 1100 × 160 | 1800 × 1100 × 160 | 0 | `PASS` |
+| `fcstd` | `equipment_pump_skid_001` | `equipment_pump_skid_001` | 1400 × 800 × 180 | 1400 × 800 × 180 | 0 | `PASS` |
+| `fcstd` | `pipe_clamp_type_a` | `pipe_clamp_type_a` | 110 × 45 × 110 | 110 × 45 × 110 | 0 | `PASS` |
+| `fcstd` | `pipe_fitting_chwr_elbow_001` | `pipe_fitting_chwr_elbow_001` | 120 × 120 × 120 | 120 × 120 × 120 | 0 | `PASS` |
+| `fcstd` | `pipe_fitting_chws_elbow_001` | `pipe_fitting_chws_elbow_001` | 120 × 120 × 120 | 120 × 120 × 120 | 0 | `PASS` |
+| `fcstd` | `pipe_return_001` | `pipe_return_001` | 3920 × 80 × 80 | 3920 × 80 × 80 | 0 | `PASS` |
+| `fcstd` | `pipe_return_drop_001` | `pipe_return_drop_001` | 80 × 80 × 810 | 80 × 80 × 810 | 0 | `PASS` |
+| `fcstd` | `pipe_supply_001` | `pipe_supply_001` | 3600 × 80 × 80 | 3600 × 80 × 80 | 0 | `PASS` |
+| `fcstd` | `pipe_supply_drop_001` | `pipe_supply_drop_001` | 80 × 80 × 800 | 80 × 80 × 800 | 0 | `PASS` |
+| `fcstd` | `plate_mounting_type_a` | `plate_mounting_type_a` | 260 × 160 × 12 | 260 × 160 × 12 | 0 | `PASS` |
+| `fcstd` | `pump_chws_duty_001` | `pump_chws_duty_001` | 460 × 340 × 340 | 460 × 340 × 340 | 0 | `PASS` |
+| `fcstd` | `pump_chws_standby_001` | `pump_chws_standby_001` | 460 × 340 × 340 | 460 × 340 × 340 | 0 | `PASS` |
+| `fcstd` | `sensor_chws_pressure_001` | `sensor_chws_pressure_001` | 110 × 110 × 80 | 110 × 110 × 80 | 0 | `PASS` |
+| `fcstd` | `slab_concrete_base_001` | `slab_concrete_base_001` | 6000 × 4200 × 200 | 6000 × 4200 × 200 | 0 | `PASS` |
+| `fcstd` | `sleeve_wall_penetration_type_a` | `sleeve_wall_penetration_type_a` | 220 × 170 × 170 | 220 × 170 × 170 | 0 | `PASS` |
+| `fcstd` | `support_duct_hanger_type_a` | `support_duct_hanger_type_a` | 520 × 60 × 520 | 520 × 60 × 520 | 0 | `PASS` |
+| `fcstd` | `support_pipe_bracket_type_a` | `support_pipe_bracket_type_a` | 220 × 120 × 300 | 220 × 120 × 300 | 0 | `PASS` |
+| `fcstd` | `valve_chwr_balancing_001` | `valve_chwr_balancing_001` | 140 × 160 × 160 | 140 × 160 × 160 | 0 | `PASS` |
+| `fcstd` | `valve_chwr_isolation_001` | `valve_chwr_isolation_001` | 140 × 160 × 160 | 140 × 160 × 160 | 0 | `PASS` |
+| `fcstd` | `valve_chws_balancing_001` | `valve_chws_balancing_001` | 140 × 160 × 160 | 140 × 160 × 160 | 0 | `PASS` |
+| `fcstd` | `valve_chws_isolation_001` | `valve_chws_isolation_001` | 140 × 160 × 160 | 140 × 160 × 160 | 0 | `PASS` |
+| `fcstd` | `wall_east_001` | `wall_east_001` | 200 × 4200 × 3000 | 200 × 4200 × 3000 | 0 | `PASS` |
+| `fcstd` | `wall_north_001` | `wall_north_001` | 6000 × 200 × 3000 | 6000 × 200 × 3000 | 0 | `PASS` |
+| `fcstd` | `wall_south_001` | `wall_south_001` | 6000 × 200 × 3000 | 6000 × 200 × 3000 | 0 | `PASS` |
+| `fcstd` | `wall_west_001` | `wall_west_001` | 200 × 4200 × 3000 | 200 × 4200 × 3000 | 0 | `PASS` |
+| `fcstd` | `CableTray_Rung_01` | `cable_tray_overhead_001` | 32 × 228 × 16 | 32 × 228 × 16 | 0 | `PASS` |
+| `fcstd` | `CableTray_Rung_02` | `cable_tray_overhead_001` | 32 × 228 × 16 | 32 × 228 × 16 | 0 | `PASS` |
+| `fcstd` | `CableTray_Rung_03` | `cable_tray_overhead_001` | 32 × 228 × 16 | 32 × 228 × 16 | 0 | `PASS` |
+| `fcstd` | `CableTray_Rung_04` | `cable_tray_overhead_001` | 32 × 228 × 16 | 32 × 228 × 16 | 0 | `PASS` |
+| `fcstd` | `Support_CableTrayHanger_01` | `cable_tray_overhead_001` | 40 × 300 × 260 | 40 × 300 × 260 | 0 | `PASS` |
+| `fcstd` | `Support_CableTrayHanger_02` | `cable_tray_overhead_001` | 40 × 300 × 260 | 40 × 300 × 260 | 0 | `PASS` |
+| `fcstd` | `AHU_ServicePanel_01` | `equipment_ahu_001` | 500 × 34 × 733.333333333 | 500 × 34 × 733.333333333 | 0 | `PASS` |
+| `fcstd` | `PumpSkid_Rail_North_01` | `equipment_pump_skid_001` | 1400 × 80 × 120 | 1400 × 80 × 120 | 0 | `PASS` |
+| `fcstd` | `PumpSkid_Crossmember_01` | `equipment_pump_skid_001` | 70 × 800 × 60 | 70 × 800 × 60 | 0 | `PASS` |
+| `fcstd` | `PumpSkid_Rail_South_01` | `equipment_pump_skid_001` | 1400 × 80 × 120 | 1400 × 80 × 120 | 0 | `PASS` |
+| `fcstd` | `PumpSkid_Crossmember_02` | `equipment_pump_skid_001` | 70 × 800 × 60 | 70 × 800 × 60 | 0 | `PASS` |
+| `fcstd` | `Flange_Return_01` | `pipe_return_001` | 20 × 120 × 120 | 20 × 120 × 120 | 0 | `PASS` |
+| `fcstd` | `Flange_Supply_01` | `pipe_supply_001` | 20 × 120 × 120 | 20 × 120 × 120 | 0 | `PASS` |
+| `fcstd` | `Pump_Volute_01` | `pump_chws_duty_001` | 230 × 340 × 340 | 230 × 340 × 340 | 0 | `PASS` |
+| `fcstd` | `Pump_CouplingGuard_01` | `pump_chws_duty_001` | 92 × 255 × 255 | 92 × 255 × 255 | 0 | `PASS` |
+| `fcstd` | `Pump_Volute_02` | `pump_chws_standby_001` | 230 × 340 × 340 | 230 × 340 × 340 | 0 | `PASS` |
+| `fcstd` | `Pump_CouplingGuard_02` | `pump_chws_standby_001` | 92 × 255 × 255 | 92 × 255 × 255 | 0 | `PASS` |
+| `fcstd` | `Gauge_Stem_01` | `sensor_chws_pressure_001` | 27.5 × 27.5 × 90 | 27.5 × 27.5 × 90 | 0 | `PASS` |
+| `fcstd` | `Support_DuctHanger_02` | `support_duct_hanger_type_a` | 520 × 60 × 520 | 520 × 60 × 520 | 0 | `PASS` |
+| `fcstd` | `Support_DuctHanger_03` | `support_duct_hanger_type_a` | 520 × 60 × 520 | 520 × 60 × 520 | 0 | `PASS` |
+| `fcstd` | `Support_PipeBracket_02` | `support_pipe_bracket_type_a` | 220 × 120 × 300 | 220 × 120 × 300 | 0 | `PASS` |
+| `fcstd` | `Support_PipeBracket_03` | `support_pipe_bracket_type_a` | 220 × 120 × 300 | 220 × 120 × 300 | 0 | `PASS` |
+| `fcstd_bim` | `ahu_coil_001` | `ahu_coil_001` | 160 × 800 × 760 | 160 × 800 × 760 | 0 | `PASS` |
+| `fcstd_bim` | `ahu_fan_001` | `ahu_fan_001` | 420 × 520 × 520 | 420 × 520 × 520 | 0 | `PASS` |
+| `fcstd_bim` | `ahu_filter_001` | `ahu_filter_001` | 120 × 800 × 760 | 120 × 800 × 760 | 0 | `PASS` |
+| `fcstd_bim` | `air_terminal_return_001` | `air_terminal_return_001` | 420 × 420 × 60 | 420 × 420 × 60 | 0 | `PASS` |
+| `fcstd_bim` | `air_terminal_supply_001` | `air_terminal_supply_001` | 450 × 450 × 60 | 450 × 450 × 60 | 0 | `PASS` |
+| `fcstd_bim` | `cable_tray_drop_001` | `cable_tray_drop_001` | 120 × 120 × 520 | 120 × 120 × 520 | 0 | `PASS` |
+| `fcstd_bim` | `cable_tray_overhead_001` | `cable_tray_overhead_001` | 3200 × 220 × 80 | 3200 × 220 × 80 | 0 | `PASS` |
+| `fcstd_bim` | `clearance_ahu_service_zone_001` | `clearance_ahu_service_zone_001` | 1800 × 1000 × 1900 | 1800 × 1000 × 1900 | 0 | `PASS` |
+| `fcstd_bim` | `damper_fire_001` | `damper_fire_001` | 120 × 420 × 220 | 120 × 420 × 220 | 0 | `PASS` |
+| `fcstd_bim` | `door_access_001` | `door_access_001` | 1000 × 70 × 2100 | 1000 × 70 × 2100 | 0 | `PASS` |
+| `fcstd_bim` | `duct_branch_001` | `duct_branch_001` | 650 × 360 × 180 | 650 × 360 × 180 | 0 | `PASS` |
+| `fcstd_bim` | `duct_main_001` | `duct_main_001` | 3600 × 420 × 220 | 3600 × 420 × 220 | 0 | `PASS` |
+| `fcstd_bim` | `duct_return_001` | `duct_return_001` | 1350 × 340 × 180 | 1350 × 340 × 180 | 0 | `PASS` |
+| `fcstd_bim` | `equipment_ahu_001` | `equipment_ahu_001` | 1500 × 850 × 1100 | 1500 × 850 × 1100 | 0 | `PASS` |
+| `fcstd_bim` | `equipment_base_type_a` | `equipment_base_type_a` | 1800 × 1100 × 160 | 1800 × 1100 × 160 | 0 | `PASS` |
+| `fcstd_bim` | `equipment_pump_skid_001` | `equipment_pump_skid_001` | 1400 × 800 × 180 | 1400 × 800 × 180 | 0 | `PASS` |
+| `fcstd_bim` | `pipe_clamp_type_a` | `pipe_clamp_type_a` | 110 × 45 × 110 | 110 × 45 × 110 | 0 | `PASS` |
+| `fcstd_bim` | `pipe_fitting_chwr_elbow_001` | `pipe_fitting_chwr_elbow_001` | 120 × 120 × 120 | 120 × 120 × 120 | 0 | `PASS` |
+| `fcstd_bim` | `pipe_fitting_chws_elbow_001` | `pipe_fitting_chws_elbow_001` | 120 × 120 × 120 | 120 × 120 × 120 | 0 | `PASS` |
+| `fcstd_bim` | `pipe_return_001` | `pipe_return_001` | 3920 × 80 × 80 | 3920 × 80 × 80 | 0 | `PASS` |
+| `fcstd_bim` | `pipe_return_drop_001` | `pipe_return_drop_001` | 80 × 80 × 810 | 80 × 80 × 810 | 0 | `PASS` |
+| `fcstd_bim` | `pipe_supply_001` | `pipe_supply_001` | 3600 × 80 × 80 | 3600 × 80 × 80 | 0 | `PASS` |
+| `fcstd_bim` | `pipe_supply_drop_001` | `pipe_supply_drop_001` | 80 × 80 × 800 | 80 × 80 × 800 | 0 | `PASS` |
+| `fcstd_bim` | `plate_mounting_type_a` | `plate_mounting_type_a` | 260 × 160 × 12 | 260 × 160 × 12 | 0 | `PASS` |
+| `fcstd_bim` | `pump_chws_duty_001` | `pump_chws_duty_001` | 460 × 340 × 340 | 460 × 340 × 340 | 0 | `PASS` |
+| `fcstd_bim` | `pump_chws_standby_001` | `pump_chws_standby_001` | 460 × 340 × 340 | 460 × 340 × 340 | 0 | `PASS` |
+| `fcstd_bim` | `sensor_chws_pressure_001` | `sensor_chws_pressure_001` | 110 × 110 × 80 | 110 × 110 × 80 | 0 | `PASS` |
+| `fcstd_bim` | `slab_concrete_base_001` | `slab_concrete_base_001` | 6000 × 4200 × 200 | 6000 × 4200 × 200 | 0 | `PASS` |
+| `fcstd_bim` | `sleeve_wall_penetration_type_a` | `sleeve_wall_penetration_type_a` | 220 × 170 × 170 | 220 × 170 × 170 | 0 | `PASS` |
+| `fcstd_bim` | `support_duct_hanger_type_a` | `support_duct_hanger_type_a` | 520 × 60 × 520 | 520 × 60 × 520 | 0 | `PASS` |
+| `fcstd_bim` | `support_pipe_bracket_type_a` | `support_pipe_bracket_type_a` | 220 × 120 × 300 | 220 × 120 × 300 | 0 | `PASS` |
+| `fcstd_bim` | `valve_chwr_balancing_001` | `valve_chwr_balancing_001` | 140 × 160 × 160 | 140 × 160 × 160 | 0 | `PASS` |
+| `fcstd_bim` | `valve_chwr_isolation_001` | `valve_chwr_isolation_001` | 140 × 160 × 160 | 140 × 160 × 160 | 0 | `PASS` |
+| `fcstd_bim` | `valve_chws_balancing_001` | `valve_chws_balancing_001` | 140 × 160 × 160 | 140 × 160 × 160 | 0 | `PASS` |
+| `fcstd_bim` | `valve_chws_isolation_001` | `valve_chws_isolation_001` | 140 × 160 × 160 | 140 × 160 × 160 | 0 | `PASS` |
+| `fcstd_bim` | `wall_east_001` | `wall_east_001` | 200 × 4200 × 3000 | 200 × 4200 × 3000 | 0 | `PASS` |
+| `fcstd_bim` | `wall_north_001` | `wall_north_001` | 6000 × 200 × 3000 | 6000 × 200 × 3000 | 0 | `PASS` |
+| `fcstd_bim` | `wall_south_001` | `wall_south_001` | 6000 × 200 × 3000 | 6000 × 200 × 3000 | 0 | `PASS` |
+| `fcstd_bim` | `wall_west_001` | `wall_west_001` | 200 × 4200 × 3000 | 200 × 4200 × 3000 | 0 | `PASS` |
+| `fcstd_bim` | `CableTray_Rung_01` | `cable_tray_overhead_001` | 32 × 228 × 16 | 32 × 228 × 16 | 0 | `PASS` |
+| `fcstd_bim` | `CableTray_Rung_02` | `cable_tray_overhead_001` | 32 × 228 × 16 | 32 × 228 × 16 | 0 | `PASS` |
+| `fcstd_bim` | `CableTray_Rung_03` | `cable_tray_overhead_001` | 32 × 228 × 16 | 32 × 228 × 16 | 0 | `PASS` |
+| `fcstd_bim` | `CableTray_Rung_04` | `cable_tray_overhead_001` | 32 × 228 × 16 | 32 × 228 × 16 | 0 | `PASS` |
+| `fcstd_bim` | `Support_CableTrayHanger_01` | `cable_tray_overhead_001` | 40 × 300 × 260 | 40 × 300 × 260 | 0 | `PASS` |
+| `fcstd_bim` | `Support_CableTrayHanger_02` | `cable_tray_overhead_001` | 40 × 300 × 260 | 40 × 300 × 260 | 0 | `PASS` |
+| `fcstd_bim` | `AHU_ServicePanel_01` | `equipment_ahu_001` | 500 × 34 × 733.333333333 | 500 × 34 × 733.333333333 | 0 | `PASS` |
+| `fcstd_bim` | `PumpSkid_Rail_North_01` | `equipment_pump_skid_001` | 1400 × 80 × 120 | 1400 × 80 × 120 | 0 | `PASS` |
+| `fcstd_bim` | `PumpSkid_Crossmember_01` | `equipment_pump_skid_001` | 70 × 800 × 60 | 70 × 800 × 60 | 0 | `PASS` |
+| `fcstd_bim` | `PumpSkid_Rail_South_01` | `equipment_pump_skid_001` | 1400 × 80 × 120 | 1400 × 80 × 120 | 0 | `PASS` |
+| `fcstd_bim` | `PumpSkid_Crossmember_02` | `equipment_pump_skid_001` | 70 × 800 × 60 | 70 × 800 × 60 | 0 | `PASS` |
+| `fcstd_bim` | `Flange_Return_01` | `pipe_return_001` | 20 × 120 × 120 | 20 × 120 × 120 | 0 | `PASS` |
+| `fcstd_bim` | `Flange_Supply_01` | `pipe_supply_001` | 20 × 120 × 120 | 20 × 120 × 120 | 0 | `PASS` |
+| `fcstd_bim` | `Pump_Volute_01` | `pump_chws_duty_001` | 230 × 340 × 340 | 230 × 340 × 340 | 0 | `PASS` |
+| `fcstd_bim` | `Pump_CouplingGuard_01` | `pump_chws_duty_001` | 92 × 255 × 255 | 92 × 255 × 255 | 0 | `PASS` |
+| `fcstd_bim` | `Pump_Volute_02` | `pump_chws_standby_001` | 230 × 340 × 340 | 230 × 340 × 340 | 0 | `PASS` |
+| `fcstd_bim` | `Pump_CouplingGuard_02` | `pump_chws_standby_001` | 92 × 255 × 255 | 92 × 255 × 255 | 0 | `PASS` |
+| `fcstd_bim` | `Gauge_Stem_01` | `sensor_chws_pressure_001` | 27.5 × 27.5 × 90 | 27.5 × 27.5 × 90 | 0 | `PASS` |
+| `fcstd_bim` | `Support_DuctHanger_02` | `support_duct_hanger_type_a` | 520 × 60 × 520 | 520 × 60 × 520 | 0 | `PASS` |
+| `fcstd_bim` | `Support_DuctHanger_03` | `support_duct_hanger_type_a` | 520 × 60 × 520 | 520 × 60 × 520 | 0 | `PASS` |
+| `fcstd_bim` | `Support_PipeBracket_02` | `support_pipe_bracket_type_a` | 220 × 120 × 300 | 220 × 120 × 300 | 0 | `PASS` |
+| `fcstd_bim` | `Support_PipeBracket_03` | `support_pipe_bracket_type_a` | 220 × 120 × 300 | 220 × 120 × 300 | 0 | `PASS` |
 | `ifc` | `ahu_coil_001` | `ahu_coil_001` | 160 × 800 × 760 | 160 × 800 × 760 | 0 | `PASS` |
 | `ifc` | `ahu_fan_001` | `ahu_fan_001` | 420 × 520 × 520 | 420 × 520 × 520 | 0 | `PASS` |
 | `ifc` | `ahu_filter_001` | `ahu_filter_001` | 120 × 800 × 760 | 120 × 800 × 760 | 0 | `PASS` |
@@ -65,6 +187,67 @@ engineering performance, or code compliance.
 | `ifc` | `wall_north_001` | `wall_north_001` | 6000 × 200 × 3000 | 6000 × 200 × 3000 | 0 | `PASS` |
 | `ifc` | `wall_south_001` | `wall_south_001` | 6000 × 200 × 3000 | 6000 × 200 × 3000 | 0 | `PASS` |
 | `ifc` | `wall_west_001` | `wall_west_001` | 200 × 4200 × 3000 | 200 × 4200 × 3000 | 0 | `PASS` |
+| `ifc_review` | `ahu_coil_001` | `ahu_coil_001` | 160 × 800 × 760 | 160 × 800 × 760 | 0 | `PASS` |
+| `ifc_review` | `ahu_fan_001` | `ahu_fan_001` | 420 × 520 × 520 | 420 × 520 × 520 | 0 | `PASS` |
+| `ifc_review` | `ahu_filter_001` | `ahu_filter_001` | 120 × 800 × 760 | 120 × 800 × 760 | 0 | `PASS` |
+| `ifc_review` | `air_terminal_return_001` | `air_terminal_return_001` | 420 × 420 × 60 | 420 × 420 × 60 | 0 | `PASS` |
+| `ifc_review` | `air_terminal_supply_001` | `air_terminal_supply_001` | 450 × 450 × 60 | 450 × 450 × 60 | 0 | `PASS` |
+| `ifc_review` | `cable_tray_drop_001` | `cable_tray_drop_001` | 120 × 120 × 520 | 120 × 120 × 520 | 0 | `PASS` |
+| `ifc_review` | `cable_tray_overhead_001` | `cable_tray_overhead_001` | 3200 × 220 × 80 | 3200 × 220 × 80 | 0 | `PASS` |
+| `ifc_review` | `clearance_ahu_service_zone_001` | `clearance_ahu_service_zone_001` | 1800 × 1000 × 1900 | 1800 × 1000 × 1900 | 0 | `PASS` |
+| `ifc_review` | `damper_fire_001` | `damper_fire_001` | 120 × 420 × 220 | 120 × 420 × 220 | 0 | `PASS` |
+| `ifc_review` | `door_access_001` | `door_access_001` | 1000 × 70 × 2100 | 1000 × 70 × 2100 | 0 | `PASS` |
+| `ifc_review` | `duct_branch_001` | `duct_branch_001` | 650 × 360 × 180 | 650 × 360 × 180 | 0 | `PASS` |
+| `ifc_review` | `duct_main_001` | `duct_main_001` | 3600 × 420 × 220 | 3600 × 420 × 220 | 0 | `PASS` |
+| `ifc_review` | `duct_return_001` | `duct_return_001` | 1350 × 340 × 180 | 1350 × 340 × 180 | 0 | `PASS` |
+| `ifc_review` | `equipment_ahu_001` | `equipment_ahu_001` | 1500 × 850 × 1100 | 1500 × 850 × 1100 | 0 | `PASS` |
+| `ifc_review` | `equipment_base_type_a` | `equipment_base_type_a` | 1800 × 1100 × 160 | 1800 × 1100 × 160 | 0 | `PASS` |
+| `ifc_review` | `equipment_pump_skid_001` | `equipment_pump_skid_001` | 1400 × 800 × 180 | 1400 × 800 × 180 | 0 | `PASS` |
+| `ifc_review` | `pipe_clamp_type_a` | `pipe_clamp_type_a` | 110 × 45 × 110 | 110 × 45 × 110 | 0 | `PASS` |
+| `ifc_review` | `pipe_fitting_chwr_elbow_001` | `pipe_fitting_chwr_elbow_001` | 120 × 120 × 120 | 120 × 120 × 120 | 0 | `PASS` |
+| `ifc_review` | `pipe_fitting_chws_elbow_001` | `pipe_fitting_chws_elbow_001` | 120 × 120 × 120 | 120 × 120 × 120 | 0 | `PASS` |
+| `ifc_review` | `pipe_return_001` | `pipe_return_001` | 3920 × 80 × 80 | 3920 × 80 × 80 | 0 | `PASS` |
+| `ifc_review` | `pipe_return_drop_001` | `pipe_return_drop_001` | 80 × 80 × 810 | 80 × 80 × 810 | 0 | `PASS` |
+| `ifc_review` | `pipe_supply_001` | `pipe_supply_001` | 3600 × 80 × 80 | 3600 × 80 × 80 | 0 | `PASS` |
+| `ifc_review` | `pipe_supply_drop_001` | `pipe_supply_drop_001` | 80 × 80 × 800 | 80 × 80 × 800 | 0 | `PASS` |
+| `ifc_review` | `plate_mounting_type_a` | `plate_mounting_type_a` | 260 × 160 × 12 | 260 × 160 × 12 | 0 | `PASS` |
+| `ifc_review` | `pump_chws_duty_001` | `pump_chws_duty_001` | 460 × 340 × 340 | 460 × 340 × 340 | 0 | `PASS` |
+| `ifc_review` | `pump_chws_standby_001` | `pump_chws_standby_001` | 460 × 340 × 340 | 460 × 340 × 340 | 0 | `PASS` |
+| `ifc_review` | `sensor_chws_pressure_001` | `sensor_chws_pressure_001` | 110 × 110 × 80 | 110 × 110 × 80 | 0 | `PASS` |
+| `ifc_review` | `slab_concrete_base_001` | `slab_concrete_base_001` | 6000 × 4200 × 200 | 6000 × 4200 × 200 | 0 | `PASS` |
+| `ifc_review` | `sleeve_wall_penetration_type_a` | `sleeve_wall_penetration_type_a` | 220 × 170 × 170 | 220 × 170 × 170 | 0 | `PASS` |
+| `ifc_review` | `support_duct_hanger_type_a` | `support_duct_hanger_type_a` | 520 × 60 × 520 | 520 × 60 × 520 | 0 | `PASS` |
+| `ifc_review` | `support_pipe_bracket_type_a` | `support_pipe_bracket_type_a` | 220 × 120 × 300 | 220 × 120 × 300 | 0 | `PASS` |
+| `ifc_review` | `valve_chwr_balancing_001` | `valve_chwr_balancing_001` | 140 × 160 × 160 | 140 × 160 × 160 | 0 | `PASS` |
+| `ifc_review` | `valve_chwr_isolation_001` | `valve_chwr_isolation_001` | 140 × 160 × 160 | 140 × 160 × 160 | 0 | `PASS` |
+| `ifc_review` | `valve_chws_balancing_001` | `valve_chws_balancing_001` | 140 × 160 × 160 | 140 × 160 × 160 | 0 | `PASS` |
+| `ifc_review` | `valve_chws_isolation_001` | `valve_chws_isolation_001` | 140 × 160 × 160 | 140 × 160 × 160 | 0 | `PASS` |
+| `ifc_review` | `wall_east_001` | `wall_east_001` | 200 × 4200 × 3000 | 200 × 4200 × 3000 | 0 | `PASS` |
+| `ifc_review` | `wall_north_001` | `wall_north_001` | 6000 × 200 × 3000 | 6000 × 200 × 3000 | 0 | `PASS` |
+| `ifc_review` | `wall_south_001` | `wall_south_001` | 6000 × 200 × 3000 | 6000 × 200 × 3000 | 0 | `PASS` |
+| `ifc_review` | `wall_west_001` | `wall_west_001` | 200 × 4200 × 3000 | 200 × 4200 × 3000 | 0 | `PASS` |
+| `ifc_review` | `CableTray_Rung_01` | `cable_tray_overhead_001` | 32 × 228 × 16 | 32 × 228 × 16 | 0 | `PASS` |
+| `ifc_review` | `CableTray_Rung_02` | `cable_tray_overhead_001` | 32 × 228 × 16 | 32 × 228 × 16 | 0 | `PASS` |
+| `ifc_review` | `CableTray_Rung_03` | `cable_tray_overhead_001` | 32 × 228 × 16 | 32 × 228 × 16 | 0 | `PASS` |
+| `ifc_review` | `CableTray_Rung_04` | `cable_tray_overhead_001` | 32 × 228 × 16 | 32 × 228 × 16 | 0 | `PASS` |
+| `ifc_review` | `Support_CableTrayHanger_01` | `cable_tray_overhead_001` | 40 × 300 × 260 | 40 × 300 × 260 | 0 | `PASS` |
+| `ifc_review` | `Support_CableTrayHanger_02` | `cable_tray_overhead_001` | 40 × 300 × 260 | 40 × 300 × 260 | 0 | `PASS` |
+| `ifc_review` | `AHU_ServicePanel_01` | `equipment_ahu_001` | 500 × 34 × 733.333333333 | 500 × 34 × 733.333333333 | 0 | `PASS` |
+| `ifc_review` | `PumpSkid_Rail_North_01` | `equipment_pump_skid_001` | 1400 × 80 × 120 | 1400 × 80 × 120 | 0 | `PASS` |
+| `ifc_review` | `PumpSkid_Crossmember_01` | `equipment_pump_skid_001` | 70 × 800 × 60 | 70 × 800 × 60 | 0 | `PASS` |
+| `ifc_review` | `PumpSkid_Rail_South_01` | `equipment_pump_skid_001` | 1400 × 80 × 120 | 1400 × 80 × 120 | 0 | `PASS` |
+| `ifc_review` | `PumpSkid_Crossmember_02` | `equipment_pump_skid_001` | 70 × 800 × 60 | 70 × 800 × 60 | 0 | `PASS` |
+| `ifc_review` | `Flange_Return_01` | `pipe_return_001` | 20 × 120 × 120 | 20 × 120 × 120 | 0 | `PASS` |
+| `ifc_review` | `Flange_Supply_01` | `pipe_supply_001` | 20 × 120 × 120 | 20 × 120 × 120 | 0 | `PASS` |
+| `ifc_review` | `Pump_Volute_01` | `pump_chws_duty_001` | 230 × 340 × 340 | 230 × 340 × 340 | 0 | `PASS` |
+| `ifc_review` | `Pump_CouplingGuard_01` | `pump_chws_duty_001` | 92 × 255 × 255 | 92 × 255 × 255 | 0 | `PASS` |
+| `ifc_review` | `Pump_Volute_02` | `pump_chws_standby_001` | 230 × 340 × 340 | 230 × 340 × 340 | 0 | `PASS` |
+| `ifc_review` | `Pump_CouplingGuard_02` | `pump_chws_standby_001` | 92 × 255 × 255 | 92 × 255 × 255 | 0 | `PASS` |
+| `ifc_review` | `Gauge_Stem_01` | `sensor_chws_pressure_001` | 27.5 × 27.5 × 90 | 27.5 × 27.5 × 90 | 0 | `PASS` |
+| `ifc_review` | `Support_DuctHanger_02` | `support_duct_hanger_type_a` | 520 × 60 × 520 | 520 × 60 × 520 | 0 | `PASS` |
+| `ifc_review` | `Support_DuctHanger_03` | `support_duct_hanger_type_a` | 520 × 60 × 520 | 520 × 60 × 520 | 0 | `PASS` |
+| `ifc_review` | `Support_PipeBracket_02` | `support_pipe_bracket_type_a` | 220 × 120 × 300 | 220 × 120 × 300 | 0 | `PASS` |
+| `ifc_review` | `Support_PipeBracket_03` | `support_pipe_bracket_type_a` | 220 × 120 × 300 | 220 × 120 × 300 | 0 | `PASS` |
 | `step` | `cable_tray_overhead_001` | `cable_tray_overhead_001` | 900 × 220 × 82 | 900 × 220 × 82 | 0 | `PASS` |
 | `step` | `duct_main_001` | `duct_main_001` | 952 × 456 × 256 | 952 × 456 × 256 | 0 | `PASS` |
 | `step` | `equipment_base_type_a` | `equipment_base_type_a` | 1200 × 800 × 160 | 1200 × 800 × 160 | 0 | `PASS` |
@@ -74,7 +257,68 @@ engineering performance, or code compliance.
 | `step` | `sleeve_wall_penetration_type_a` | `sleeve_wall_penetration_type_a` | 190 × 190 × 200 | 190 × 190 × 200 | 0 | `PASS` |
 | `step` | `support_duct_hanger_type_a` | `support_duct_hanger_type_a` | 540 × 228 × 528 | 540 × 228 × 528 | 0 | `PASS` |
 | `step` | `support_pipe_bracket_type_a` | `support_pipe_bracket_type_a` | 220 × 120 × 341 | 220 × 120 × 341 | 0 | `PASS` |
-| `step` | `room_shell_001` | `room_shell_001` | — | — | — | `EXCLUDED` |
+| `step` | `ahu_coil_001` | `ahu_coil_001` | 160 × 800 × 760 | 160 × 800 × 760 | 0 | `PASS` |
+| `step` | `ahu_fan_001` | `ahu_fan_001` | 420 × 520 × 520 | 420 × 520 × 520 | 0 | `PASS` |
+| `step` | `ahu_filter_001` | `ahu_filter_001` | 120 × 800 × 760 | 120 × 800 × 760 | 0 | `PASS` |
+| `step` | `air_terminal_return_001` | `air_terminal_return_001` | 420 × 420 × 60 | 420 × 420 × 60 | 0 | `PASS` |
+| `step` | `air_terminal_supply_001` | `air_terminal_supply_001` | 450 × 450 × 60 | 450 × 450 × 60 | 0 | `PASS` |
+| `step` | `cable_tray_drop_001` | `cable_tray_drop_001` | 120 × 120 × 520 | 120 × 120 × 520 | 0 | `PASS` |
+| `step` | `cable_tray_overhead_001` | `cable_tray_overhead_001` | 3200 × 220 × 80 | 3200 × 220 × 80 | 0 | `PASS` |
+| `step` | `clearance_ahu_service_zone_001` | `clearance_ahu_service_zone_001` | 1800 × 1000 × 1900 | 1800 × 1000 × 1900 | 0 | `PASS` |
+| `step` | `damper_fire_001` | `damper_fire_001` | 120 × 420 × 220 | 120 × 420 × 220 | 0 | `PASS` |
+| `step` | `door_access_001` | `door_access_001` | 1000 × 70 × 2100 | 1000 × 70 × 2100 | 0 | `PASS` |
+| `step` | `duct_branch_001` | `duct_branch_001` | 650 × 360 × 180 | 650 × 360 × 180 | 0 | `PASS` |
+| `step` | `duct_main_001` | `duct_main_001` | 3600 × 420 × 220 | 3600 × 420 × 220 | 0 | `PASS` |
+| `step` | `duct_return_001` | `duct_return_001` | 1350 × 340 × 180 | 1350 × 340 × 180 | 0 | `PASS` |
+| `step` | `equipment_ahu_001` | `equipment_ahu_001` | 1500 × 850 × 1100 | 1500 × 850 × 1100 | 0 | `PASS` |
+| `step` | `equipment_base_type_a` | `equipment_base_type_a` | 1800 × 1100 × 160 | 1800 × 1100 × 160 | 0 | `PASS` |
+| `step` | `equipment_pump_skid_001` | `equipment_pump_skid_001` | 1400 × 800 × 180 | 1400 × 800 × 180 | 0 | `PASS` |
+| `step` | `pipe_clamp_type_a` | `pipe_clamp_type_a` | 110 × 45 × 110 | 110 × 45 × 110 | 0 | `PASS` |
+| `step` | `pipe_fitting_chwr_elbow_001` | `pipe_fitting_chwr_elbow_001` | 120 × 120 × 120 | 120 × 120 × 120 | 0 | `PASS` |
+| `step` | `pipe_fitting_chws_elbow_001` | `pipe_fitting_chws_elbow_001` | 120 × 120 × 120 | 120 × 120 × 120 | 0 | `PASS` |
+| `step` | `pipe_return_001` | `pipe_return_001` | 3920 × 80 × 80 | 3920 × 80 × 80 | 0 | `PASS` |
+| `step` | `pipe_return_drop_001` | `pipe_return_drop_001` | 80 × 80 × 810 | 80 × 80 × 810 | 0 | `PASS` |
+| `step` | `pipe_supply_001` | `pipe_supply_001` | 3600 × 80 × 80 | 3600 × 80 × 80 | 0 | `PASS` |
+| `step` | `pipe_supply_drop_001` | `pipe_supply_drop_001` | 80 × 80 × 800 | 80 × 80 × 800 | 0 | `PASS` |
+| `step` | `plate_mounting_type_a` | `plate_mounting_type_a` | 260 × 160 × 12 | 260 × 160 × 12 | 0 | `PASS` |
+| `step` | `pump_chws_duty_001` | `pump_chws_duty_001` | 460 × 340 × 340 | 460 × 340 × 340 | 0 | `PASS` |
+| `step` | `pump_chws_standby_001` | `pump_chws_standby_001` | 460 × 340 × 340 | 460 × 340 × 340 | 0 | `PASS` |
+| `step` | `sensor_chws_pressure_001` | `sensor_chws_pressure_001` | 110 × 110 × 80 | 110 × 110 × 80 | 0 | `PASS` |
+| `step` | `slab_concrete_base_001` | `slab_concrete_base_001` | 6000 × 4200 × 200 | 6000 × 4200 × 200 | 0 | `PASS` |
+| `step` | `sleeve_wall_penetration_type_a` | `sleeve_wall_penetration_type_a` | 220 × 170 × 170 | 220 × 170 × 170 | 0 | `PASS` |
+| `step` | `support_duct_hanger_type_a` | `support_duct_hanger_type_a` | 520 × 60 × 520 | 520 × 60 × 520 | 0 | `PASS` |
+| `step` | `support_pipe_bracket_type_a` | `support_pipe_bracket_type_a` | 220 × 120 × 300 | 220 × 120 × 300 | 0 | `PASS` |
+| `step` | `valve_chwr_balancing_001` | `valve_chwr_balancing_001` | 140 × 160 × 160 | 140 × 160 × 160 | 0 | `PASS` |
+| `step` | `valve_chwr_isolation_001` | `valve_chwr_isolation_001` | 140 × 160 × 160 | 140 × 160 × 160 | 0 | `PASS` |
+| `step` | `valve_chws_balancing_001` | `valve_chws_balancing_001` | 140 × 160 × 160 | 140 × 160 × 160 | 0 | `PASS` |
+| `step` | `valve_chws_isolation_001` | `valve_chws_isolation_001` | 140 × 160 × 160 | 140 × 160 × 160 | 0 | `PASS` |
+| `step` | `wall_east_001` | `wall_east_001` | 200 × 4200 × 3000 | 200 × 4200 × 3000 | 0 | `PASS` |
+| `step` | `wall_north_001` | `wall_north_001` | 6000 × 200 × 3000 | 6000 × 200 × 3000 | 0 | `PASS` |
+| `step` | `wall_south_001` | `wall_south_001` | 6000 × 200 × 3000 | 6000 × 200 × 3000 | 0 | `PASS` |
+| `step` | `wall_west_001` | `wall_west_001` | 200 × 4200 × 3000 | 200 × 4200 × 3000 | 0 | `PASS` |
+| `step` | `room_shell_001` | `room_shell_001` | 6020 × 4200 × 3200 | 6020 × 4200 × 3200 | 0 | `PASS` |
+| `step` | `CableTray_Rung_01` | `cable_tray_overhead_001` | 32 × 228 × 16 | 32 × 228 × 16 | 0 | `PASS` |
+| `step` | `CableTray_Rung_02` | `cable_tray_overhead_001` | 32 × 228 × 16 | 32 × 228 × 16 | 0 | `PASS` |
+| `step` | `CableTray_Rung_03` | `cable_tray_overhead_001` | 32 × 228 × 16 | 32 × 228 × 16 | 0 | `PASS` |
+| `step` | `CableTray_Rung_04` | `cable_tray_overhead_001` | 32 × 228 × 16 | 32 × 228 × 16 | 0 | `PASS` |
+| `step` | `Support_CableTrayHanger_01` | `cable_tray_overhead_001` | 40 × 300 × 260 | 40 × 300 × 260 | 0 | `PASS` |
+| `step` | `Support_CableTrayHanger_02` | `cable_tray_overhead_001` | 40 × 300 × 260 | 40 × 300 × 260 | 0 | `PASS` |
+| `step` | `AHU_ServicePanel_01` | `equipment_ahu_001` | 500 × 34 × 733.333333333 | 500 × 34 × 733.333333333 | 0 | `PASS` |
+| `step` | `PumpSkid_Rail_North_01` | `equipment_pump_skid_001` | 1400 × 80 × 120 | 1400 × 80 × 120 | 0 | `PASS` |
+| `step` | `PumpSkid_Crossmember_01` | `equipment_pump_skid_001` | 70 × 800 × 60 | 70 × 800 × 60 | 0 | `PASS` |
+| `step` | `PumpSkid_Rail_South_01` | `equipment_pump_skid_001` | 1400 × 80 × 120 | 1400 × 80 × 120 | 0 | `PASS` |
+| `step` | `PumpSkid_Crossmember_02` | `equipment_pump_skid_001` | 70 × 800 × 60 | 70 × 800 × 60 | 0 | `PASS` |
+| `step` | `Flange_Return_01` | `pipe_return_001` | 20 × 120 × 120 | 20 × 120 × 120 | 0 | `PASS` |
+| `step` | `Flange_Supply_01` | `pipe_supply_001` | 20 × 120 × 120 | 20 × 120 × 120 | 0 | `PASS` |
+| `step` | `Pump_Volute_01` | `pump_chws_duty_001` | 230 × 340 × 340 | 230 × 340 × 340 | 0 | `PASS` |
+| `step` | `Pump_CouplingGuard_01` | `pump_chws_duty_001` | 92 × 255 × 255 | 92 × 255 × 255 | 0 | `PASS` |
+| `step` | `Pump_Volute_02` | `pump_chws_standby_001` | 230 × 340 × 340 | 230 × 340 × 340 | 0 | `PASS` |
+| `step` | `Pump_CouplingGuard_02` | `pump_chws_standby_001` | 92 × 255 × 255 | 92 × 255 × 255 | 0 | `PASS` |
+| `step` | `Gauge_Stem_01` | `sensor_chws_pressure_001` | 27.5 × 27.5 × 90 | 27.5 × 27.5 × 90 | 0 | `PASS` |
+| `step` | `Support_DuctHanger_02` | `support_duct_hanger_type_a` | 520 × 60 × 520 | 520 × 60 × 520 | 0 | `PASS` |
+| `step` | `Support_DuctHanger_03` | `support_duct_hanger_type_a` | 520 × 60 × 520 | 520 × 60 × 520 | 0 | `PASS` |
+| `step` | `Support_PipeBracket_02` | `support_pipe_bracket_type_a` | 220 × 120 × 300 | 220 × 120 × 300 | 0 | `PASS` |
+| `step` | `Support_PipeBracket_03` | `support_pipe_bracket_type_a` | 220 × 120 × 300 | 220 × 120 × 300 | 0 | `PASS` |
 | `stl` | `cable_tray_overhead_001` | `cable_tray_overhead_001` | 900 × 220 × 82 | 900 × 220 × 82 | 0 | `PASS` |
 | `stl` | `duct_main_001` | `duct_main_001` | 952 × 456 × 256 | 952 × 456 × 256 | 0 | `PASS` |
 | `stl` | `equipment_base_type_a` | `equipment_base_type_a` | 1200 × 800 × 160 | 1200 × 800 × 160 | 0 | `PASS` |
@@ -91,6 +335,8 @@ engineering performance, or code compliance.
 
 ## Explicit Boundary
 
-`mechanical_room_assembly.step` remains an explicit exclusion because its
-legacy FreeCAD decomposition is not yet projected completely from ProjectSpec.
-The exclusion is visible in the CSV and cannot be mistaken for a passing check.
+The two FCStd files, assembly STEP and review IFC each contain 39 placed
+occurrences and 22 illustrative details. Each leaf is checked for identity,
+bounds, solid validity and volume. The space is a hierarchy node in FreeCAD.
+The STEP assembly row compares the union of the measured parts, including
+the sleeve projection beyond the room. Detail rows use their parent ID.
