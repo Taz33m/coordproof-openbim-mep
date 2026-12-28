@@ -12,11 +12,13 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = (ROOT / "VERSION").read_text().strip()
 VERIFIER = ROOT / "verifier"
+NOTICES = ("LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md")
 EXAMPLES = {
     "electrical": ROOT / "examples/electrical_room/electrical_room.project.json",
     "mechanical": ROOT / "spec/mechanical_room.project.json",
@@ -56,6 +58,10 @@ def pack_python(stage: Path, output: Path) -> None:
     name = f"coordproof_openbim_mep-{VERSION}"
     wheel = output / f"{name}-py3-none-any.whl"
     source = output / f"{name}.tar.gz"
+    with zipfile.ZipFile(wheel) as package:
+        for notice in NOTICES:
+            if package.read(f"{name}.dist-info/licenses/{notice}") != (ROOT / notice).read_bytes():
+                raise ValueError(f"Incorrect wheel notice {notice}")
     with tarfile.open(source, "r:gz") as tar:
         members = {}
         for member in tar:
@@ -68,6 +74,9 @@ def pack_python(stage: Path, output: Path) -> None:
             ):
                 raise ValueError(f"Unexpected sdist member {member.name}")
             members[member.name] = tar.extractfile(member).read()
+    for notice in NOTICES:
+        if members.get(f"{name}/{notice}") != (ROOT / notice).read_bytes():
+            raise ValueError(f"Missing or incorrect source notice {notice}")
     archive(stage / source.name, members)
     (stage / source.name).replace(source)
     run(sys.executable, "-m", "pip", "wheel", "--no-deps", source, "--wheel-dir", stage, cwd=stage)
@@ -96,19 +105,23 @@ def pack_native(stage: Path, output: Path) -> None:
     label = {("Darwin", "arm64"): "macos-arm64", ("Linux", "x86_64"): "linux-x86_64"}[
         (system, arch)
     ]
+    # Cargo interprets a relative registry path from its working directory.
+    home = os.environ.get("CARGO_HOME") or Path.home() / ".cargo"
+    cargo_home = (VERIFIER / home).resolve()
+    cargo_env = {"CARGO_HOME": str(cargo_home)}
     host = next(
         line.split()[1]
-        for line in run("rustc", "-vV", capture=True).splitlines()
+        for line in run(
+            "rustc", "-vV", cwd=VERIFIER, capture=True, extra_env=cargo_env
+        ).splitlines()
         if line.startswith("host:")
     )
     target = stage / "target"
     # Panic locations may otherwise contain absolute checkout and registry paths.
-    cargo_home = Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo")).absolute()
     prefixes = {
         ROOT: "/coordproof",
         target: "/build",
         cargo_home: "/cargo",
-        cargo_home.resolve(): "/cargo",
     }
     flags = "\x1f".join(f"--remap-path-prefix={p}={alias}" for p, alias in prefixes.items())
     run(
@@ -119,7 +132,7 @@ def pack_native(stage: Path, output: Path) -> None:
         "--target-dir",
         target,
         cwd=VERIFIER,
-        extra_env={"CARGO_ENCODED_RUSTFLAGS": flags},
+        extra_env={**cargo_env, "CARGO_ENCODED_RUSTFLAGS": flags},
     )
     binary = target / "release/coordproof-verify"
     if run(binary, "--version", capture=True).strip() != f"coordproof-verify {VERSION}":
@@ -134,14 +147,12 @@ def pack_native(stage: Path, output: Path) -> None:
             "--filter-platform",
             host,
             cwd=VERIFIER,
+            extra_env=cargo_env,
             capture=True,
         )
     )
     prefix = f"coordproof-verify-{VERSION}-{label}"
-    files = {
-        f"{prefix}/{name}": (ROOT / name).read_bytes()
-        for name in ("LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md")
-    }
+    files = {f"{prefix}/{name}": (ROOT / name).read_bytes() for name in NOTICES}
     files[f"{prefix}/README.md"] = (VERIFIER / "README.md").read_bytes()
     executable = f"{prefix}/coordproof-verify"
     files[executable] = binary.read_bytes()

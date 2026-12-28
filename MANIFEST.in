@@ -1,3 +1,2 @@
-include THIRD_PARTY_NOTICES.md
 # The development suite uses full-checkout CAD files and integration fixtures.
 prune tests
