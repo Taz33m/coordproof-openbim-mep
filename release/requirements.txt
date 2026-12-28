@@ -1,7 +1,7 @@
 # Portable wheel runtime used for the two release deliveries, CPython 3.11.
 # Use in a fresh environment. The checkout CAD profiles have separate constraints.
 attrs==26.1.0
-ifcopenshell==0.8.5
+ifcopenshell==0.9.0.post1
 iniconfig==2.3.1
 isodate==0.7.2
 jsonschema==4.26.0
