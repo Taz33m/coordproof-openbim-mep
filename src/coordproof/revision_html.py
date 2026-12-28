@@ -51,15 +51,19 @@ footer{margin-top:30px;font-size:14px}
 SCRIPT = """
 const controls = document.querySelectorAll('nav button');
 const search = document.querySelector('input');
-const results = Array.from(document.querySelectorAll('details[data-status]'));
+const results = Array.from(document.querySelectorAll('details[data-status]'), item => ({
+  item, status: item.dataset.status, text: item.textContent.toLowerCase()
+}));
 let statusFilter = 'all';
+let pendingSearch;
 function filter() {
+  clearTimeout(pendingSearch);
   const query = search.value.toLowerCase().trim();
   let count = 0;
-  for (const item of results) {
-    item.hidden = (statusFilter !== 'all' && statusFilter !== item.dataset.status) ||
-      !item.textContent.toLowerCase().includes(query);
-    if (!item.hidden) count++;
+  for (const {item, status, text} of results) {
+    const hide = (statusFilter !== 'all' && statusFilter !== status) || !text.includes(query);
+    if (item.hidden !== hide) item.hidden = hide;
+    if (!hide) count++;
   }
   document.querySelector('h2').textContent = count + (count === 1 ? ' pair' : ' pairs') + ' shown';
   document.querySelector('#empty').hidden = count > 0;
@@ -71,7 +75,11 @@ for (const button of controls) {
     filter();
   });
 }
-search.addEventListener('input', filter);
+search.addEventListener('input', () => {
+  clearTimeout(pendingSearch);
+  if (results.length > 500) pendingSearch = setTimeout(filter, 120);
+  else filter();
+});
 filter();
 """
 

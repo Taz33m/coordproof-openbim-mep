@@ -139,6 +139,32 @@ def test_clear_reports_and_one_sided_changes(tmp_path):
         revisions.compare(NEW, clean)
 
 
+def test_clear_report_can_include_geometry_without_triangles(tmp_path):
+    data = json.loads(NEW.read_bytes())
+    data["clashes"] = []
+    data["summary"].update(status="clear", clash_count=0, native_result_count=0)
+    data["inputs"][1]["triangle_count"] = 0
+    path = tmp_path / "lines.json"
+    path.write_text(json.dumps(data))
+    assert revisions.compare(path, path)["changes"] == []
+    data["inputs"][1]["triangle_count"] = -1
+    path.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match="triangle_count"):
+        revisions.compare(path, path)
+
+
+def test_reject_ambiguous_side_identity_even_with_different_labels(tmp_path):
+    reports = []
+    for name in ("baseline", "current"):
+        data = json.loads((EXAMPLE / f"{name}.json").read_bytes())
+        data["inputs"][1]["project_global_ids"] = data["inputs"][0]["project_global_ids"]
+        path = tmp_path / f"{name}.json"
+        path.write_text(json.dumps(data))
+        reports.append(path)
+    with pytest.raises(ValueError, match="distinct IfcProject"):
+        revisions.compare(*reports)
+
+
 @pytest.mark.parametrize(
     "edit,reason",
     [

@@ -70,7 +70,9 @@ The comparison reads reports and does not independently inspect IFC geometry.
 
 Inputs must be complete CoordProof schema 1.0 clash JSON files, each up to
 32 MiB with at most 100,000 pairs. Each side needs one stable IfcProject
-GlobalId and all selected elements must have geometry. A missing project,
+GlobalId and all selected elements must have geometry. A and B must have
+distinct project IDs, even if their labels differ. Exports sharing an
+IfcProject ID lack an unambiguous side identity in the report. A missing project,
 skipped geometry, changed test settings or incompatible engine versions
 require regenerating comparable reports. Use a dedicated output path.
 The HTML file is self-contained and contains model names, IDs and coordinates.

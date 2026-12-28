@@ -111,12 +111,13 @@ def _validate_side(side: Report, limits: Report) -> None:
         and all(_text(c) and IFC_CLASS.fullmatch(c) for c in classes),
         "invalid selected classes",
     )
-    for field, limit in (
-        ("size_bytes", "max_file_bytes"),
-        ("selected_element_count", "max_elements_per_side"),
-        ("triangle_count", "max_triangles_per_side"),
+    # The geometry iterator also yields shapes without tessellated faces.
+    for field, limit, minimum in (
+        ("size_bytes", "max_file_bytes", 1),
+        ("selected_element_count", "max_elements_per_side", 1),
+        ("triangle_count", "max_triangles_per_side", 0),
     ):
-        _require(_integer(side[field], 1) and side[field] <= limits[limit], f"invalid {field}")
+        _require(_integer(side[field], minimum) and side[field] <= limits[limit], f"invalid {field}")
     _require(
         _integer(side["geometry_element_count"], 1)
         and side["selected_element_count"] == side["geometry_element_count"]
@@ -157,6 +158,10 @@ def _index(report: Report) -> dict[Pair, Report]:
         _validate_side(side, report["limits"])
     a, b = inputs
     _require(a["label"] != b["label"] and a["sha256"] != b["sha256"], "ambiguous model sides")
+    _require(
+        a["project_global_ids"] != b["project_global_ids"],
+        "ambiguous side identity, A and B must have distinct IfcProject GlobalIds",
+    )
     _validate_counts(report)
     index = {}
     elements: dict[str, dict[str, Report]] = {"a": {}, "b": {}}
