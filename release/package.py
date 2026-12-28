@@ -23,9 +23,12 @@ EXAMPLES = {
 }
 
 
-def run(*args: str | Path, cwd: Path = ROOT, capture: bool = False) -> str:
+def run(
+    *args: str | Path, cwd: Path = ROOT, capture: bool = False, extra_env: dict | None = None
+) -> str:
     env = {**os.environ, "SOURCE_DATE_EPOCH": "0", "PYTHONNOUSERSITE": "1"}
     env.pop("PYTHONPATH", None)
+    env.update(extra_env or {})
     result = subprocess.run(
         args, cwd=cwd, check=True, env=env, text=True, stdout=subprocess.PIPE if capture else None
     )
@@ -99,7 +102,25 @@ def pack_native(stage: Path, output: Path) -> None:
         if line.startswith("host:")
     )
     target = stage / "target"
-    run("cargo", "build", "--locked", "--release", "--target-dir", target, cwd=VERIFIER)
+    # Panic locations may otherwise contain absolute checkout and registry paths.
+    cargo_home = Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo")).absolute()
+    prefixes = {
+        ROOT: "/coordproof",
+        target: "/build",
+        cargo_home: "/cargo",
+        cargo_home.resolve(): "/cargo",
+    }
+    flags = "\x1f".join(f"--remap-path-prefix={p}={alias}" for p, alias in prefixes.items())
+    run(
+        "cargo",
+        "build",
+        "--locked",
+        "--release",
+        "--target-dir",
+        target,
+        cwd=VERIFIER,
+        extra_env={"CARGO_ENCODED_RUSTFLAGS": flags},
+    )
     binary = target / "release/coordproof-verify"
     if run(binary, "--version", capture=True).strip() != f"coordproof-verify {VERSION}":
         raise ValueError("Standalone verifier version does not match VERSION")
@@ -124,9 +145,18 @@ def pack_native(stage: Path, output: Path) -> None:
     files[f"{prefix}/README.md"] = (VERIFIER / "README.md").read_bytes()
     executable = f"{prefix}/coordproof-verify"
     files[executable] = binary.read_bytes()
+    if any(os.fsencode(p) in files[executable] for p in prefixes):
+        raise ValueError("Native verifier includes local build paths")
+    root_id = metadata["resolve"]["root"]
+    root = next(node for node in metadata["resolve"]["nodes"] if node["id"] == root_id)
+    notices = files[f"{prefix}/THIRD_PARTY_NOTICES.md"].decode().splitlines()
     for item in metadata["packages"]:
-        if item["id"] == metadata["resolve"]["root"]:
+        if item["id"] == root_id:
             continue
+        if item["id"] in root["dependencies"]:
+            label = f"[{item['name']} {item['version']}]"
+            if not any(label in line and f"| {item['license']} |" in line for line in notices):
+                raise ValueError(f"Update third-party license notice for {label}")
         directory = Path(item["manifest_path"]).parent
         texts = [
             p

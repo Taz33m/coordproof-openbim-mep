@@ -51,9 +51,7 @@ def test_release_archive_rejects_unsafe_paths(tmp_path: Path, name: str) -> None
 
 
 def test_observed_formats_schema_rejects_duplicates() -> None:
-    schema = json.loads(
-        (ROOT / "manifest" / "parameter_schema.json").read_text(encoding="utf-8")
-    )
+    schema = json.loads((ROOT / "manifest" / "parameter_schema.json").read_text(encoding="utf-8"))
     validator = Draft202012Validator(schema)
 
     errors = list(validator.iter_errors({"observed_formats": ["step", "step"]}))
