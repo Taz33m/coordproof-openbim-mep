@@ -163,8 +163,7 @@ def _project_snapshot(project_path: Path) -> tuple[Any, object]:
             message = str(exc).replace(str(snapshot), str(project_path))
             raise ProjectValidationError(message) from exc
 
-    # Keep diagnostics and project-scoped canonical identity tied to the selected
-    # path while every generated value continues to come from the frozen bytes.
+    # Keep diagnostics tied to the selected path, even after the snapshot expires.
     project = replace(project, source_path=project_path)
     normalized_payload = json.loads(source.decode("utf-8"))
     normalized_payload["$schema"] = _project_schema_id()
@@ -384,6 +383,25 @@ def _publish(stage: Path, output: Path) -> None:
             os.close(output_fd)
 
 
+def _render_evidence(stage: Path, project: Any) -> None:
+    """Generate the four derived artifacts from the staged normalized contract."""
+
+    _write_json(stage / "project-summary.json", project.summary())
+    openbim_core = _legacy_module("openbim_core")
+    model = openbim_core.build_openbim_model(project)
+    _validate_ifc_model(model)
+    openbim_core.write_openbim_outputs(
+        model,
+        ifc_path=stage / "project.ifc",
+        summary_path=stage / "ifc-entity-summary.md",
+        inventory_path=stage / "openbim-semantic-inventory.csv",
+        project_spec=project,
+        patch_bim_map=False,
+        ifc_display_path="project.ifc",
+        project_source_label="project.normalized.json",
+    )
+
+
 def build_evidence(project_path: Path, output: Path | None = None) -> Path:
     project_path = project_path.expanduser().resolve()
     project, normalized_payload = _project_snapshot(project_path)
@@ -399,22 +417,12 @@ def build_evidence(project_path: Path, output: Path | None = None) -> Path:
         prefix=".coordproof-stage-",
     ) as temporary_directory:
         stage = Path(temporary_directory)
-        _write_json(stage / "project.normalized.json", normalized_payload)
-        _write_json(stage / "project-summary.json", project.summary())
-
-        openbim_core = _legacy_module("openbim_core")
-        model = openbim_core.build_openbim_model(project)
-        _validate_ifc_model(model)
-        openbim_core.write_openbim_outputs(
-            model,
-            ifc_path=stage / "project.ifc",
-            summary_path=stage / "ifc-entity-summary.md",
-            inventory_path=stage / "openbim-semantic-inventory.csv",
-            project_spec=project,
-            patch_bim_map=False,
-            ifc_display_path="project.ifc",
-            project_source_label="project.normalized.json",
-        )
+        normalized = stage / "project.normalized.json"
+        _write_json(normalized, normalized_payload)
+        # Property order affects IFC entity numbering. Using the published bytes
+        # also keeps the checkout-only legacy GUID namespace out of this profile.
+        project = _load_project(normalized)
+        _render_evidence(stage, project)
         _write_json(stage / MANIFEST_FILENAME, _manifest(project, stage))
         _publish(stage, lexical_output)
     return resolved_output
