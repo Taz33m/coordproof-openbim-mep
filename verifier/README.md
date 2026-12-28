@@ -1,8 +1,15 @@
 # CoordProof standalone verifier
 
 Check a six-file evidence directory on macOS or Linux without Python, a CAD
-application or a network connection. Build the executable from the repository
-root using a stable Rust toolchain with edition 2024 support.
+application or a network connection. In the extracted release directory run
+`./coordproof-verify /path/to/delivery`. A successful check prints the project
+ID and the manifest digest. See the
+[release guide](https://github.com/Taz33m/coordproof-openbim-mep/blob/v1.0.0/docs/release.md)
+for download checks and sample deliveries.
+
+## Build from source
+
+Use a stable Rust toolchain with edition 2024 support at the repository root.
 
 The commands below use two sample deliveries. If you already have a delivery,
 substitute its directory for `build/electrical`. To generate both samples,

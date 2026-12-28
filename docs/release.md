@@ -1,0 +1,114 @@
+# Use CoordProof 1.0.0
+
+Start with the [release files](https://github.com/Taz33m/coordproof-openbim-mep/releases/tag/v1.0.0).
+The electrical sample has 16 occurrences and 24 ports. The mechanical
+sample has 40 occurrences and 51 ports. Each directory contains a project
+contract, an IFC model, a summary, two reports and a manifest.
+
+## Check the downloads
+
+Download all eight named assets, including `SHA256SUMS`, into an empty
+directory. GitHub's automatic source code links are separate. With the GitHub
+CLI, the following command downloads just the named assets.
+
+```sh
+gh release download v1.0.0 --repo Taz33m/coordproof-openbim-mep --dir coordproof-1.0.0
+cd coordproof-1.0.0
+shasum -a 256 -c SHA256SUMS
+```
+
+On Linux you can also use `sha256sum -c SHA256SUMS`. Continue only if all
+seven lines say `OK`. The checksums detect damaged downloads. They establish
+authenticity only if you already trust the checksum file.
+
+```sh
+tar -xzf coordproof-1.0.0-electrical-evidence.tar.gz
+tar -xzf coordproof-1.0.0-mechanical-evidence.tar.gz
+```
+
+Keep each directory free of extra files, including hidden desktop metadata.
+
+## Inspect a delivery offline
+
+Set `platform=macos-arm64` for Apple Silicon or `platform=linux-x86_64`
+for x86-64 Linux. Run the following commands from the download directory.
+
+```sh
+platform=macos-arm64
+tar -xzf "coordproof-verify-1.0.0-$platform.tar.gz"
+verifier="./coordproof-verify-1.0.0-$platform/coordproof-verify"
+"$verifier" --batch coordproof-1.0.0-*-evidence
+```
+
+Expect two `OK` lines with project IDs and manifest digests, in the order
+the directories were passed. A failure returns a nonzero exit code. To
+check one delivery against a manifest SHA-256 received separately from a
+trusted sender, set `EXPECTED` to that lowercase digest and run this command.
+
+```sh
+"$verifier" coordproof-1.0.0-electrical-evidence --manifest-sha256 "$EXPECTED"
+```
+
+The Rust verifier checks file inventory, hashes, lengths and project summary
+metadata. It never evaluates IFC geometry. A sender who can change both the
+files and the unsigned manifest can change the result of an unpinned check.
+
+## Reproduce both IFC models
+
+Use CPython 3.11 in a fresh environment with access to the Python package
+index. The portable wheel needs neither a Rust toolchain nor desktop CAD.
+
+```sh
+python3.11 -m venv .venv
+.venv/bin/python -m pip install -r coordproof-1.0.0-requirements.txt coordproof_openbim_mep-1.0.0-py3-none-any.whl
+.venv/bin/python -m pip check
+.venv/bin/coordproof --version
+export SOURCE_DATE_EPOCH=0
+.venv/bin/coordproof verify coordproof-1.0.0-electrical-evidence --rebuild
+.venv/bin/coordproof verify coordproof-1.0.0-mechanical-evidence --rebuild
+```
+
+Both checks must report `byte-identical rebuild`. This exercises the
+ProjectSpec rules and formal IFC validation. To check a real handoff,
+include `--project APPROVED.json` with a separately retained approved
+contract. An internal rebuild alone cannot establish which design you approved.
+
+## Compatibility in the 1.x series
+
+| Interface | What you can depend on |
+| --- | --- |
+| Portable Python CLI | CPython 3.11 and 3.12. Use POSIX directory handles on Linux or macOS. Publication on Windows is unsupported. |
+| ProjectSpec | [v1 schema](../spec/project.schema.json) and semantic rules. Millimetres, supported IFC classes, geometry and port hosts. Breaking contract changes require a new major version. |
+| Evidence | Format 1, exactly [six filenames](../README.md#installable-cli), SHA-256 over the five payloads and project-scoped identities. Require exit code 0. Human-readable diagnostics can change. |
+| Reproduction | Match the generator, IfcOpenShell and timestamp. The release samples use CoordProof 1.0.0, IfcOpenShell 0.8.5 and epoch 0. Byte identity across generator versions is outside the contract. |
+| Offline binary | Apple Silicon macOS and glibc Linux x86-64, tested on macOS 15 and Ubuntu 24.04. A 64 KiB manifest limit applies. See the [verifier](../verifier/README.md) for details. |
+
+Keep v0.2.0 deliveries as received. They support inventory and source checks.
+Their original IFC property order can differ on rebuild. Create a separate
+v1 baseline from your approved contract as described in the
+[upgrade workflow](workflow.md#verify-a-delivery).
+
+The checkout-only `core` and `full` profiles target one reference room.
+The [real IFC tests](../benchmarks/README.md) cover two bounded clash cases.
+The [limitations](limitations.md) explain the scope of geometry checks,
+the experimental OpenCAD integration and the engineering review still required.
+
+## Build the release from a tagged checkout
+
+Use a fresh checkout and empty output paths. The Python distribution contains
+the portable CLI. Use the full repository for Rust, benchmarks and desktop tools.
+
+```sh
+python3.11 -m venv .venv
+.venv/bin/python -m pip install 'build>=1.2,<2'
+.venv/bin/python release/package.py python build/release-python
+.venv/bin/python release/package.py native build/release-native
+```
+
+The native step needs stable Rust with edition 2024 support. The
+[distribution workflow](../.github/workflows/distribution.yml) exercises
+both platforms. It compares a direct wheel with one rebuilt from the source
+distribution, tests installation and reproduction outside the checkout,
+then unpacks and exercises each standalone verifier against the samples
+and altered copies. Compiler and build backend versions may affect package
+bytes. Use the published checksums for the published files.
