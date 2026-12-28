@@ -31,17 +31,46 @@ function bvh(part) {
   return part.tree;
 }
 
-// When surfaces never meet, one closed component may still be entirely
-// inside another. Require agreement along three non-axis-aligned rays.
-function inside(inner, outer) {
-  if (!outer.box.containsBox(inner.box)) return false;
-  const p = new Vector3().fromArray(inner.positions, inner.indices[0] * 3);
-  return directions.every((direction) => {
-    const hits = bvh(outer).raycast(new Ray(p, direction), DoubleSide);
-    hits.sort((a, b) => a.distance - b.distance);
-    const unique = hits.filter((hit, i) => !i || hit.distance - hits[i - 1].distance > 1e-7);
-    return unique.length % 2 === 1;
-  });
+// Web-IFC may put disconnected solids in one mesh. Union triangles by
+// shared indices. Split normals may create extra probes, never fewer.
+// Keep the lowest referenced index of each component independent of BVH order.
+function representatives(part) {
+  if (part.probes) return part.probes;
+  const parents = new Int32Array(part.positions.length / 3).fill(-1);
+  function root(index) {
+    if (parents[index] === -1) parents[index] = index;
+    while (parents[index] !== index) {
+      parents[index] = parents[parents[index]];
+      index = parents[index];
+    }
+    return index;
+  }
+  for (let i = 0; i < part.indices.length; i += 3) {
+    const a = root(part.indices[i]),
+      b = root(part.indices[i + 1]),
+      c = root(part.indices[i + 2]);
+    parents[a] = parents[b] = parents[c] = Math.min(a, b, c);
+  }
+  return (part.probes = parents.filter((parent, index) => parent === index));
+}
+
+// After rejecting surface intersections each closed component is either
+// inside or outside. Its siblings need not fit in the other mesh's bounds.
+function inside(inner, outer, budget) {
+  const p = new Vector3();
+  for (const index of representatives(inner)) {
+    if (++budget.probes > 2000000) throw Error('Too many mesh components. Compare a smaller zone.');
+    p.fromArray(inner.positions, index * 3);
+    if (!outer.box.containsPoint(p)) continue;
+    const enclosed = directions.every((direction) => {
+      const hits = bvh(outer).raycast(new Ray(p, direction), DoubleSide);
+      hits.sort((a, b) => a.distance - b.distance);
+      const unique = hits.filter((hit, i) => !i || hit.distance - hits[i - 1].distance > 1e-7);
+      return unique.length % 2 === 1;
+    });
+    if (enclosed) return true;
+  }
+  return false;
 }
 
 function overlap(a, b) {
@@ -55,7 +84,11 @@ function intersects(a, b, budget) {
       if (!overlap(part.box, other.box)) continue;
       const left = bvh(part),
         right = bvh(other);
-      if (left.intersectsGeometry(right.geometry, identity) || inside(part, other) || inside(other, part))
+      if (
+        left.intersectsGeometry(right.geometry, identity) ||
+        inside(part, other, budget) ||
+        inside(other, part, budget)
+      )
         return true;
     }
   return false;
@@ -78,7 +111,7 @@ export function detect(a, b) {
   const axis = axes.reduce((x, y) => (size[x] > size[y] ? x : y));
   items.sort((l, r) => l.box.min[axis] - r.box.min[axis]);
   const pairs = new Map(),
-    budget = { checks: 0 };
+    budget = { checks: 0, probes: 0 };
   let scanned = 0;
   for (let i = 0; i < items.length; i++) {
     const left = items[i];

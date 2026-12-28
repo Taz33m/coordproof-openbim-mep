@@ -15,7 +15,8 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory docs
 Use a current desktop browser with JavaScript, WebAssembly and WebGL 2.
 If WebGL is unavailable the list and JSON export still work. For confidential
 data use a reviewed local checkout and a trusted browser profile.
-The app makes no model uploads, analytics calls or persistent file writes.
+The app does not upload or persist models and has no analytics. Choosing
+**Export all JSON** downloads a report to your device.
 Opening the hosted page loads code, fonts and images. Only the example button
 or sample URL fetches the three public IFCs. Exported JSON contains names,
 IDs and relationships. Treat it like the source files.
@@ -52,8 +53,8 @@ walls, pipes and other equipment. More pairs are expected.
 2. [The detector](../docs/app/engine.js) sweeps along the longest world axis
    and rejects pairs with at most 0.1 mm of bounding overlap on any axis.
    Triangle intersections are tested with bounding volume hierarchies.
-   For fully enclosed bounds it also checks ray parity in three directions
-   from a vertex. This heuristic assumes closed, connected solids.
+   For potential containment it also checks ray parity in three directions
+   from one vertex per connected mesh component. This heuristic assumes closed solids.
 3. Each within-model pair is sorted by GlobalId. Cross-model pairs retain
    discipline order. Set differences give new and resolved pairs, while
    membership in both sets gives persistent pairs. A change in location,
@@ -80,7 +81,7 @@ use the [CLI](../README.md#installable-cli).
 The app stops at 50 MiB per file, 120 MiB total, 30,000 IFC elements per file,
 50,000 placed meshes and 96 MiB of positions and indices per comparison.
 Per revision it stops above 25 million sweep visits, one million mesh
-candidates or 20,000 pairs. The worker times out after two minutes. Browsers
+candidates, two million component probes or 20,000 pairs. The worker times out after two minutes. Browsers
 can run out of memory sooner. Split large projects into aligned zones.
 Only open trusted files. These budgets do not sandbox a hostile parser input.
 

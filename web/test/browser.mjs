@@ -44,6 +44,16 @@ test('local IFC comparison in Chrome', { timeout: 90000 }, async (t) => {
   await page.waitForSelector('#view canvas');
   assert.equal(await page.locator('.row').count(), 4);
   assert.equal(await page.innerText('#counts'), 'Baseline 3 → Current 3');
+  const extension = await page.locator('#view canvas').evaluateHandle((canvas) =>
+    canvas.getContext('webgl2').getExtension('WEBGL_lose_context'),
+  );
+  if (await extension.evaluate((ext) => !!ext)) {
+    await extension.evaluate((ext) => ext.loseContext());
+    await page.waitForSelector('#graphics:visible');
+    await extension.evaluate((ext) => ext.restoreContext());
+    await page.waitForSelector('#view canvas:visible');
+    assert.equal(await page.isVisible('.tools'), true);
+  }
   await page.click('[data-status=resolved]');
   assert.equal(await page.locator('.row').count(), 1);
   assert.equal(await page.innerText('#revision [aria-pressed=true]'), 'Baseline');
@@ -82,6 +92,15 @@ test('local IFC comparison in Chrome', { timeout: 90000 }, async (t) => {
     await Promise.all(['baseline', 'current'].map(async (n) => [n, await readFile(sample(n), 'utf8')])),
   );
   await page.dispatchEvent('#slot2 label', 'drop', { dataTransfer: drop });
+  // An invalid optional revision must never silently become "reuse baseline".
+  await page.setInputFiles('#slot1 input', {
+    name: 'invalid.ifc',
+    mimeType: 'text/plain',
+    buffer: Buffer.alloc(0),
+  });
+  assert.equal(await page.isDisabled('#run'), true);
+  await page.click('#slot1 button');
+  assert.equal(await page.isDisabled('#run'), false);
   await page.click('#run');
   await page.waitForSelector('#view canvas');
   assert.equal(await page.textContent('#counts'), 'Baseline 13 → Current 11');
@@ -98,6 +117,15 @@ test('local IFC comparison in Chrome', { timeout: 90000 }, async (t) => {
   await page.waitForSelector('#view canvas');
   assert.equal(await page.locator('.row:not(:has(.persistent))').count(), 0);
   assert.ok((await page.locator('.row').count()) > 0);
+  await visit();
+  await page.setInputFiles('#slot0 input', await input('baseline'));
+  await page.setInputFiles('#slot1 input', await input('current'));
+  await page.click('#run');
+  await page.waitForSelector('#view canvas');
+  assert.match(await page.textContent('#counts'), /^Baseline 0 → Current [1-9]/);
+  assert.equal(await page.locator('.row:not(:has(.new))').count(), 0);
+  await page.click('#revision button:first-child');
+  assert.match(await page.textContent('#state'), /No clash/);
   for (const [file, pattern] of [
     [await input('baseline'), /Project IDs/],
     [{ name: 'bad.ifc', mimeType: 'text/plain', buffer: Buffer.from('not IFC') }, /IFC STEP/],

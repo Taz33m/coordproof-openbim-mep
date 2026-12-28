@@ -52,6 +52,16 @@ function partFrom(model, placed, limits) {
   }
 }
 
+function lineIds(model, type, includeInherited = false) {
+  const ids = api.GetLineIDsWithType(model, type, includeInherited);
+  try {
+    if (ids.size() > 30000) throw Error('Over 30,000 elements. Export a smaller area.');
+    return Array.from(ids);
+  } finally {
+    ids.delete();
+  }
+}
+
 function read(bytes, limits) {
   const model = api.OpenModel(bytes, {
     COORDINATE_TO_ORIGIN: false,
@@ -60,16 +70,14 @@ function read(bytes, limits) {
   });
   if (model < 0) throw Error('Cannot open this IFC. Use an uncompressed IFC STEP export.');
   try {
-    const projects = api.GetLineIDsWithType(model, IFCPROJECT);
-    if (projects.size() !== 1) throw Error('Each file needs one IfcProject.');
-    const project = idOf(api.GetLine(model, projects.get(0)));
-    const all = api.GetLineIDsWithType(model, IFCELEMENT, true);
-    if (all.size() > 30000) throw Error('Over 30,000 elements. Export a smaller area.');
+    const projects = lineIds(model, IFCPROJECT);
+    if (projects.length !== 1) throw Error('Each file needs one IfcProject.');
+    const project = idOf(api.GetLine(model, projects[0]));
+    const all = lineIds(model, IFCELEMENT, true);
     const expected = new Map(),
       ids = new Set();
     let unrepresented = 0;
-    for (let i = 0; i < all.size(); i++) {
-      const index = all.get(i);
+    for (const index of all) {
       const type = api.GetNameFromTypeCode(api.GetLineType(model, index));
       if (excluded.has(type) || type.startsWith('IfcOpening')) continue;
       const line = api.GetLine(model, index),
@@ -152,6 +160,7 @@ async function compare({ files, layout, sample }) {
       delete item.box;
       for (const part of item.parts) {
         delete part.tree;
+        delete part.probes;
         delete part.box;
         buffers.push(part.positions.buffer, part.indices.buffer);
       }

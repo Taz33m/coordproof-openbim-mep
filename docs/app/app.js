@@ -15,6 +15,7 @@ let dual = false,
   ready = false,
   request,
   timer;
+const invalid = new Set();
 const notice = (message) => ($('#notice').textContent = message);
 $('#help').onclick = () => $('dialog').showModal();
 function screen(id) {
@@ -23,28 +24,32 @@ function screen(id) {
   window.scrollTo(0, 0);
 }
 function update() {
-  $('#run').disabled = !(files[0] && (dual ? files[2] && (files[1] || files[3]) : files[1]));
+  $('#run').disabled =
+    invalid.size > 0 || !(files[0] && (dual ? files[2] && (files[1] || files[3]) : files[1]));
 }
 function choose(index, file) {
-  notice('');
   if (file && (!/\.ifc$/i.test(file.name) || !file.size || file.size > 50 * MiB)) {
-    notice('Choose a non-empty .ifc file up to 50 MiB.');
+    invalid.add(index);
     file = null;
-  }
+  } else invalid.delete(index);
+  notice(invalid.size ? 'Remove or replace invalid inputs. Choose a non-empty .ifc file up to 50 MiB.' : '');
   files[index] = file;
   const slot = $('#slot' + index);
-  slot.classList.toggle('filled', !!file);
-  slot.querySelector('small').textContent = file
-    ? file.name
-    : dual && index % 2
-      ? 'Reuse baseline'
-      : 'Drop IFC or browse';
-  slot.querySelector('button').hidden = !file;
+  slot.classList.toggle('filled', !!file || invalid.has(index));
+  slot.querySelector('small').textContent = invalid.has(index)
+    ? 'Invalid file'
+    : file
+      ? file.name
+      : dual && index % 2
+        ? 'Reuse baseline'
+        : 'Drop IFC or browse';
+  slot.querySelector('button').hidden = !file && !invalid.has(index);
   slot.querySelector('input').value = '';
   update();
 }
 function inputs() {
   const target = $('#inputs');
+  invalid.clear();
   target.replaceChildren();
   target.classList.toggle('dual', dual);
   [...$('#mode').children].forEach((button, i) => pressed(button, Boolean(i) === dual));
@@ -94,6 +99,7 @@ for (const type of ['dragover', 'drop']) window.addEventListener(type, (event) =
 [...$('#mode').children].forEach(
   (button, i) =>
     (button.onclick = () => {
+      if (dual === Boolean(i)) return;
       dual = Boolean(i);
       files.length = Math.min(files.length, 2);
       inputs();
@@ -215,6 +221,7 @@ function namePair(row) {
 }
 function review(data) {
   result = data;
+  result.scenes = data.layout.map((indices) => indices.flatMap((index) => data.models[index].items));
   screen('review');
   maps = data.models.map((model) => new Map(model.items.map((item) => [item.id, item])));
   const counts = Object.fromEntries(statuses.map((key) => [key, 0]));
@@ -265,16 +272,15 @@ function review(data) {
     };
     filters.append(button);
   }
-  $('#graphics').hidden = true;
-  const loss = () => {
-    $('#graphics').hidden = false;
-    $('.tools').hidden = true;
+  const setAvailable = (available) => {
+    $('#graphics').hidden = available;
+    $('.tools').hidden = !available;
   };
-  $('.tools').hidden = false;
+  setAvailable(true);
   try {
-    viewer = createViewer($('#view'), loss);
+    viewer = createViewer($('#view'), setAvailable);
   } catch {
-    loss();
+    setAvailable(false);
   }
   $('#search').value = '';
   isolated = false;
@@ -337,7 +343,7 @@ function select(row) {
 function draw(reframe) {
   const pair = selected ? elements(selected, revision) : [];
   const active = selected && (selected.status === 'persistent' || preferred(selected) === revision);
-  const items = result.layout[revision].flatMap((index) => result.models[index].items);
+  const items = result.scenes[revision];
   [...$('#revision').children].forEach((button, i) => pressed(button, i === revision));
   $('#isolate').disabled = $('#fit').disabled = !pair.some(Boolean);
   pressed($('#isolate'), isolated && pair.some(Boolean));

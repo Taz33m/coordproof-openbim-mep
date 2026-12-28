@@ -18,9 +18,9 @@ import {
   WebGLRenderer,
 } from './vendor/geometry.js';
 
-// One draw call for the surroundings, plus two highlighted meshes.
+// Batch the surroundings and record index ranges for selected-element cutouts.
 // Keep original geometry on the CPU so switching revisions is reversible.
-function merge(items) {
+function merge(items, ranges) {
   let vertices = 0,
     faces = 0;
   for (const item of items)
@@ -32,12 +32,15 @@ function merge(items) {
     indices = new Uint32Array(faces);
   let v = 0,
     f = 0;
-  for (const item of items)
+  for (const item of items) {
+    const start = f;
     for (const part of item.parts) {
       positions.set(part.positions, v);
       for (const index of part.indices) indices[f++] = index + v / 3;
       v += part.positions.length;
     }
+    ranges?.set(item, { start, end: f });
+  }
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(positions, 3));
   geometry.setIndex(new BufferAttribute(indices, 1));
@@ -45,7 +48,7 @@ function merge(items) {
   return geometry;
 }
 
-export function createViewer(host, onLoss) {
+export function createViewer(host, setAvailable) {
   const scene = new Scene(),
     camera = new PerspectiveCamera(38, 1, 0.001, 10000);
   const renderer = new WebGLRenderer({ antialias: true, alpha: true });
@@ -54,7 +57,18 @@ export function createViewer(host, onLoss) {
   host.append(canvas);
   canvas.tabIndex = 0;
   canvas.setAttribute('aria-label', 'IFC model. Arrow keys orbit, plus and minus zoom, Home fits the model.');
+  function onLoss(event) {
+    event.preventDefault();
+    canvas.hidden = true;
+    setAvailable(false);
+  }
+  function onRestore() {
+    canvas.hidden = false;
+    setAvailable(true);
+    redraw();
+  }
   canvas.addEventListener('webglcontextlost', onLoss);
+  canvas.addEventListener('webglcontextrestored', onRestore);
   const controls = new OrbitControls(camera, canvas);
   controls.zoomToCursor = true;
   const sun = new DirectionalLight(0xfff5e7, 2.2);
@@ -89,23 +103,60 @@ export function createViewer(host, onLoss) {
     solids.push(mesh);
     scene.add(mesh);
   }
-  function layer(items, color, highlight, ghost) {
-    if (!items.length) return;
-    const geometry = merge(items);
+  // Keep just the visible revision resident. Selecting a pair only changes
+  // draw groups in the context mesh, avoiding a full CPU and GPU copy.
+  let context;
+  function releaseContext() {
+    if (!context) return;
+    scene.remove(context.mesh);
+    context.mesh.geometry.dispose();
+    for (const material of context.mesh.material) material.dispose();
+    context = null;
+  }
+  function surroundings(items, selected, isolated) {
+    if (context?.items !== items) {
+      releaseContext();
+      const ranges = new Map();
+      const geometry = merge(items, ranges);
+      const common = { color: 0x97abbf, side: DoubleSide, flatShading: true, roughness: 0.74 };
+      const mesh = new Mesh(geometry, [
+        new MeshStandardMaterial(common),
+        new MeshStandardMaterial({ ...common, transparent: true, opacity: 0.12, depthWrite: false }),
+      ]);
+      context = { items, ranges, mesh };
+      scene.add(mesh);
+    }
+    const { mesh, ranges } = context;
+    const geometry = mesh.geometry;
+    mesh.visible = !isolated || !selected.length;
+    if (!mesh.visible) return;
+    geometry.clearGroups();
+    let cursor = 0;
+    const skip = selected.map((item) => ranges.get(item)).sort((a, b) => a.start - b.start);
+    for (const { start, end } of skip) {
+      if (start > cursor) geometry.addGroup(cursor, start - cursor, 1);
+      cursor = end;
+    }
+    if (cursor < geometry.index.count)
+      geometry.addGroup(cursor, geometry.index.count - cursor, skip.length ? 1 : 0);
     all.union(geometry.boundingBox);
-    if (highlight) focus.union(geometry.boundingBox);
-    const material = new MeshStandardMaterial({
-      color: new Color(color),
-      side: DoubleSide,
-      flatShading: true,
-      roughness: 0.74,
-      transparent: ghost,
-      opacity: ghost ? 0.12 : 1,
-      depthWrite: !ghost,
-    });
-    const mesh = new Mesh(geometry, material);
-    add(mesh);
-    if (highlight && geometry.index.count < 150000) {
+  }
+  function highlight(item, color) {
+    const geometry = merge([item]);
+    all.union(geometry.boundingBox);
+    focus.union(geometry.boundingBox);
+    add(
+      new Mesh(
+        geometry,
+        new MeshStandardMaterial({
+          color: new Color(color),
+          side: DoubleSide,
+          flatShading: true,
+          roughness: 0.74,
+        }),
+      ),
+    );
+    if (geometry.index.count < 150000) {
       const edges = new LineSegments(
         new EdgesGeometry(geometry, 28),
         new LineBasicMaterial({ color, transparent: true, opacity: 0.52, depthTest: false }),
@@ -161,15 +212,9 @@ export function createViewer(host, onLoss) {
     show(items, pair, isolated, reframe) {
       clear();
       const selected = pair.filter(Boolean);
-      if (!isolated || !selected.length)
-        layer(
-          items.filter((i) => !selected.includes(i)),
-          0x97abbf,
-          false,
-          !!selected.length,
-        );
-      if (pair[0]) layer([pair[0]], 0x247afb, true, false);
-      if (pair[1]) layer([pair[1]], 0xff8026, true, false);
+      surroundings(items, selected, isolated);
+      if (pair[0]) highlight(pair[0], 0x247afb);
+      if (pair[1]) highlight(pair[1], 0xff8026);
       if (reframe || focus.isEmpty()) fit();
       redraw();
     },
@@ -178,8 +223,10 @@ export function createViewer(host, onLoss) {
       cancelAnimationFrame(frame);
       controls.dispose();
       clear();
+      releaseContext();
       renderer.dispose();
       canvas.removeEventListener('webglcontextlost', onLoss);
+      canvas.removeEventListener('webglcontextrestored', onRestore);
       renderer.forceContextLoss();
       canvas.remove();
     },

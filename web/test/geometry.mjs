@@ -49,3 +49,16 @@ test('do not compare unrelated IDs', () => {
   assert.throws(() => validate(old, { ...old, project: 'other' }), /Project/);
   assert.throws(() => validate(old, { ...old, items: [cube('b', 0)] }), /GlobalIds/);
 });
+
+test('enclosed component counts even when a sibling is outside, in either triangle order', () => {
+  for (const reverse of [false, true]) {
+    const outside = cube('multi', 5),
+      inside = cube('part', 0.2, 0.2, 0.2, 0.1);
+    const [a, b] = reverse ? [inside.parts[0], outside.parts[0]] : [outside.parts[0], inside.parts[0]];
+    const positions = new Float32Array([...a.positions, ...b.positions]);
+    const indices = new Uint32Array([...a.indices, ...b.indices.map((i) => i + a.positions.length / 3)]);
+    const box = new Box3().setFromArray(positions);
+    const compound = { id: 'multi', box, parts: [{ positions, indices, box }] };
+    assert.equal(detect([compound], [cube('shell', 0)]).size, 1);
+  }
+});
