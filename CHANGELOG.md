@@ -5,6 +5,14 @@ and uses semantic versioning for source and evidence-contract releases.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-28
+
+### Added
+
+- Check many directories in one Rust process with bounded parallelism.
+  Batch mode reports every delivery in input order, preserves per-file
+  checks and fails the whole command when any delivery fails.
+
 ## [0.5.0] - 2026-12-28
 
 ### Added
@@ -140,7 +148,8 @@ and uses semantic versioning for source and evidence-contract releases.
 - The development test range starts at pytest 9.0.3, which fixes
   CVE-2025-71176 temporary-directory handling on UNIX.
 
-[Unreleased]: https://github.com/Taz33m/coordproof-openbim-mep/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/Taz33m/coordproof-openbim-mep/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/Taz33m/coordproof-openbim-mep/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/Taz33m/coordproof-openbim-mep/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Taz33m/coordproof-openbim-mep/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Taz33m/coordproof-openbim-mep/compare/v0.2.0...v0.3.0

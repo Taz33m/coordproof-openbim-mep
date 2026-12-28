@@ -27,6 +27,18 @@ from the sender, supply it through a separate authenticated channel.
 build/rust/release/coordproof-verify build/electrical --manifest-sha256 "$EXPECTED"
 ```
 
+## Multiple deliveries
+
+```sh
+build/rust/release/coordproof-verify --batch build/electrical build/mechanical
+```
+
+Batch mode processes up to four directories at once, with a lower limit on
+machines that report fewer available processors. It emits an `OK` or `FAIL`
+line per input in argument order and returns 1 if any check fails. Use a
+single-directory invocation to require a trusted digest. Batch mode rejects
+options and paths beginning with a dash. Prefix such paths with `./`.
+
 ## Scope
 
 - Opens the directory one component at a time and rejects symbolic links.

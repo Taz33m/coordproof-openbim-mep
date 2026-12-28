@@ -23,6 +23,14 @@ def check_options(executable: Path):
                 raise RuntimeError(f"unexpected verifier version {result!r}")
         elif "Usage: coordproof-verify DIRECTORY" not in result.stdout:
             raise RuntimeError(f"unexpected verifier usage {result!r}")
+        else:
+            usage = result.stdout
+    for args in ([], ["--batch"]):
+        invalid = subprocess.run(
+            [executable, *args], check=False, timeout=15, text=True, capture_output=True
+        )
+        if invalid.returncode != 1 or invalid.stderr != f"coordproof-verify: {usage}":
+            raise RuntimeError(f"unexpected usage diagnostic {invalid!r}")
 
 
 def check(executable: Path, source: Path):
@@ -61,13 +69,40 @@ def check(executable: Path, source: Path):
         original = manifest.read_bytes()
         digest = hashlib.sha256(original).hexdigest()
         invoke(directory, succeeds=True)
+        second = root / "second"
+        shutil.copytree(source, second)
+        invoke("--batch")
+        invoke("--batch", directory, second, succeeds=True)
+        invoke("--batch", directory, "--manifest-sha256", digest)
+        mixed = subprocess.run(
+            [executable, "--batch", directory, root / "missing", second],
+            capture_output=True,
+            check=False,
+            text=True,
+            timeout=15,
+        )
+        order = [line.split()[0] for line in mixed.stdout.splitlines()]
+        if mixed.returncode != 1 or order != ["OK", "FAIL", "OK"]:
+            raise RuntimeError(f"incorrect batch result {mixed!r}")
+        manifest.write_text(json.dumps({**json.loads(original), "bad\nOK second": 1}))
+        malformed = subprocess.run(
+            [executable, "--batch", directory, second],
+            capture_output=True,
+            check=False,
+            text=True,
+            timeout=15,
+        )
+        order = [line.split()[0] for line in malformed.stdout.splitlines()]
+        if malformed.returncode != 1 or order != ["FAIL", "OK"]:
+            raise RuntimeError(f"incorrect diagnostic line count {malformed!r}")
+        manifest.write_bytes(original)
         # Informational flags must not silently skip an accompanying delivery.
         invoke("--help", directory)
         invoke("--version", directory)
         invoke(directory, "--manifest-sha256", digest, succeeds=True)
         invoke(directory, "--manifest-sha256", "b" * 64)
         invoke(directory, "--manifest-sha256")
-        if snapshot(directory) != pristine:
+        if snapshot(directory) != pristine or snapshot(second) != pristine:
             raise RuntimeError("verification modified an input")
 
         for record in json.loads(original)["artifacts"]:
@@ -94,9 +129,7 @@ def check(executable: Path, source: Path):
         parent_link = root / "other"
         parent_link.symlink_to(root, target_is_directory=True)
         invoke(parent_link / "delivery")
-        manifest.write_bytes(
-            original.replace(b'"profile":', b'"profile":"evidence","profile":')
-        )
+        manifest.write_bytes(original.replace(b'"profile":', b'"profile":"evidence","profile":'))
         invoke(directory)
         manifest.write_bytes(original + b" " * 65536)
         invoke(directory)

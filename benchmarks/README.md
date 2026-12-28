@@ -60,3 +60,22 @@ IFC-Bench lists the three unmodified models under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 See the [dataset notice](https://huggingface.co/datasets/ifc-bench/ifc-bench/blob/2cf7ed638dda9e2e5ab8ffbf235d66c938ad6bc1/projects/sixty5/license.txt).
 The repository stores measurements and fingerprints only.
+
+## Batch verification
+
+On macOS arm64, the release build of the Rust verifier took 100.249 ms to
+check 32 directories in separate processes and 9.595 ms in one batch.
+These are medians over seven runs, following a warm-up, with 16 copies
+of each sample bundle. The benchmark alternates execution order, excludes
+copying time and requires identical manifest digests in input order.
+The same checks run in both modes. The gain includes amortized process
+startup and bounded concurrency. Larger models and slower storage can
+change the result substantially.
+
+After building both deliveries and the [Rust verifier](../verifier/README.md),
+run the benchmark from the repository root.
+
+```sh
+python benchmarks/verify_batch.py build/rust/release/coordproof-verify \
+  build/electrical build/mechanical
+```
