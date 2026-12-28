@@ -266,11 +266,11 @@ def test_html_is_reproducible_and_escapes_untrusted_names(tmp_path):
 @pytest.mark.parametrize("count", [0, 1, 255, 256, 257, 512, 513])
 def test_streamed_json_round_trips_across_batch_boundaries(count):
     report = {
-        "label": "A < B & C",
+        "label": "A < B &lt; C",
         "changes": [{"index": i, "text": "</SCRIPT> Δ"} for i in range(count)],
     }
     payload = "".join(revisions._comparison_json(report))
-    assert "<" not in payload
+    assert "<" not in payload and "&" not in payload
     assert json.loads(payload) == report
 
 

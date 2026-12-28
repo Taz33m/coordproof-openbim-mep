@@ -13,7 +13,7 @@ from pathlib import Path
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples/revisions/baseline.json"
 # Sorted, compact JSON from v1.1.0. Includes ordered pairs, evidence and source digests.
-REFERENCE = "815d7158a503d703d250d549aaad6c7f908770ab389f08310d7f05b2d7d6890c"
+REFERENCE = "c500adb609cd46989ed38a09534f0b5fad9050d63036561009b98b7a42b37920"
 RUNNER = """import resource, sys
 from coordproof.cli import main
 code = main()
@@ -42,6 +42,8 @@ def fixture(path: Path, start: int) -> None:
     for index in range(start, start + 10_000):
         i, j = divmod(index, 100)
         first = dict(template["a"], global_id=f"0A{i:020d}", name=f"Equipment_{i:03d}")
+        if i == 100:
+            first["name"] = '</pre><img src=x onerror="alert(1)"> &lt; "Unit 100"'
         second = dict(template["b"], global_id=f"0B{j:020d}", name=f"Board_{j:03d}")
         identity = {
             "a_global_id": first["global_id"],

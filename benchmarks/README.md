@@ -101,12 +101,12 @@ normalizing whitespace and key order.
 
 | Measurement | v1.1.0 | Paged review |
 | --- | ---: | ---: |
-| CLI to JSON | 348 ms / 164.3 MiB | 151 ms / 70.4 MiB |
-| CLI to HTML | 219 ms / 136.5 MiB | 150 ms / 70.5 MiB |
-| HTML size | 10,746,324 bytes | 8,599,366 bytes |
-| Open local HTML through initial layout | 625 ms | 49 ms |
-| Browser elements after opening | 322,060 | 1,369 |
-| Find the final pair by ID | 493 ms | 23 ms |
+| CLI to JSON | 344 ms / 164.2 MiB | 149 ms / 70.4 MiB |
+| CLI to HTML | 219 ms / 136.5 MiB | 149 ms / 70.5 MiB |
+| HTML size | 10,761,324 bytes | 8,607,077 bytes |
+| Open local HTML through initial layout | 636 ms | 55 ms |
+| Browser elements after opening | 322,060 | 1,370 |
+| Find the final pair by ID | 482 ms | 29 ms |
 
 Times are medians of five runs after one warm-up on macOS arm64, CPython
 3.11.12 and headless Chrome 159. Memory is maximum peak RSS across the
@@ -117,8 +117,8 @@ The timings exclude IFC loading, geometry generation and human review.
 
 From the repo root with the CLI installed, choose a fresh output directory.
 The optional browser check uses Node, a local Chrome and Playwright Core.
-It also exercises paging, filtering and downloading all records while a
-filter is active.
+It also checks mobile paging, filter history, printing, untrusted names,
+large integer coordinates and downloading all records while a filter is active.
 
 ```sh
 python benchmarks/revision_review.py build/review

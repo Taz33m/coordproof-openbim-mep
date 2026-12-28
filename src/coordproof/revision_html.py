@@ -52,12 +52,30 @@ aside{color:var(--muted);margin:24px 0 10px}
 pre{white-space:pre-wrap;padding:15px}
 footer{margin-top:30px;font-size:14px}
 @media(max-width:700px){.compare,.row{grid-template-columns:1fr;gap:10px}nav button{min-width:42%}input{width:100%}}
-@media print{header{background:white;color:black}header p,header span{color:black}input,#save,#pages{display:none}details{break-inside:avoid}}
+#print{display:none}
+@media print{
+header{background:white;color:black}header p,header span{color:black}
+.tools,#save,#help,#results,nav{display:none}
+#print{display:block;font-size:11px;padding:0}
+details{break-inside:avoid}
+}
 """
 
-SCRIPT = """
+SCRIPT = r"""
+function readReport(text) {
+  // JSON.parse rounds integers beyond 2^53. Only scan tokens if a number
+  // could need that precision. Keep all numeric spellings on this path.
+  if (!/[:,\[]-?\d{16}/.test(text)) return JSON.parse(text);
+  let inString = false;
+  const tokens = /\\.|"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
+  return JSON.parse(text.replace(tokens, token => {
+    if (token === '"') inString = !inString;
+    if (inString || token === '"' || token.startsWith('\\')) return token;
+    return '"' + token + '"';
+  }));
+}
 const source = document.getElementById('report');
-const report = JSON.parse(source.textContent);
+const report = readReport(source.textContent);
 const controls = document.querySelectorAll('nav button');
 const search = document.querySelector('input');
 const results = document.getElementById('results');
@@ -156,6 +174,7 @@ function searchable(change) {
 }
 function filter() {
   cancelAnimationFrame(pendingSearch);
+  pendingSearch = null;
   appliedHash = location.hash;
   const active = Array.from(controls).find(button => button.dataset.filter === location.hash.slice(1)) || controls[0];
   for (const button of controls) button.setAttribute('aria-pressed', String(button === active));
@@ -183,6 +202,27 @@ search.addEventListener('input', () => {
 });
 previous.addEventListener('click', () => showPage(offset - pageSize));
 next.addEventListener('click', () => showPage(offset + pageSize));
+// Print every match as text without creating thousands of interactive cards.
+const printList = document.getElementById('print');
+window.addEventListener('beforeprint', () => {
+  if (pendingSearch != null) filter();
+  const status = document.querySelector('[aria-pressed=true]').dataset.filter;
+  const total = matches.length + (matches.length === 1 ? ' pair' : ' pairs');
+  const lines = [total + ' · ' + status + (search.value ? ' · ' + search.value : '')];
+  for (const change of matches) {
+    const row = change.current || change.baseline;
+    lines.push('', change.status + ' · ' + change.pair_id);
+    for (const el of [row.a, row.b]) lines.push(elementName(el) + ' · ' + el.global_id);
+    for (const [title, item] of [['Baseline', change.baseline], ['Current', change.current]]) {
+      if (!item) continue;
+      const metric = item.clash_type === 'collision' ? 'collision' : item.clash_type + ' · ' + item.distance_mm + ' mm';
+      lines.push(title + ' · ' + metric + ' · ' + item.clash_id,
+        'A XYZ (mm) ' + item.point_a_mm.join(', ') + ' · B XYZ (mm) ' + item.point_b_mm.join(', '));
+    }
+  }
+  printList.textContent = lines.join('\n');
+});
+window.addEventListener('afterprint', () => { printList.textContent = ''; });
 document.getElementById('save').addEventListener('click', () => {
   // Preserve the original bytes, even for numbers beyond JavaScript's precision.
   const link = node('a');
@@ -235,6 +275,7 @@ def render(report: dict[str, Any], payload: Iterator[str]) -> Iterator[str]:
 <input type="search" placeholder="Find an element, GlobalId or pair ID" aria-label="Search pairs"></div>
 <p id="empty" hidden>No matching pairs.</p>
 <div id="results"></div>
+<pre id="print"></pre>
 <aside id="help">Expand a pair to compare contact points and IDs. Resolved means the pair disappeared from the current report. Check for removed or renumbered elements before signing off.</aside>
 <footer><button id="save">Download all pairs as JSON</button><details><summary>Model fingerprints and test settings</summary>
 <section><p>{mode.title()} · {escape(params)} · IfcOpenShell {escape(report["generator"]["ifcopenshell_version"])}</p>

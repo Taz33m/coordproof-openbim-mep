@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-bandekqgDLHRJfb/zXfN5oDqaB2m/lVOf30p94agAzk='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-5flYc9JTFO4n4JykeCMpaAC4htITMINbetbU4ribQA4='; base-uri 'none'; form-action 'none'">
 <title>Clash review · CoordProof</title><style>
 *{box-sizing:border-box}
 :root{--ink:#152c34;--muted:#53686f;--line:#d5e0df;--teal:#006a64}
@@ -45,7 +45,13 @@ aside{color:var(--muted);margin:24px 0 10px}
 pre{white-space:pre-wrap;padding:15px}
 footer{margin-top:30px;font-size:14px}
 @media(max-width:700px){.compare,.row{grid-template-columns:1fr;gap:10px}nav button{min-width:42%}input{width:100%}}
-@media print{header{background:white;color:black}header p,header span{color:black}input,#save,#pages{display:none}details{break-inside:avoid}}
+#print{display:none}
+@media print{
+header{background:white;color:black}header p,header span{color:black}
+.tools,#save,#help,#results,nav{display:none}
+#print{display:block;font-size:11px;padding:0}
+details{break-inside:avoid}
+}
 </style></head><body>
 <header><div><strong>COORDPROOF</strong><span>Revision review</span>
 <h1>Mechanical × Electrical</h1>
@@ -57,6 +63,7 @@ footer{margin-top:30px;font-size:14px}
 <input type="search" placeholder="Find an element, GlobalId or pair ID" aria-label="Search pairs"></div>
 <p id="empty" hidden>No matching pairs.</p>
 <div id="results"></div>
+<pre id="print"></pre>
 <aside id="help">Expand a pair to compare contact points and IDs. Resolved means the pair disappeared from the current report. Check for removed or renumbered elements before signing off.</aside>
 <footer><button id="save">Download all pairs as JSON</button><details><summary>Model fingerprints and test settings</summary>
 <section><p>Collision · allow_touching = False · IfcOpenShell 0.8.5</p>
@@ -64,8 +71,20 @@ footer{margin-top:30px;font-size:14px}
 </section></details></footer>
 <details id="raw"><summary>All comparison data (JSON)</summary><pre id="report">{"baseline":{"inputs":[{"geometry_element_count":2,"ifc_schema":"IFC4","label":"Mechanical","project_global_ids":["0PO_PUCEDNVQb9QjhNGIIy"],"selected_classes":["IfcUnitaryEquipment","IfcElementAssembly"],"selected_element_count":2,"sha256":"1c008dda548a7a2477acc1a0dc76f75cb720da193f2fa505da65b46fcd32888d","size_bytes":140999,"skipped_without_geometry_count":0,"triangle_count":24},{"geometry_element_count":3,"ifc_schema":"IFC4","label":"Electrical","project_global_ids":["2XSFmNqCbMsh3FM1c$bur7"],"selected_classes":["IfcElectricDistributionBoard"],"selected_element_count":3,"sha256":"1b5dd367a106dd709d08a2aadbcf874ab964405561adc1a644bb04fe2af1fff6","size_bytes":65787,"skipped_without_geometry_count":0,"triangle_count":36}],"report_sha256":"1ec221119d31c610a5ee749566bc74e0f0e041dbf608247b09f0c348afbaf9c8"},"configuration":{"mode":"collision","parameters":{"allow_touching":false}},"current":{"inputs":[{"geometry_element_count":2,"ifc_schema":"IFC4","label":"Mechanical","project_global_ids":["0PO_PUCEDNVQb9QjhNGIIy"],"selected_classes":["IfcUnitaryEquipment","IfcElementAssembly"],"selected_element_count":2,"sha256":"1c008dda548a7a2477acc1a0dc76f75cb720da193f2fa505da65b46fcd32888d","size_bytes":140999,"skipped_without_geometry_count":0,"triangle_count":24},{"geometry_element_count":3,"ifc_schema":"IFC4","label":"Electrical","project_global_ids":["2XSFmNqCbMsh3FM1c$bur7"],"selected_classes":["IfcElectricDistributionBoard"],"selected_element_count":3,"sha256":"3fb2fc2c75ecdf742728c57befed1b7d92e8b48309edfd840a3f8a6e9920f204","size_bytes":65789,"skipped_without_geometry_count":0,"triangle_count":36}],"report_sha256":"d2ddd8834aa1ac20803d65d14f08bb5cca413b936149200cf0a7040517332a7c"},"generator":{"backend":"ifcopenshell.geom.tree","ifcopenshell_version":"0.8.5","name":"coordproof.external_ifc_clash"},"kind":"coordproof.clash_comparison","schema_version":"1.0","summary":{"baseline_count":3,"current_count":3,"new":1,"persistent":2,"resolved":1},"changes":[{"baseline":null,"current":{"a":{"global_id":"0h9ALs6xXHD8Kf$eWFET9L","ifc_class":"IfcElementAssembly","name":"Equipment_PumpSkid_01"},"b":{"global_id":"20KRfja0rGo8vP_xKa054P","ifc_class":"IfcElectricDistributionBoard","name":"Utility_Service_480V_001"},"clash_id":"clash-5bb21f5bb4f519a9c2fedba39892e6bd","clash_type":"collision","distance_mm":0.0,"point_a_mm":[4150.0,650.0,400.0],"point_b_mm":[4150.0,838.888889,400.0]},"pair_id":"pair-4e18f84d026d3bc2c0b6e8cb57ad28be","status":"new"},{"baseline":{"a":{"global_id":"0h9ALs6xXHD8Kf$eWFET9L","ifc_class":"IfcElementAssembly","name":"Equipment_PumpSkid_01"},"b":{"global_id":"1txQaXqsvKyewBy4EjvISN","ifc_class":"IfcElectricDistributionBoard","name":"Switchboard_MSB_001"},"clash_id":"clash-414593547486ad7b6482301c56f6543a","clash_type":"collision","distance_mm":0.0,"point_a_mm":[4200.0,700.0,400.0],"point_b_mm":[4200.0,992.857143,400.0]},"current":{"a":{"global_id":"0h9ALs6xXHD8Kf$eWFET9L","ifc_class":"IfcElementAssembly","name":"Equipment_PumpSkid_01"},"b":{"global_id":"1txQaXqsvKyewBy4EjvISN","ifc_class":"IfcElectricDistributionBoard","name":"Switchboard_MSB_001"},"clash_id":"clash-bcaedd215978a27fec2001d647c20fef","clash_type":"collision","distance_mm":0.0,"point_a_mm":[4200.0,700.0,400.0],"point_b_mm":[4200.0,992.857143,400.0]},"pair_id":"pair-6a61055ab1aad11b7dd8f6aee21b3e91","status":"persistent"},{"baseline":{"a":{"global_id":"18wZ_xw99HtutE03SjhyfW","ifc_class":"IfcUnitaryEquipment","name":"Equipment_AHU_01"},"b":{"global_id":"1txQaXqsvKyewBy4EjvISN","ifc_class":"IfcElectricDistributionBoard","name":"Switchboard_MSB_001"},"clash_id":"clash-b43f6c13c3cae8b286e965fbf7b34c1f","clash_type":"collision","distance_mm":0.0,"point_a_mm":[1800.0,1230.909091,1460.0],"point_b_mm":[1800.0,780.0,1460.0]},"current":{"a":{"global_id":"18wZ_xw99HtutE03SjhyfW","ifc_class":"IfcUnitaryEquipment","name":"Equipment_AHU_01"},"b":{"global_id":"1txQaXqsvKyewBy4EjvISN","ifc_class":"IfcElectricDistributionBoard","name":"Switchboard_MSB_001"},"clash_id":"clash-9344aaba8fe62c0c706a2d3e4e5626c4","clash_type":"collision","distance_mm":0.0,"point_a_mm":[1800.0,1230.909091,1460.0],"point_b_mm":[1800.0,780.0,1460.0]},"pair_id":"pair-6e1319cb0f47d5727ba8aec8d25a41d2","status":"persistent"},{"baseline":{"a":{"global_id":"18wZ_xw99HtutE03SjhyfW","ifc_class":"IfcUnitaryEquipment","name":"Equipment_AHU_01"},"b":{"global_id":"20KRfja0rGo8vP_xKa054P","ifc_class":"IfcElectricDistributionBoard","name":"Utility_Service_480V_001"},"clash_id":"clash-28908877d59472c4161ff4f4edfb872c","clash_type":"collision","distance_mm":0.0,"point_a_mm":[1200.0,780.0,1460.0],"point_b_mm":[1200.0,794.444444,1460.0]},"current":null,"pair_id":"pair-d47a01e41f018238edab64c1c40fa68d","status":"resolved"}]}
 </pre></details></main><script>
+function readReport(text) {
+  // JSON.parse rounds integers beyond 2^53. Only scan tokens if a number
+  // could need that precision. Keep all numeric spellings on this path.
+  if (!/[:,\[]-?\d{16}/.test(text)) return JSON.parse(text);
+  let inString = false;
+  const tokens = /\\.|"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
+  return JSON.parse(text.replace(tokens, token => {
+    if (token === '"') inString = !inString;
+    if (inString || token === '"' || token.startsWith('\\')) return token;
+    return '"' + token + '"';
+  }));
+}
 const source = document.getElementById('report');
-const report = JSON.parse(source.textContent);
+const report = readReport(source.textContent);
 const controls = document.querySelectorAll('nav button');
 const search = document.querySelector('input');
 const results = document.getElementById('results');
@@ -164,6 +183,7 @@ function searchable(change) {
 }
 function filter() {
   cancelAnimationFrame(pendingSearch);
+  pendingSearch = null;
   appliedHash = location.hash;
   const active = Array.from(controls).find(button => button.dataset.filter === location.hash.slice(1)) || controls[0];
   for (const button of controls) button.setAttribute('aria-pressed', String(button === active));
@@ -191,6 +211,27 @@ search.addEventListener('input', () => {
 });
 previous.addEventListener('click', () => showPage(offset - pageSize));
 next.addEventListener('click', () => showPage(offset + pageSize));
+// Print every match as text without creating thousands of interactive cards.
+const printList = document.getElementById('print');
+window.addEventListener('beforeprint', () => {
+  if (pendingSearch != null) filter();
+  const status = document.querySelector('[aria-pressed=true]').dataset.filter;
+  const total = matches.length + (matches.length === 1 ? ' pair' : ' pairs');
+  const lines = [total + ' · ' + status + (search.value ? ' · ' + search.value : '')];
+  for (const change of matches) {
+    const row = change.current || change.baseline;
+    lines.push('', change.status + ' · ' + change.pair_id);
+    for (const el of [row.a, row.b]) lines.push(elementName(el) + ' · ' + el.global_id);
+    for (const [title, item] of [['Baseline', change.baseline], ['Current', change.current]]) {
+      if (!item) continue;
+      const metric = item.clash_type === 'collision' ? 'collision' : item.clash_type + ' · ' + item.distance_mm + ' mm';
+      lines.push(title + ' · ' + metric + ' · ' + item.clash_id,
+        'A XYZ (mm) ' + item.point_a_mm.join(', ') + ' · B XYZ (mm) ' + item.point_b_mm.join(', '));
+    }
+  }
+  printList.textContent = lines.join('\n');
+});
+window.addEventListener('afterprint', () => { printList.textContent = ''; });
 document.getElementById('save').addEventListener('click', () => {
   // Preserve the original bytes, even for numbers beyond JavaScript's precision.
   const link = node('a');
