@@ -178,15 +178,47 @@ def test_verify_rejects_linked_directory_and_nonregular_artifacts(bundle: Path) 
     _reject(bundle, "regular evidence file")
 
 
-def test_verify_rejects_mid_read_replacement(bundle: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_verify_checks_ifc_identity_at_open(bundle: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     original = evidence._open_member
+    path = bundle / "project.ifc"
+    # Same content and size, different inode. Only the open-time identity
+    # check names the file, so the final inventory check cannot mask a regression.
+    replacement = shutil.copyfile(path, bundle.parent / "swap")
 
-    def replace_manifest(directory, name, expected):
-        if name == "project.ifc":
-            path = bundle / evidence.MANIFEST_FILENAME
-            shutil.copyfile(path, bundle.parent / "swap")
-            (bundle.parent / "swap").replace(path)
+    def replace_ifc_before_open(directory, name, expected):
+        if name == path.name:
+            replacement.replace(path)
         return original(directory, name, expected)
 
-    monkeypatch.setattr(evidence, "_open_member", replace_manifest)
-    _reject(bundle, "changed during verification")
+    monkeypatch.setattr(evidence, "_open_member", replace_ifc_before_open)
+    _reject(bundle, "changed during verification: project.ifc")
+
+
+def test_verify_rechecks_inventory_after_mid_read_swap(
+    bundle: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    original = evidence._open_member
+    path = bundle / "project.ifc"
+    replacement = bundle.parent / "swap"
+    replacement.write_bytes(b"unrelated replacement")
+
+    def swap_during_read(directory, name, expected):
+        handle = original(directory, name, expected)
+        if name == path.name:
+            read = handle.read
+
+            def read_chunk(size):
+                if handle.tell() == 0:
+                    first = read(16)
+                    replacement.replace(path)
+                    return first
+                return read(size)
+
+            monkeypatch.setattr(handle, "read", read_chunk)
+        return handle
+
+    # The open descriptor still yields the original bytes and passes the hash
+    # check. The final inventory must detect that the directory entry changed.
+    monkeypatch.setattr(evidence, "_open_member", swap_during_read)
+    _reject(bundle, "evidence changed during verification\n")
+    assert path.read_bytes() == b"unrelated replacement"
