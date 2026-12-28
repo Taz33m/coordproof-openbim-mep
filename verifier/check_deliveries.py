@@ -23,6 +23,14 @@ def check_options(executable: Path):
                 raise RuntimeError(f"unexpected verifier version {result!r}")
         elif "Usage: coordproof-verify DIRECTORY" not in result.stdout:
             raise RuntimeError(f"unexpected verifier usage {result!r}")
+        else:
+            usage = result.stdout
+    for args in ([], ["--batch"]):
+        invalid = subprocess.run(
+            [executable, *args], check=False, timeout=15, text=True, capture_output=True
+        )
+        if invalid.returncode != 1 or invalid.stderr != f"coordproof-verify: {usage}":
+            raise RuntimeError(f"unexpected usage diagnostic {invalid!r}")
 
 
 def check(executable: Path, source: Path):

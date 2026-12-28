@@ -322,7 +322,7 @@ fn main() -> ExitCode {
     match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
-            eprintln!("coordproof-verify: {}", e.to_string().escape_debug());
+            eprintln!("coordproof-verify: {e}");
             ExitCode::FAILURE
         }
     }
