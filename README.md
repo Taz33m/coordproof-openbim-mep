@@ -241,6 +241,8 @@ cargo build --locked --release --manifest-path verifier/Cargo.toml --target-dir 
 build/rust/release/coordproof-verify build/electrical-room-evidence
 ```
 
+Run `coordproof-verify --batch DIR1 DIR2` to check multiple deliveries and
+print the results in order. See the [timing comparison](benchmarks/README.md#batch-verification).
 Use the Python CLI below for ProjectSpec semantics and IFC reproduction.
 
 ### Check a delivered bundle

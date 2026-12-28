@@ -236,7 +236,50 @@ fn verify(path: &Path, trusted: Option<&str>) -> Result<(String, String)> {
     Ok((id, digest))
 }
 
-const USAGE: &str = "Usage: coordproof-verify DIRECTORY [--manifest-sha256 HEX]\nChecks inventory, sizes, hashes, project identity and summary.\nUse coordproof verify --rebuild for formal IFC validation and reproduction.";
+// Verify independent deliveries with bounded parallelism. Join in input
+// order so diagnostics and reported digests are stable even on failures.
+fn batch(paths: Vec<PathBuf>) -> Result<()> {
+    if paths.is_empty()
+        || paths
+            .iter()
+            .any(|p| p.as_os_str().as_encoded_bytes().starts_with(b"-"))
+    {
+        return Err(USAGE.into());
+    }
+    let workers = std::thread::available_parallelism().map_or(1, |n| n.get().min(4));
+    let mut failed = 0;
+    for block in paths.chunks(workers) {
+        std::thread::scope(|scope| {
+            let tasks = block
+                .iter()
+                .map(|path| scope.spawn(move || verify(path, None).map_err(|e| e.to_string())))
+                .collect::<Vec<_>>();
+            for (path, task) in block.iter().zip(tasks) {
+                match task.join() {
+                    Ok(Ok((id, digest))) => println!("OK {path:?} {id} {digest}"),
+                    Ok(Err(error)) => {
+                        failed += 1;
+                        println!("FAIL {path:?} {error}")
+                    }
+                    Err(_) => {
+                        failed += 1;
+                        println!("FAIL {path:?} worker stopped")
+                    }
+                }
+            }
+        });
+    }
+    if failed > 0 {
+        return Err(format!("{failed} of {} deliveries failed", paths.len()).into());
+    }
+    println!(
+        "Integrity verified for {} deliveries. Publisher identities are unverified.",
+        paths.len()
+    );
+    Ok(())
+}
+
+const USAGE: &str = "Usage: coordproof-verify DIRECTORY [--manifest-sha256 HEX]\n       coordproof-verify --batch DIRECTORY...\nChecks inventory, sizes, hashes, project identity and summary.\nUse coordproof verify --rebuild for formal IFC validation and reproduction.";
 fn run() -> Result<()> {
     let mut args = std::env::args_os().skip(1);
     let first = args.next().ok_or(USAGE)?;
@@ -250,6 +293,9 @@ fn run() -> Result<()> {
     if first == "--version" {
         println!("coordproof-verify {}", env!("CARGO_PKG_VERSION"));
         return Ok(());
+    }
+    if first == "--batch" {
+        return batch(args.map(PathBuf::from).collect());
     }
     let path = PathBuf::from(first);
     let trusted = match args.next() {

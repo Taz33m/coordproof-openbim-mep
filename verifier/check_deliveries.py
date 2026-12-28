@@ -61,13 +61,28 @@ def check(executable: Path, source: Path):
         original = manifest.read_bytes()
         digest = hashlib.sha256(original).hexdigest()
         invoke(directory, succeeds=True)
+        second = root / "second"
+        shutil.copytree(source, second)
+        invoke("--batch")
+        invoke("--batch", directory, second, succeeds=True)
+        invoke("--batch", directory, "--manifest-sha256", digest)
+        mixed = subprocess.run(
+            [executable, "--batch", directory, root / "missing", second],
+            capture_output=True,
+            check=False,
+            text=True,
+            timeout=15,
+        )
+        order = [line.split()[0] for line in mixed.stdout.splitlines()]
+        if mixed.returncode != 1 or order != ["OK", "FAIL", "OK"]:
+            raise RuntimeError(f"incorrect batch result {mixed!r}")
         # Informational flags must not silently skip an accompanying delivery.
         invoke("--help", directory)
         invoke("--version", directory)
         invoke(directory, "--manifest-sha256", digest, succeeds=True)
         invoke(directory, "--manifest-sha256", "b" * 64)
         invoke(directory, "--manifest-sha256")
-        if snapshot(directory) != pristine:
+        if snapshot(directory) != pristine or snapshot(second) != pristine:
             raise RuntimeError("verification modified an input")
 
         for record in json.loads(original)["artifacts"]:
@@ -94,9 +109,7 @@ def check(executable: Path, source: Path):
         parent_link = root / "other"
         parent_link.symlink_to(root, target_is_directory=True)
         invoke(parent_link / "delivery")
-        manifest.write_bytes(
-            original.replace(b'"profile":', b'"profile":"evidence","profile":')
-        )
+        manifest.write_bytes(original.replace(b'"profile":', b'"profile":"evidence","profile":'))
         invoke(directory)
         manifest.write_bytes(original + b" " * 65536)
         invoke(directory)
