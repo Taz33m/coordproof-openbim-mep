@@ -38,3 +38,12 @@ therefore keeps it optional, unbundled, and pinned until upstream clarifies.
 
 Dependency lists are informational, not legal advice. Release maintainers should
 recheck versions and license texts when producing redistributed binaries.
+
+## Website
+
+The site serves Latin WOFF2 files for [Michroma](docs/assets/michroma-LICENSE.txt)
+and [IBM Plex Mono](docs/assets/ibm-plex-mono-LICENSE.txt) from Fontsource. Each
+font is distributed under the SIL Open Font License 1.1 with its notice alongside
+the file. [Dither UI](https://dither-ui.com/) inspired the visual design.
+The WebGL model, shaders and page controls were written for CoordProof.
+The launch film was composed in [Remotion](https://www.remotion.dev/).

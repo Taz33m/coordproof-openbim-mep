@@ -52,3 +52,22 @@ artifacts.
 
 Do not commit customer models, credentials, environment files, CAD backups, or
 exports whose editable source is unavailable.
+
+## Website and launch film
+
+GitHub Pages serves `docs/` directly. Run `python3 -m http.server 4176 --directory docs --bind 127.0.0.1`
+and open [the local preview](http://127.0.0.1:4176/). The page needs no build
+or external scripts. The 3D room illustrates the two cabinet positions. The
+clash measurements come from the reports under `examples/revisions/`.
+
+- `assets/plant.js` builds the geometry and applies ordered dithering. The
+  page keeps a static room image for browsers without WebGL 2.
+- Update the report template in `src/coordproof/revision_html.py`. Regenerate
+  `docs/revision-review.html` with the installed CLI from the checkout root.
+- Keep the compressed 720p film and its captions in `docs/assets/`. The
+  player loads the video on demand. Keep the full-resolution master and
+  working renders outside the repository.
+
+```sh
+.venv/bin/coordproof compare examples/revisions/baseline.json examples/revisions/current.json -o docs/revision-review.html
+```

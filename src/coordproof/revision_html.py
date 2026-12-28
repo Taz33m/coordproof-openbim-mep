@@ -10,51 +10,56 @@ from typing import Any
 
 STYLE = """
 *{box-sizing:border-box}
-:root{--ink:#152c34;--muted:#53686f;--line:#d5e0df;--teal:#006a64}
-body{margin:0;background:#f5f7f6;color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+:root{color-scheme:dark;--ink:#eef1f3;--muted:#b3bac3;--line:#697481;--blue:#71b6ff;--panel:#1b1d20}
+body{margin:0;background:radial-gradient(#ffffff18 .65px,transparent .85px) 0 0/9px 9px #101113;color:var(--ink);font:15px/1.5 system-ui,sans-serif}
 main,header>div{max-width:1100px;margin:auto;padding:28px clamp(16px,4vw,42px)}
-header{background:#102f35;color:white;border-top:5px solid #5be1bc}
+header{border-bottom:1px solid var(--line);background:linear-gradient(115deg,#101113,#152338a3)}
+header strong,header span,header p,nav,small,aside,#save{font-family:ui-monospace,monospace}
+header strong:before{content:"";display:inline-block;vertical-align:middle;margin-right:10px;width:27px;height:13px;transform:skewX(-24deg);background:repeating-linear-gradient(90deg,#58aaff 0 3px,transparent 3px 5px)}
 header strong{letter-spacing:.1em;font-size:13px}
-header span{color:#a6d7ce;margin-left:12px}
-h1{font-size:clamp(30px,5vw,46px);letter-spacing:-.045em;margin:24px 0 4px}
+header span{color:var(--blue);margin-left:12px}
+h1{font-size:clamp(30px,5vw,46px);letter-spacing:-.04em;margin:20px 0 4px;font-weight:550;line-height:1.2}
 h2{font-size:18px;margin:0}
 p{margin:6px 0}
-header p{color:#d6e6e4}
+header p{color:var(--muted)}
 code{font:13px/1.5 ui-monospace,monospace}
 small{display:block;font-size:13px;color:var(--muted)}
 main,header{overflow-wrap:anywhere}
 nav,.tools{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
 nav button{flex:1;min-width:100px;padding:12px 18px;text-align:left}
-button,input{color:var(--ink);font:inherit;background:white;border:1px solid var(--line);border-radius:8px;padding:9px 12px}
+input::placeholder{color:var(--muted)}
+button,input{color:var(--ink);font:inherit;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px 12px}
 button{cursor:pointer;font-weight:600}
-button[aria-pressed=true]{border-color:var(--teal);box-shadow:inset 0 0 0 1px var(--teal);background:#ecfbf7}
-button strong{display:block;font-size:28px;line-height:1.3}
+button[aria-pressed=true]{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue);background:#142842;color:#9acbff}
+button strong{color:var(--ink);display:block;font-size:28px;line-height:1.3}
 button:disabled{opacity:.5;cursor:default}
-button:enabled:hover{border-color:var(--teal)}
+button:enabled:hover{border-color:var(--blue)}
 :focus-visible{outline:3px solid #2b71c1;outline-offset:3px}
 .tools{margin:26px 0 12px;justify-content:space-between}
 #pages button+button{margin-left:6px}
-#save{font-size:14px;color:var(--teal)}
-input{width:min(100%,340px)}
-details{background:white;border:1px solid var(--line);margin-top:8px;border-radius:8px}
+#save{font-size:14px;color:var(--blue)}
+input{width:min(100%,340px);background:#121417}
+details[open]{border-color:#86a6ce}
+details{background:var(--panel);border:1px solid var(--line);margin-top:8px;border-radius:8px}
 summary{cursor:pointer;padding:16px}
-summary::marker{color:var(--teal)}
+summary::marker{color:var(--blue)}
 .row{display:inline-grid;width:calc(100% - 26px);vertical-align:middle;grid-template-columns:125px 1fr 1fr;align-items:center;gap:16px}
 .row b{min-width:0}
 .row small{font-weight:400;margin-top:3px}
 .badge{border-radius:4px;padding:4px 10px;font-size:13px;font-weight:650;width:fit-content}
-.new{color:#922d1b;background:#ffe6dd}
-.persistent{color:#6e4903;background:#fff0bd}
-.resolved{color:#006048;background:#d8f6e9}
+.new{color:#ffae64;background:#432914}
+.persistent{color:#ccd4df;background:#353b45}
+.resolved{color:#85bfff;background:#163455}
 section{border-top:1px solid var(--line);padding:16px 20px}
 .compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin-bottom:16px}
-aside{color:var(--muted);margin:24px 0 10px}
+aside{font-size:13px;color:var(--muted);margin:24px 0 10px}
 pre{white-space:pre-wrap;padding:15px}
 footer{margin-top:30px;font-size:14px}
 @media(max-width:700px){.compare,.row{grid-template-columns:1fr;gap:10px}nav button{min-width:42%}input{width:100%}}
 #print{display:none}
 @media print{
-header{background:white;color:black}header p,header span{color:black}
+:root{color-scheme:light;--ink:#111;--muted:#333;--line:#aaa;--blue:#184d8e;--panel:white}
+body,header{background:white;color:black}header p,header span{color:black}
 .tools,#save,#help,#results,nav{display:none}
 #print{display:block;font-size:11px;padding:0}
 details{break-inside:avoid}

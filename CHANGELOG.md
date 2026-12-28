@@ -5,6 +5,13 @@ and uses semantic versioning for source and evidence-contract releases.
 
 ## [Unreleased]
 
+### Added
+
+- Explore the cabinet move in a rotatable 3D illustration, filter the four
+  example pairs and watch the [launch film](https://taz33m.github.io/coordproof-openbim-mep/assets/coordproof.mp4).
+- Start from a shorter README with a [technical reference](docs/technical-reference.md)
+  for the full build, validation and reproduction instructions.
+
 ### Changed
 
 - Page through 50 pairs at a time in large offline reviews. Search across

@@ -23,7 +23,7 @@ dist/
 # Generated files may be committed for portfolio review, but keep transient logs out.
 *.log
 
-# Video deliverables are externally hosted, not committed.
+# Keep production renders local. The web encode is served from docs/assets.
 video/**/renders/
 video/**/.thumbnails/
 video/**/*.mp4
