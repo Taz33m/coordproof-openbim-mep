@@ -3,7 +3,6 @@ from __future__ import annotations
 import hashlib
 import io
 import json
-import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -13,14 +12,10 @@ import pytest
 from ifcopenshell.util.element import get_psets
 from jsonschema import Draft202012Validator
 
-ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / "src"
-if str(SRC) not in sys.path:
-    sys.path.insert(0, str(SRC))
-
 from coordproof import cli
 from coordproof.cli import EVIDENCE_FILENAMES, MANIFEST_FILENAME, main
 
+ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "spec" / "mechanical_room.project.json"
 
 

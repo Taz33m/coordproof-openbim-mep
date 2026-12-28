@@ -5,6 +5,19 @@ and uses semantic versioning for source and evidence-contract releases.
 
 ## [Unreleased]
 
+### Added
+
+- `coordproof verify DIRECTORY` checks v1 evidence bundles in place. Use
+  `--project FILE` to match an independent source and `--rebuild` to reproduce
+  the five artifacts without writing to the delivery.
+
+### Fixed
+
+- Portable builds now generate IFC from the published normalized ProjectSpec.
+  Rebuilding either example preserves all six files. Checkout builds use the
+  same portable GlobalIds as the released wheel. The tracked reference IFC
+  keeps its legacy IDs. See [v0.2.0 compatibility](docs/workflow.md#verify-a-delivery).
+
 ## [0.2.0] - 2026-07-13
 
 ### Added

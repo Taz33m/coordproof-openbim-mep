@@ -25,6 +25,7 @@ jobs:
           cache-dependency-path: |
             requirements.txt
             requirements-dev.txt
+            constraints-release.txt
       - name: Install development dependencies
         run: python -m pip install -r requirements-dev.txt -c constraints-release.txt
       - name: Validate versioned ProjectSpec
@@ -101,6 +102,7 @@ jobs:
           smoke="$RUNNER_TEMP/coordproof-smoke"
           evidence_a="$RUNNER_TEMP/electrical-evidence-a"
           evidence_b="$RUNNER_TEMP/electrical-evidence-b"
+          mechanical="$RUNNER_TEMP/mechanical-evidence"
           clashes="$RUNNER_TEMP/clashes.json"
           bcf="$RUNNER_TEMP/clashes.bcfzip"
           python -m venv "$smoke"
@@ -110,8 +112,11 @@ jobs:
           "$smoke/bin/coordproof" --version
           "$smoke/bin/coordproof" validate "$GITHUB_WORKSPACE/examples/electrical_room/electrical_room.project.json"
           "$smoke/bin/coordproof" build "$GITHUB_WORKSPACE/examples/electrical_room/electrical_room.project.json" --output "$evidence_a"
-          "$smoke/bin/coordproof" build "$GITHUB_WORKSPACE/examples/electrical_room/electrical_room.project.json" --output "$evidence_b"
+          "$smoke/bin/coordproof" build "$evidence_a/project.normalized.json" --output "$evidence_b"
           diff -ru "$evidence_a" "$evidence_b"
+          "$smoke/bin/coordproof" verify "$evidence_a" --project "$GITHUB_WORKSPACE/examples/electrical_room/electrical_room.project.json" --rebuild
+          "$smoke/bin/coordproof" build "$GITHUB_WORKSPACE/spec/mechanical_room.project.json" --output "$mechanical"
+          "$smoke/bin/coordproof" verify "$mechanical" --project "$GITHUB_WORKSPACE/spec/mechanical_room.project.json" --rebuild
           "$smoke/bin/coordproof" clash --help
           "$smoke/bin/coordproof" clash "$GITHUB_WORKSPACE/bim/mechanical_room.ifc" "$evidence_a/project.ifc" --a-class IfcUnitaryEquipment --b-class IfcElectricDistributionBoard --output "$clashes" --bcf "$bcf"
           "$smoke/bin/python" - <<'PY'
