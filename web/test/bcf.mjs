@@ -34,5 +34,12 @@ test('BCF escapes untrusted text and restores metre coordinates in the Z-up fram
   );
   const second = unzipSync(await archive(data, [{ ...topic, label: 'Persistent' }]));
   assert.ok(second[key]);
+  for (const description of ['', 'External note']) {
+    const imported = { ...topic, issue: { description }, depths: [null, { mm: 4, method: 'sat' }] };
+    const output = unzipSync(await archive({ ...data, toleranceMm: 0.1 }, [imported]));
+    const markup = strFromU8(output[key]);
+    if (description) assert.match(markup, /<Description>External note<\/Description>/);
+    else assert.doesNotMatch(markup, /<Description>/);
+  }
   await assert.rejects(archive(data, Array(maxTopics + 1).fill(topic)), /Filter/);
 });

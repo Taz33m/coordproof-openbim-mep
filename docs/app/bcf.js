@@ -1,7 +1,7 @@
 import { strToU8, zipSync } from './vendor/archive.js';
 
 export const maxTopics = 500;
-const author = 'coordproof@openbim.invalid';
+export const author = 'coordproof@openbim.invalid';
 const xml = (value) =>
   String(value)
     .replace(/[^\t\n\r\x20-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu, '\uFFFD')
@@ -54,7 +54,7 @@ function viewpoint(guid, items, origin) {
     </OrthogonalCamera></VisualizationInfo>`;
 }
 
-export async function archive({ models, layout, scope, origin }, topics) {
+export async function archive({ models, layout, scope, origin, toleranceMm }, topics) {
   if (!topics.length || topics.length > maxTopics) throw Error('Filter to 1–' + maxTopics + ' pairs.');
   if (!crypto.subtle) throw Error('Open over HTTPS or localhost to create BCF topic IDs.');
   const project = await uuid(['coordproof', ...layout[0].map((i) => models[i].project)]);
@@ -68,42 +68,116 @@ export async function archive({ models, layout, scope, origin }, topics) {
     'project.bcfp',
     `<ProjectInfo><Project ProjectId="${project}"><Name>CoordProof</Name></Project></ProjectInfo>`,
   );
-  add(
-    'extensions.xml',
-    `<Extensions>
-    <TopicTypes><TopicType>Clash</TopicType></TopicTypes>
-    <TopicStatuses><TopicStatus>Open</TopicStatus><TopicStatus>Review</TopicStatus></TopicStatuses>
-    <TopicLabels><TopicLabel>New</TopicLabel><TopicLabel>Resolved</TopicLabel><TopicLabel>Persistent</TopicLabel></TopicLabels>
-    <Users><User>${author}</User></Users></Extensions>`,
-  );
-  for (const { items, label, revision } of topics) {
-    const topic = await uuid([project, ...items.map((item) => item.id)]);
+  const types = new Set(['Clash']),
+    statuses = new Set(['Open', 'Review']),
+    users = new Set([author]),
+    priorities = new Set();
+  const labels = new Set(['New', 'Resolved', 'Persistent']);
+  const topicIds = new Set();
+  function list(tag, entry, values) {
+    return values.size
+      ? '<' +
+          tag +
+          '>' +
+          [...values].map((v) => '<' + entry + '>' + xml(v) + '</' + entry + '>').join('') +
+          '</' +
+          tag +
+          '>'
+      : '';
+  }
+  for (const { items, label, revision, issue = {}, depths } of topics) {
+    const topic = issue.guid ?? (await uuid([project, ...items.map((item) => item.id)]));
+    if (topicIds.has(topic)) throw Error('Duplicate BCF topic ID. Review the imported issues.');
+    topicIds.add(topic);
     const view = await uuid([topic, revision]);
+    const type = issue.type || 'Clash',
+      status = issue.status || (revision ? 'Open' : 'Review');
+    const tags = new Set([
+      label,
+      ...(issue.labels ?? []).filter((t) => !['New', 'Persistent', 'Resolved'].includes(t)),
+    ]);
+    types.add(type);
+    statuses.add(status);
+    tags.forEach((t) => labels.add(t));
+    users.add(issue.author || author);
+    if (issue.assigned) users.add(issue.assigned);
+    if (issue.modifier) users.add(issue.modifier);
+    if (issue.priority) priorities.add(issue.priority);
+    const comments = (issue.comments ?? [])
+      .map((c) => {
+        users.add(c.author);
+        return `<Comment Guid="${c.guid}"><Date>${c.date}</Date><Author>${xml(c.author)}</Author>${c.text ? '<Comment>' + xml(c.text) + '</Comment>' : ''}</Comment>`;
+      })
+      .join('');
     const header = layout[revision]
       .map(
         (i) =>
           `<File IfcProject="${xml(models[i].project)}" IsExternal="true"><Filename>${xml(models[i].name)}</Filename></File>`,
       )
       .join('');
-    const description = [
-      label + ' · ' + (revision ? 'Current' : 'Baseline') + ' · mesh overlap',
-      ...items.map((item) => item.type + ' · ' + item.name + ' · ' + item.id),
-      scope ? scope.map((types) => types.join(' + ')).join(' × ') : 'All supported elements',
-      revision
-        ? 'Confirm the overlap in the source models.'
-        : 'Check class changes, deletions and changed IDs before closing this issue.',
-    ].join('\n');
-    const title = label + ' · ' + items.map((item) => item.name).join(' × ');
+    const measure = (d) =>
+      !d
+        ? 'absent'
+        : d.mm === null
+          ? 'unmeasured'
+          : (d.method === 'section' ? 'approx. ' : '') + d.mm + ' mm';
+    const previous =
+      issue.author === author
+        ? issue.description?.replace(
+            /\nCoordProof depth \(baseline to current\) [^\n]* · Ignore ≤ [0-9.]+ mm(?=\n|$)/,
+            '',
+          )
+        : issue.description;
+    const generated =
+      issue.author === author &&
+      /^(New|Resolved|Persistent) · (Baseline|Current) · mesh overlap\n/.test(previous);
+    const summary = label + ' · ' + (revision ? 'Current' : 'Baseline') + ' · mesh overlap';
+    // Only refresh our own summary line. External reviewers can append notes
+    // to a generated description without changing the original author.
+    const description =
+      (generated ? previous.replace(/^[^\n]+/, summary) : previous) ??
+      [
+        summary,
+        ...items.map((item) => item.type + ' · ' + item.name + ' · ' + item.id),
+        scope ? scope.map((types) => types.join(' + ')).join(' × ') : 'All supported elements',
+        revision
+          ? 'Confirm the overlap in the source models.'
+          : 'Check class changes, deletions and changed IDs before closing this issue.',
+      ].join('\n');
+    const comparison =
+      depths && (generated || previous == null)
+        ? 'CoordProof depth (baseline to current) ' +
+          depths.map(measure).join(' → ') +
+          ' · Ignore ≤ ' +
+          toleranceMm +
+          ' mm'
+        : '';
+    const body = description + (comparison ? '\n' + comparison : '');
+    const title =
+      issue.title?.replace(/^(New|Resolved|Persistent) · /, generated ? label + ' · ' : '$&') ||
+      label + ' · ' + items.map((item) => item.name).join(' × ');
     add(
       topic + '/markup.bcf',
       `<Markup><Header><Files>${header}</Files></Header>
-      <Topic Guid="${topic}" TopicType="Clash" TopicStatus="${revision ? 'Open' : 'Review'}">
-      <Title>${xml(title)}</Title><Labels><Label>${xml(label)}</Label></Labels>
-      <CreationDate>${created}</CreationDate><CreationAuthor>${author}</CreationAuthor>
-      <Description>${xml(description)}</Description><Viewpoints><ViewPoint Guid="${view}">
+      <Topic Guid="${topic}" TopicType="${xml(type)}" TopicStatus="${xml(status)}">
+      <Title>${xml(title)}</Title>${issue.priority ? '<Priority>' + xml(issue.priority) + '</Priority>' : ''}${list('Labels', 'Label', tags)}
+      <CreationDate>${issue.created || created}</CreationDate><CreationAuthor>${xml(issue.author || author)}</CreationAuthor>
+      ${issue.modified ? '<ModifiedDate>' + issue.modified + '</ModifiedDate><ModifiedAuthor>' + xml(issue.modifier || author) + '</ModifiedAuthor>' : ''}
+      ${issue.assigned ? '<AssignedTo>' + xml(issue.assigned) + '</AssignedTo>' : ''}
+      ${body ? '<Description>' + xml(body) + '</Description>' : ''}${comments ? '<Comments>' + comments + '</Comments>' : ''}<Viewpoints><ViewPoint Guid="${view}">
       <Viewpoint>viewpoint.bcfv</Viewpoint></ViewPoint></Viewpoints></Topic></Markup>`,
     );
     add(topic + '/viewpoint.bcfv', viewpoint(view, items, origin));
   }
+  add(
+    'extensions.xml',
+    '<Extensions>' +
+      list('TopicTypes', 'TopicType', types) +
+      list('TopicStatuses', 'TopicStatus', statuses) +
+      list('Priorities', 'Priority', priorities) +
+      list('TopicLabels', 'TopicLabel', labels) +
+      list('Users', 'User', users) +
+      '</Extensions>',
+  );
   return zipSync(files, { level: 1 });
 }

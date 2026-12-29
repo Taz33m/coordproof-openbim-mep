@@ -39,6 +39,15 @@
           </div>
           <p id="scope">Check elements within each revision of one model.</p>
           <div id="inputs"></div>
+          <div class="threshold">
+            <label
+              >Ignore ≤
+              <input id="tolerance" type="number" required min="0" max="10000" step="0.01" value="0.1" />
+              mm</label
+            >
+            <button id="rules">Saved rules</button>
+          </div>
+          <p id="ruleNote" role="status"></p>
           <button id="run" class="primary" disabled>Compare in 3D <span>↗</span></button>
           <p class="fine">IFC STEP · 150 MiB per file · 320 MiB total</p>
           <noscript>Enable JavaScript to run the local geometry engine.</noscript>
@@ -71,6 +80,13 @@
               <summary>Models and scope</summary>
               <div></div>
             </details>
+            <div class="threshold">
+              <label
+                >Ignore ≤
+                <input id="limit" type="number" required min="0" max="10000" step="0.01" value="0.1" />
+                mm</label
+              ><span id="ignored"></span>
+            </div>
             <div class="filters" role="group" aria-label="Clash status"></div>
             <input
               type="search"
@@ -85,9 +101,11 @@
               <button id="prev" aria-label="Previous page">←</button><span></span
               ><button id="next" aria-label="Next page">→</button>
             </div>
+            <button id="import">Import BCF</button
+            ><input id="bcfFile" type="file" accept=".bcf,.bcfzip" hidden aria-label="BCF 3.0 archive" />
             <button id="bcf" title="Export matching pairs across all pages as BCF 3.0"></button>
             <button id="save">All JSON ↓</button>
-            <small id="exportNote" role="status"></small>
+            <small id="importNote" role="status"></small><small id="exportNote" role="status"></small>
           </div>
         </aside>
         <div class="stage">
@@ -107,8 +125,9 @@
           </div>
           <div class="readout">
             <div class="selection">
-              <strong id="state"></strong><span>Drag to orbit · Scroll to zoom · Right-drag to pan</span>
+              <strong id="state"></strong><button id="editIssue">Issue details</button>
             </div>
+            <div id="depth"></div>
             <div id="pair"></div>
             <p id="advice"></p>
           </div>
@@ -138,10 +157,12 @@
       </p>
       <h3>What gets checked</h3>
       <p>
-        Physical element triangle meshes, excluding openings, virtual elements and feature geometry. A pair
-        needs over 0.1 mm of bounding overlap on each world axis and intersecting surfaces or a containment
-        test. Touching, open or disconnected meshes and intentional connections can give misleading results.
-        No penetration depth or clearance check.
+        Physical element triangle meshes, excluding openings, virtual elements and feature geometry. Use
+        Ignore ≤ to exclude penetrations at or below the same millimetre threshold in both revisions. Changing
+        it updates the list immediately. For closed convex parts, depth is the shortest translation to
+        separate them. ≈ marks a section estimate on complex geometry. The deepest part pair sets the depth
+        when all hits are measurable. Unmeasured overlaps stay visible. Thin or open geometry and intentional
+        connections require review. No clearance check.
       </p>
       <p>
         Use this preview for triage. Confirm findings with your coordination tool. The sample uses the
@@ -150,13 +171,16 @@
       <h3>Hand off issues</h3>
       <p>
         Filter by status or search, then export up to 500 matching pairs as BCF 3.0. Open the matching IFCs in
-        your issue viewer. Resolved pairs show the baseline and stay in review. All JSON saves the entire
-        list.
+        your issue viewer. Import a BCF 3.0 archive after comparison to match issues by selected IFC pair. Use
+        Issue details to update status, assign or comment, then export the matching issues. The app rebuilds
+        viewpoints from the current comparison. Attachments and custom cameras are not included. All JSON
+        saves the entire list and ignored candidates.
       </p>
       <h3>Local files</h3>
       <p>
         The browser loads app resources and, on request, sample IFCs from this site. Your files stay in
-        memory. Exported files include model names, IDs and results. Only open trusted files.
+        memory. Saved rules store only names, scope and tolerance in this browser. Exported files include
+        model names, IDs and results. Only open trusted files.
       </p>
       <a
         href="https://github.com/Taz33m/coordproof-openbim-mep/tree/main/web"
@@ -164,6 +188,32 @@
         rel="noopener noreferrer"
         >Technical details and licenses ↗</a
       >
+    </dialog>
+    <dialog id="ruleDialog" aria-labelledby="ruleHeading">
+      <form method="dialog"><button>Close ×</button></form>
+      <h2 id="ruleHeading">Coordination rules</h2>
+      <p id="ruleSummary"></p>
+      <div class="fields">
+        <label>Rule name<input id="ruleName" maxlength="60" placeholder="Services vs structure" /></label>
+        <button id="saveRule">Save current rule</button>
+      </div>
+      <div id="saved"></div>
+      <p id="ruleMessage" role="status"></p>
+      <p>Saved on this browser. Rules contain no models or filenames.</p>
+    </dialog>
+    <dialog id="issueDialog" aria-labelledby="issueTitle">
+      <form method="dialog"><button>Close ×</button></form>
+      <h2 id="issueTitle">Issue details</h2>
+      <p id="issueName"></p>
+      <p id="issueDescription"></p>
+      <div class="fields">
+        <label>Status<select id="issueStatus"></select></label
+        ><label>Assigned to<input id="assignee" maxlength="256" placeholder="Name or email" /></label>
+      </div>
+      <div id="history"></div>
+      <label>Add a comment<textarea id="comment" maxlength="4000" rows="3"></textarea></label>
+      <button id="updateIssue">Save issue</button>
+      <p>Changes stay in this tab. Export BCF to share them.</p>
     </dialog>
   </body>
 </html>

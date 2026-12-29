@@ -56,7 +56,7 @@ const limits = {
 };
 const expected = {
   ventilation: [[1, 1, 3], '4e58b504048e6d400de438e0eb6e98adf6766f8ff818a5f15e5c6bd8dd7dbc70'],
-  electrical: [[0, 0, 21], '1b457beb60a5044aeb3040d0aa3b869e1661dfa8ca9e941dbe5b4c91dd6d0b67'],
+  electrical: [[0, 0, 20], 'd44a7c8eeb86a4617bd6092e9ddcbf2407dd1c106adc5b3faebbcc7b9f22575c'],
   mech_ifc4: [[0, 0, 31], '3b5aedd0afa3ac42ccd5ea8825d5394a82604f52de0cf24f2ac0ff470fff1e04'],
 };
 
@@ -119,7 +119,18 @@ try {
         const seconds = +((performance.now() - start) / 1000).toFixed(3);
         const event = page.waitForEvent('download');
         await page.click('#save');
-        const { changes } = JSON.parse(await readFile(await (await event).path()));
+        const { changes, ignored, toleranceMm } = JSON.parse(await readFile(await (await event).path()));
+        assert.equal(toleranceMm, 0.1);
+        if (discipline === 'electrical') {
+          assert.equal(ignored.length, 1);
+          assert.deepEqual(ignored[0].ids, ['2vM2qjVqT7t9C60xauaSSe', '3BkEVBCnD0AgU7rjkPHeOO']);
+          assert.deepEqual(
+            ignored[0].depths.map((d) => d.mm),
+            [0, 0],
+          );
+        }
+        const unmeasured = changes.filter((c) => c.depths.some((d) => d?.mm === null)).length;
+        assert.equal(unmeasured, discipline === 'mech_ifc4' ? 4 : 0);
         const baseline = changes
           .filter((c) => c.status !== 'new')
           .map((c) => c.ids)
@@ -128,7 +139,7 @@ try {
           (status) => changes.filter((c) => c.status === status).length,
         );
         const meshes = await page.locator('#models p').filter({ hasText: 'mesh buffers' }).textContent();
-        const fingerprint = hash(JSON.stringify(changes.map((c) => [c.ids, c.status]).sort()));
+        const fingerprint = hash(JSON.stringify(changes.map((c) => [c.ids, c.status, c.depths]).sort()));
         reference ??= fingerprint;
         assert.equal(fingerprint, reference, 'Pair set changed between runs');
         const [expectedCounts, expectedHash] = expected[discipline];
@@ -141,6 +152,18 @@ try {
             '0PlwGGcLHCAQLNhDCdAa0W',
           ]);
         }
+        // Threshold changes and issue exchange are outside the timed interval.
+        await page.fill('#limit', '10');
+        const at10 = Number(await page.textContent('#total'));
+        assert.equal(at10, { ventilation: 3, electrical: 18, mech_ifc4: 26 }[discipline]);
+        await page.fill('#limit', '0.1');
+        const download = page.waitForEvent('download');
+        await page.click('#bcf');
+        const file = join(dir, discipline + '.bcf');
+        await (await download).saveAs(file);
+        await page.setInputFiles('#bcfFile', file);
+        await page.waitForSelector('#importNote:not(:empty)');
+        assert.ok((await page.textContent('#importNote')).startsWith(changes.length + ' linked · 0 skipped'));
         console.log(
           JSON.stringify({
             project,
@@ -149,6 +172,9 @@ try {
             seconds,
             meshes,
             counts,
+            at10,
+            unmeasured,
+            linked: changes.length,
             baseline: digest,
           }),
         );

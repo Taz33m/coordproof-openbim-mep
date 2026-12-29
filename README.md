@@ -37,18 +37,24 @@ shareable offline reports and can fail a build on new clashes.
 3. For large projects, narrow the scope in both revisions. **One model** has
    a single class filter. In **Two disciplines**, try **Flow segments** on A
    and **Beams** on B. Choose **Compare in 3D**.
-4. Pick a pair. **Section** cuts away distant geometry. Switch revisions to see
-   what moved. Filter by status or search, then choose **BCF** to share matching
-   issues with 3D viewpoints. **All JSON** saves every pair.
+4. Pick a pair and use **Section** to cut away distant geometry. Change
+   **Ignore ≤** to see which penetrations exceed your threshold in each
+   revision. Use **Saved rules** on the input screen to reuse a scope and
+   tolerance on your next project.
+5. Choose **Import BCF** to link an existing review by IFC IDs. Assign an
+   issue, change its status or comment under **Issue details**. **BCF** exports
+   the matching list. **All JSON** includes the ignored candidates too.
 
 [Browser benchmarks](benchmarks/README.md#browser-comparison) ·
-[BCF 3.0 export](web/README.md#share-issues)
+[BCF 3.0 exchange](web/README.md#share-issues)
 
 ### What changed?
 
 [Try the cabinet move](https://taz33m.github.io/coordproof-openbim-mep/app/?sample).
 Both revisions have **three clashes**. Moving the service cabinet clears the
-air handler and creates a new conflict at the pump skid.
+air handler and creates a new conflict at the pump skid. Set **Ignore ≤** to
+**300 mm** to see the new pair drop out while the 350 mm baseline pair
+remains resolved. Reset to **0.1 mm** to see all four pairs again.
 
 | Status | Example | What to check |
 | --- | --- | --- |
@@ -62,7 +68,8 @@ air handler and creates a new conflict at the pump skid.
 > Use aligned IFC STEP exports with stable project and element GlobalIds.
 > The browser accepts up to 150 MiB per file and 320 MiB total. Detailed
 > models can hit the 192 MiB mesh limit sooner. Class filters limit both
-> detection and visible geometry. Touches and intentional connections can appear,
+> detection and visible geometry. **≈** marks a depth estimate. **Verify depth**
+> stays visible at any threshold. Intentional connections can appear,
 > and thin or incomplete geometry can be missed. [See limits and scope](web/README.md#review-limits).
 
 ## Self-host

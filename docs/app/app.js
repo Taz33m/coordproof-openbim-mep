@@ -1,5 +1,8 @@
 import { unzipSync } from './vendor/archive.js';
-import { archive, maxTopics } from './bcf.js';
+import { importIssues } from './import.js';
+import { archive, maxTopics, author } from './bcf.js';
+import { classify } from './engine.js';
+import { installRules } from './rules.js';
 import { createViewer } from './viewer.js';
 const $ = (s) => document.querySelector(s);
 function node(tag, text, cls) {
@@ -27,7 +30,9 @@ function screen(id) {
 }
 function update() {
   $('#run').disabled =
-    invalid.size > 0 || !(files[0] && (dual ? files[2] && (files[1] || files[3]) : files[1]));
+    !$('#tolerance').validity.valid ||
+    invalid.size > 0 ||
+    !(files[0] && (dual ? files[2] && (files[1] || files[3]) : files[1]));
 }
 function choose(index, file) {
   if (file && (!/\.ifc$/i.test(file.name) || !file.size || file.size > 150 * MiB)) {
@@ -51,6 +56,7 @@ function choose(index, file) {
 }
 function inputs() {
   const target = $('#inputs');
+  $('#ruleNote').textContent = '';
   invalid.clear();
   target.replaceChildren();
   target.classList.toggle('dual', dual);
@@ -78,6 +84,7 @@ function inputs() {
       ['IfcColumn', 'Columns'],
     ])
       select.append(new Option(label, value));
+    select.onchange = () => ($('#ruleNote').textContent = '');
     heading.append(select);
     group.append(heading);
     target.append(group);
@@ -127,6 +134,22 @@ for (const type of ['dragover', 'drop']) window.addEventListener(type, (event) =
     }),
 );
 inputs();
+$('#tolerance').oninput = () => {
+  update();
+  $('#ruleNote').textContent = '';
+};
+installRules(
+  $,
+  node,
+  (two) => {
+    if (dual !== two) {
+      dual = two;
+      files.length = Math.min(files.length, 2);
+      inputs();
+    }
+  },
+  update,
+);
 
 function stop() {
   clearTimeout(timer);
@@ -160,7 +183,9 @@ function prepare() {
     if (data.result) {
       stop();
       files = [];
+      const classes = [...document.querySelectorAll('#inputs select')].map((s) => s.value);
       inputs();
+      document.querySelectorAll('#inputs select').forEach((s, i) => (s.value = classes[i]));
       review(data.result);
     }
   };
@@ -187,7 +212,7 @@ async function send() {
         sample: true,
       };
     } else {
-      const chosen = files.filter(Boolean);
+      const chosen = files.slice(0, dual ? 4 : 2).filter(Boolean);
       const layout = dual
         ? [
             [0, 2],
@@ -207,7 +232,7 @@ async function send() {
   }
 }
 function start(sample) {
-  if (!sample && files.reduce((sum, file) => sum + (file?.size || 0), 0) > 320 * MiB)
+  if (!sample && files.slice(0, dual ? 4 : 2).reduce((sum, file) => sum + (file?.size || 0), 0) > 320 * MiB)
     return notice('Choose up to 320 MiB in total.');
   screen('busy');
   $('#progress').textContent = sample ? 'Opening sample IFCs' : 'Starting IFC engine';
@@ -244,18 +269,17 @@ function review(data) {
   result.scenes = data.layout.map((indices) => indices.flatMap((index) => data.models[index].items));
   screen('review');
   maps = data.models.map((model) => new Map(model.items.map((item) => [item.id, item])));
-  const counts = Object.fromEntries(statuses.map((key) => [key, 0]));
-  counts.all = data.rows.length;
-  for (const row of data.rows) counts[row.status]++;
+  result.candidates = data.rows;
+  result.issues = new Map();
+  $('#importNote').textContent = '';
+  $('#limit').value = data.sample ? '0.1' : $('#tolerance').value;
+
   $('#source').textContent = data.sample
     ? 'Example / Filtered scope'
     : data.layout[0].length === 2
       ? 'Discipline A × B'
       : 'Single model';
   if (data.scope && !data.sample) $('#source').textContent = data.scope.flat().join(' × ');
-  $('#total').textContent = counts.all;
-  $('#counts').textContent =
-    'Baseline ' + (counts.persistent + counts.resolved) + ' → Current ' + (counts.persistent + counts.new);
   const scope = $('#models div');
   scope.replaceChildren();
   $('#models').open = false;
@@ -297,7 +321,7 @@ function review(data) {
   filters.replaceChildren();
   for (const status of statuses) {
     const button = node('button', labels[status]);
-    button.append(node('b', counts[status], status));
+    button.append(node('b', 0, status));
     button.dataset.status = status;
     button.onclick = () => {
       filter = status;
@@ -318,15 +342,52 @@ function review(data) {
   $('#search').value = '';
   isolated = section = false;
   filter = 'all';
+  reclassify();
+}
+function reclassify() {
+  const field = $('#limit');
+  if (!field.validity.valid) return;
+  result.toleranceMm = field.valueAsNumber;
+  if (!result.sample) $('#tolerance').value = field.value;
+  result.rows = classify(result.candidates, result.toleranceMm);
+  const counts = { all: result.rows.length, new: 0, persistent: 0, resolved: 0 };
+  let uncertain = 0;
+  for (const row of result.rows) {
+    counts[row.status]++;
+    if (row.depths.some((d) => d?.mm === null)) uncertain++;
+  }
+  for (const button of $('.filters').children)
+    button.querySelector('b').textContent = counts[button.dataset.status];
+  $('#total').textContent = counts.all;
+  $('#counts').textContent =
+    'Baseline ' + (counts.persistent + counts.resolved) + ' → Current ' + (counts.persistent + counts.new);
+  $('#ignored').textContent =
+    result.candidates.length - counts.all + ' ignored' + (uncertain ? ' · ' + uncertain + ' to verify' : '');
   apply();
 }
-function apply() {
+$('#limit').onblur = () => {
+  if (result && !$('#limit').validity.valid) $('#limit').value = result.toleranceMm;
+};
+$('#limit').oninput = () => {
+  if (result) reclassify();
+};
+function formatDepth(d) {
+  if (!d) return '—';
+  if (d.mm === null) return 'Verify depth';
+  if (d.mm === 0) return 'Contact';
+  return (d.method === 'section' ? '≈ ' : '') + d.mm + ' mm';
+}
+const issueOf = (row) => result.issues.get(row.ids.join('/'));
+function apply(retain) {
   page = 0;
   const term = $('#search').value.trim().toLowerCase();
   matches = result.rows.filter(
     (row) =>
       (filter === 'all' || row.status === filter) &&
       (!term ||
+        [issueOf(row)?.title, issueOf(row)?.status, issueOf(row)?.assigned].some((v) =>
+          v?.toLowerCase().includes(term),
+        ) ||
         [0, 1].some((rev) =>
           elements(row, rev).some(
             (item) => item && [item.name, item.id, item.type].some((v) => v.toLowerCase().includes(term)),
@@ -338,9 +399,11 @@ function apply() {
   $('#bcf').disabled = !matches.length || matches.length > maxTopics;
   $('#exportNote').textContent =
     matches.length > maxTopics ? 'Filter to ' + maxTopics + ' pairs or fewer for BCF.' : '';
-  showPage();
+  const index = retain ? matches.indexOf(retain) : -1;
+  if (index >= 0) page = Math.floor(index / pageSize);
+  showPage(index >= 0 ? retain : undefined);
 }
-function showPage() {
+function showPage(retain) {
   const list = $('#list');
   list.replaceChildren();
   const start = page * pageSize;
@@ -349,12 +412,26 @@ function showPage() {
     list.append(
       node(
         'p',
-        result.rows.length ? 'No matching pairs.' : 'No clashes detected. Verify model alignment and scope.',
+        result.rows.length
+          ? 'No matching pairs.'
+          : result.candidates.length
+            ? 'All pairs are within tolerance.'
+            : 'No clashes detected. Verify model alignment and scope.',
       ),
     );
   for (const row of entries) {
     const button = node('button', null, 'row');
-    button.append(node('small', labels[row.status], row.status));
+    const issue = issueOf(row);
+    button.append(
+      node(
+        'small',
+        labels[row.status] +
+          ' · ' +
+          formatDepth(row.depths[preferred(row)]) +
+          (issue ? ' · ' + issue.status : ''),
+        row.status,
+      ),
+    );
     namePair(row).forEach((item, i) => button.append(node('span', (i ? 'B · ' : 'A · ') + item.name)));
     button.onclick = () => {
       select(row);
@@ -367,7 +444,7 @@ function showPage() {
   $('#pages span').textContent = page + 1 + ' / ' + Math.ceil(matches.length / pageSize);
   $('#prev').disabled = page === 0;
   $('#next').disabled = start + pageSize >= matches.length;
-  select(entries[0]);
+  select(retain ?? entries[0]);
 }
 function select(row) {
   selected = row;
@@ -392,6 +469,18 @@ function draw(reframe) {
     : items.length
       ? 'Model overview'
       : 'Empty scope in this revision';
+  $('#editIssue').hidden = !selected;
+  const issue = selected && issueOf(selected);
+  $('#editIssue').textContent = issue ? 'Issue · ' + issue.status : 'Issue details';
+  $('#depth').textContent = selected
+    ? 'Baseline ' +
+      formatDepth(selected.depths[0]) +
+      ' → Current ' +
+      formatDepth(selected.depths[1]) +
+      (issue?.assigned ? ' · ' + issue.assigned : '')
+    : '';
+  if (selected && !active && selected.depths[revision])
+    $('#state').textContent = labels[selected.status] + ' · Within tolerance';
   const container = $('#pair');
   container.replaceChildren();
   pair.forEach((item, i) => {
@@ -443,12 +532,18 @@ $('#next').onclick = () => {
   page++;
   showPage();
 };
-$('#search').oninput = apply;
+$('#search').oninput = () => apply();
 $('#reset').onclick = () => {
   viewer?.dispose();
+  $('#importNote').textContent = '';
+  for (const id of ['issueName', 'issueDescription', 'history', 'issueStatus', 'depth', 'advice'])
+    $('#' + id).replaceChildren();
+  $('#assignee').value = $('#comment').value = '';
   viewer = maps = result = selected = matches = null;
   for (const el of ['#list', '#models div', '#pair']) $(el).replaceChildren();
   $('#search').value = '';
+  $('#counts').textContent = '';
+  $('#source').textContent = '';
   $('#progress').textContent = '';
   $('#models').open = false;
   screen('setup');
@@ -459,11 +554,15 @@ $('#save').onclick = () => {
   const changes = rows.map((row) => {
     const records = (rev) =>
       elements(row, rev).map((item) => (item ? { id: item.id, type: item.type, name: item.name } : null));
-    return { ...row, baseline: records(0), current: records(1) };
+    return { ...row, issue: issueOf(row), baseline: records(0), current: records(1) };
   });
   const report = {
     format: 'coordproof-browser-v1',
     engine: 'web-ifc 0.0.81 / mesh overlap',
+    toleranceMm: result.toleranceMm,
+    ignored: result.candidates
+      .filter((row) => row.depths.every((d) => !d || (d.mm !== null && d.mm <= result.toleranceMm)))
+      .map((row) => ({ ...row, issue: issueOf(row) })),
     scope,
     models: models.map(({ name, project, unrepresented, emptyParts }) => ({
       name,
@@ -492,6 +591,8 @@ $('#bcf').onclick = async () => {
       items: namePair(row),
       revision: preferred(row),
       label: labels[row.status],
+      issue: issueOf(row),
+      depths: row.depths,
     }));
     const bytes = await archive(result, topics);
     if (rows === matches) download('coordproof.bcf', bytes, 'application/zip');
@@ -501,4 +602,65 @@ $('#bcf').onclick = async () => {
     if (rows === matches) $('#bcf').disabled = false;
   }
 };
+$('#import').onclick = () => $('#bcfFile').click();
+$('#bcfFile').onchange = async (event) => {
+  const input = event.target,
+    file = input.files[0],
+    data = result;
+  input.value = '';
+  if (!file || !data) return;
+  $('#import').disabled = true;
+  try {
+    const { attached, skipped } = await importIssues(file, data);
+    if (result !== data) return;
+    $('#importNote').textContent =
+      attached + ' linked · ' + skipped + ' skipped (unmatched, ambiguous or already linked).';
+    apply(selected);
+  } catch (error) {
+    if (result === data) $('#importNote').textContent = 'Import failed. ' + error.message;
+  } finally {
+    $('#import').disabled = false;
+  }
+};
+
+$('#editIssue').onclick = () => {
+  const issue = issueOf(selected) ?? {};
+  const status = issue.status || (preferred(selected) ? 'Open' : 'Review');
+  $('#issueName').textContent =
+    issue.title ||
+    namePair(selected)
+      .map((item) => item.name)
+      .join(' × ');
+  $('#issueDescription').textContent = issue.description || '';
+  const options = new Set(['Open', 'Review', 'In progress', 'Closed', status]);
+  $('#issueStatus').replaceChildren(...[...options].map((value) => new Option(value, value)));
+  $('#issueStatus').value = status;
+  $('#assignee').value = issue.assigned || '';
+  $('#comment').value = '';
+  $('#history').replaceChildren(
+    ...(issue.comments ?? []).map((c) =>
+      node('p', c.author + ' · ' + new Date(c.date).toLocaleString() + '\n' + c.text),
+    ),
+  );
+  $('#issueDialog').showModal();
+};
+$('#updateIssue').onclick = () => {
+  const key = selected.ids.join('/');
+  const date = new Date().toISOString();
+  const issue = issueOf(selected) ?? { created: date, comments: [] };
+  const text = $('#comment').value.trim();
+  if (text && !crypto.randomUUID) {
+    $('#issueDescription').textContent = 'Open on HTTPS or localhost to add a comment.';
+    return;
+  }
+  if (text) issue.comments.push({ guid: crypto.randomUUID(), date, author, text });
+  issue.assigned = $('#assignee').value.trim();
+  issue.status = $('#issueStatus').value;
+  issue.modified = date;
+  issue.modifier = author;
+  result.issues.set(key, issue);
+  $('#issueDialog').close();
+  apply(selected);
+};
+
 if (new URLSearchParams(location.search).has('sample')) start(true);

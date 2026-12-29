@@ -11,7 +11,8 @@ import {
   Vector3,
 } from './vendor/geometry.js';
 
-const epsilon = 0.0001; // reject flush contacts along a world axis (0.1 mm)
+import { measure } from './depth.js';
+const epsilon = 0.000005; // Half a 0.01 mm measurement unit
 const identity = new Matrix4();
 const axes = ['x', 'y', 'z'];
 const directions = [
@@ -77,7 +78,8 @@ function overlap(a, b) {
   return axes.every((k) => Math.min(a.max[k], b.max[k]) - Math.max(a.min[k], b.min[k]) > epsilon);
 }
 
-function intersects(a, b, budget) {
+function penetration(a, b, budget) {
+  let deepest;
   for (const part of a.parts)
     for (const other of b.parts) {
       if (++budget.checks > 1000000) throw Error('Too many candidate meshes. Use a smaller area.');
@@ -88,10 +90,13 @@ function intersects(a, b, budget) {
         left.intersectsGeometry(right.geometry, identity) ||
         inside(part, other, budget) ||
         inside(other, part, budget)
-      )
-        return true;
+      ) {
+        const depth = measure(part, other, budget);
+        if (depth.mm === null) return depth;
+        if (!deepest || depth.mm > deepest.mm) deepest = depth;
+      }
     }
-  return false;
+  return deepest;
 }
 
 export function validate(oldModel, newModel, checkFullModels) {
@@ -124,7 +129,7 @@ function spatialIndex(items) {
 export function detect(a, b, baseline) {
   const index = spatialIndex([...(b ?? a)]);
   const pairs = new Map(),
-    budget = { checks: 0, probes: 0 };
+    budget = { checks: 0, probes: 0, rays: 0, projections: 0 };
   let scanned = 0;
   function visit(left, node) {
     if (!overlap(left.box, node.box)) return;
@@ -141,8 +146,9 @@ export function detect(a, b, baseline) {
       const ids = [left.id, right.id],
         key = ids.join('/');
       const reuse = baseline && baseline.unchanged.has(left.parts) && baseline.unchanged.has(right.parts);
-      if (reuse ? !baseline.before.has(key) : !intersects(left, right, budget)) continue;
-      pairs.set(key, ids);
+      const depth = reuse ? baseline.before.get(key)?.depth : penetration(left, right, budget);
+      if (!depth) continue;
+      pairs.set(key, { ids, depth });
       if (pairs.size > 20000) throw Error('More than 20,000 clashes. Compare a smaller area.');
     }
   }
@@ -152,10 +158,24 @@ export function detect(a, b, baseline) {
 
 export function changes(before, after) {
   const rows = [];
-  for (const [key, ids] of after) rows.push({ ids, status: before.has(key) ? 'persistent' : 'new' });
-  for (const [key, ids] of before) if (!after.has(key)) rows.push({ ids, status: 'resolved' });
+  for (const [key, { ids, depth }] of after)
+    rows.push({ ids, depths: [before.get(key)?.depth ?? null, depth] });
+  for (const [key, { ids, depth }] of before) if (!after.has(key)) rows.push({ ids, depths: [depth, null] });
+  return rows;
+}
+
+// Use the same threshold on both revisions before classifying a pair.
+// An inconclusive measurement stays in review even at high tolerances.
+export function classify(rows, toleranceMm) {
+  const kept = [];
+  const passes = (d) => d && (d.mm === null || d.mm > toleranceMm);
+  for (const row of rows) {
+    const [old, current] = row.depths.map(passes);
+    if (!old && !current) continue;
+    kept.push({ ...row, status: !old ? 'new' : current ? 'persistent' : 'resolved' });
+  }
   const rank = { new: 0, resolved: 1, persistent: 2 };
-  return rows.sort(
+  return kept.sort(
     (a, b) => rank[a.status] - rank[b.status] || a.ids.join('/').localeCompare(b.ids.join('/')),
   );
 }

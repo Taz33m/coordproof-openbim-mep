@@ -47,6 +47,38 @@ and excludes everything else before meshing. For example, **Flow segments**
 includes pipes, ducts and cable carriers. Pick **Beams** for the other side
 to reproduce the [browser benchmark](../benchmarks/README.md#browser-comparison).
 
+## Coordination rules
+
+Set **Ignore ≤** from 0 to 10,000 mm in 0.01 mm increments. The default is
+0.1 mm. In setup, choose **Saved rules**, name the current configuration
+and save. Selecting a saved name restores the comparison mode, class filters
+and threshold. The list holds up to 50 named rules in this browser's local
+storage. Delete them from the same dialog. A rule contains no files, issue
+data or model IDs. The example always opens with its own scope and 0.1 mm.
+
+In review, changing the threshold reclassifies both revisions immediately
+using the measured depths. A pair going from 4 to 8 mm is **New** at 5 mm
+and **Persistent** at 2 mm. A change to **Resolved** can mean a remaining
+overlap now falls within tolerance. Both measurements remain visible.
+
+[Depth calculation](../docs/app/depth.js) uses the shared metre frame and
+rounds to 0.01 mm before thresholding. It measures separation of colliding
+parts. Multi-part elements show the deepest part pair only when every
+intersecting part pair can be measured. An inconclusive part puts the
+whole element pair into **Verify depth**.
+
+- **mm** shows the minimum separating translation along convex face normals
+  and edge cross products for closed convex triangle meshes. Containment
+  uses the distance to exit the enclosing solid.
+- **≈** indicates a section estimate. For non-convex parts, the worker casts
+  rays along each world axis, merges forbidden translation intervals across
+  the sampled sections and takes the shortest axis exit. It uses cell
+  midpoints for small axis-aligned grids and a bounded grid otherwise.
+  Samples can miss local features or overstate oblique penetration.
+- **Verify depth** keeps the pair visible whenever a part cannot be measured,
+  including open edges, more than 1,024 triangles per part and ambiguous
+  sections. Missing hits are shown as a dash. No clearance is inferred.
+
 ## Share issues
 
 On HTTPS or localhost, filter the results and choose **BCF**. The button
@@ -56,8 +88,25 @@ viewer and import the downloaded `.bcf` archive. It contains filenames and
 issues with selected, colored components and an orthographic viewpoint in
 world metres. IFC files and screenshots are excluded.
 
+Use **Import BCF** after comparing models. The browser reads BCF 3.0
+`.bcf` or `.bcfzip` archives of up to 16 MiB and 500 topics. It matches a
+single, unambiguous selection of two IFC GlobalIds per topic, checks project
+IDs where supplied and skips unmatched or previously linked pairs. Issues
+linked to ignored candidates become visible if you lower the threshold.
+Import a fresh copy after a new comparison to pick up external edits.
+
+**Issue details** lets you edit status and assignment and append comments.
+Filter by status, name or assignee to narrow the export. Changes live in the
+tab until you reset. Export before starting over. A round trip retains the
+topic ID, title, description, type, priority, custom labels, creator, status,
+assignee and text comments. CoordProof updates its comparison label and
+depth summary and rebuilds the pair viewpoint. Custom cameras, attachments,
+snapshots, document links and viewpoint-only annotations are outside this
+exchange. Keep the original archive.
+
 New and persistent issues open on Current. Resolved issues show Baseline
-with status **Review** so a missing ID cannot automatically close a ticket.
+and default to **Review** so a missing ID cannot automatically close a ticket.
+Imported issue status is independent of the geometric clash status.
 The exported revision follows the clash even if you switched the viewer.
 Topic IDs stay stable for a given ordered set of project and element IDs.
 Keep discipline order consistent when re-exporting. **All JSON** always
@@ -77,7 +126,7 @@ includes every pair.
 2. [The detector](../docs/app/engine.js) indexes element boxes in a spatial
    tree. A cross-discipline check searches only the opposite discipline.
    It reuses a baseline decision only when both meshes are unchanged.
-   It rejects pairs with at most 0.1 mm of bounding overlap on any axis.
+   It rejects pairs with at most 0.005 mm of bounding overlap on any axis.
    Triangle intersections are tested with bounding volume hierarchies.
    For containment, the detector groups triangles by shared vertex indices.
    It probes one vertex per index-connected component and checks ray parity
@@ -86,7 +135,7 @@ includes every pair.
    can split one solid into several groups and use up the two-million-probe
    budget sooner.
 3. Each within-model pair is sorted by GlobalId. Cross-model pairs retain
-   discipline order. Set differences give new and resolved pairs, while
+   discipline order. After thresholding, set differences give new and resolved pairs, while
    membership in both sets gives persistent pairs. A change in location,
    penetration or name can leave a pair persistent.
 4. [The WebGL viewer](../docs/app/viewer.js) shows the selected elements in
@@ -96,7 +145,11 @@ includes every pair.
    the selected pair’s bounds. **Isolate** hides them. **Fit model** clears both.
 5. **All JSON** writes every pair regardless of filters.
    `coordproof-browser-v1` records zero-based model indices, scope and both
-   element identities, with null for a missing element. A present element
+   element identities, with null for a missing element. Each pair has
+   `depths` in baseline/current order. A null entry means no hit. A null
+   `mm` means the depth could not be determined. `changes` holds active
+   results, `ignored` holds pairs suppressed in both revisions and
+   `toleranceMm` records the applied threshold. A present element
    does not imply a collision. Read the pair status. The CLI accepts its own
    clash reports and uses IfcOpenShell, so counts can differ.
 
@@ -115,7 +168,8 @@ for the selected class per file (including subtypes, before exclusions),
 If a class has no shared IDs, the fallback identity scan applies the same
 30,000-entity limit to all IfcElement records per file before scanning.
 Per revision it stops above 25 million candidate element visits, one million mesh
-candidates, two million component probes or 20,000 pairs. The worker times
+candidates, two million component probes, 500,000 section samples,
+100 million projected vertices or 20,000 candidate clashes. The worker times
 out after two minutes. Browsers can run out of memory sooner. Split large
 projects into aligned zones.
 Only open trusted files. These budgets do not sandbox a hostile parser input.
