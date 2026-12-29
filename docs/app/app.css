@@ -899,3 +899,13 @@ dialog :is(input, textarea, select) {
     width: 100%;
   }
 }
+
+#partial {
+  color: var(--orange);
+  margin-top: 8px;
+  font-size: 12px;
+}
+#issueFiles {
+  font-size: 12px;
+  color: var(--blue);
+}

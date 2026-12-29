@@ -1,6 +1,65 @@
 import { strToU8, zipSync } from './vendor/archive.js';
 
 export const maxTopics = 500;
+// Binary review material belongs only in BCF, never in the JSON report.
+export const resources = Symbol('BCF resources');
+export const maxBytes = 16 * 1024 * 1024;
+const element = (tag, value) => (value ? '<' + tag + '>' + xml(value) + '</' + tag + '>' : '');
+
+export function collectResources(issues) {
+  const documents = new Map(),
+    files = new Map(),
+    names = new Set(),
+    snippetTypes = new Set();
+  let size = 0;
+  for (const issue of issues) {
+    const data = issue?.[resources];
+    if (!data) continue;
+    if (data.snippet) snippetTypes.add(data.snippet.type);
+    for (const [id, doc] of data.documents) {
+      const prev = documents.get(id);
+      if (prev && (prev.filename !== doc.filename || prev.description !== doc.description))
+        throw Error('Conflicting BCF document metadata.');
+      documents.set(id, doc);
+    }
+    for (const [name, bytes] of data.files) {
+      const prev = files.get(name);
+      if (prev === bytes) continue;
+      if (prev) {
+        if (prev.length !== bytes.length || !prev.every((value, i) => value === bytes[i]))
+          throw Error('Conflicting BCF attachments.');
+        continue;
+      }
+      if (names.has(name.toLowerCase())) throw Error('Conflicting BCF filenames.');
+      names.add(name.toLowerCase());
+      size += bytes.length;
+      if (size > maxBytes || files.size >= 4000) throw Error('BCF files exceed the workspace limit.');
+      files.set(name, bytes);
+    }
+  }
+  return { files, documents, snippetTypes };
+}
+
+function references({ snippet, links }) {
+  const bim = snippet
+    ? `<BimSnippet SnippetType="${xml(snippet.type)}" IsExternal="${snippet.external}">${element('Reference', snippet.name)}${element('ReferenceSchema', snippet.schema)}</BimSnippet>`
+    : '';
+  const refs = links
+    .map(
+      (link) =>
+        `<DocumentReference Guid="${link.guid}">${element('DocumentGuid', link.document)}${element('Url', link.url)}${element('Description', link.description)}</DocumentReference>`,
+    )
+    .join('');
+  return bim + (refs ? '<DocumentReferences>' + refs + '</DocumentReferences>' : '');
+}
+function viewList(views) {
+  return views
+    .map(
+      (v) =>
+        `<ViewPoint Guid="${v.guid}">${element('Viewpoint', v.name)}${element('Snapshot', v.snapshot)}${element('Index', v.index)}</ViewPoint>`,
+    )
+    .join('');
+}
 export const author = 'coordproof@openbim.invalid';
 const xml = (value) =>
   String(value)
@@ -54,12 +113,21 @@ function viewpoint(guid, items, origin) {
     </OrthogonalCamera></VisualizationInfo>`;
 }
 
-export async function archive({ models, layout, scope, origin, toleranceMm }, topics) {
+export async function archive({ models, layout, scope, origin, toleranceMm, partial }, topics) {
   if (!topics.length || topics.length > maxTopics) throw Error('Filter to 1–' + maxTopics + ' pairs.');
   if (!crypto.subtle) throw Error('Open over HTTPS or localhost to create BCF topic IDs.');
   const project = await uuid(['coordproof', ...layout[0].map((i) => models[i].project)]);
   const created = new Date().toISOString();
-  const files = {};
+  const retained = collectResources(topics.map((t) => t.issue));
+  const files = Object.fromEntries(retained.files);
+  if (retained.documents.size) {
+    const docs = Array.from(
+      retained.documents,
+      ([id, doc]) =>
+        `<Document Guid="${id}">${element('Filename', doc.filename)}${element('Description', doc.description)}</Document>`,
+    );
+    add('documents.xml', '<DocumentInfo><Documents>' + docs.join('') + '</Documents></DocumentInfo>');
+  }
   function add(path, body) {
     files[path] = strToU8('<?xml version="1.0" encoding="UTF-8"?>\n' + body);
   }
@@ -89,13 +157,22 @@ export async function archive({ models, layout, scope, origin, toleranceMm }, to
     const topic = issue.guid ?? (await uuid([project, ...items.map((item) => item.id)]));
     if (topicIds.has(topic)) throw Error('Duplicate BCF topic ID. Review the imported issues.');
     topicIds.add(topic);
-    const view = await uuid([topic, revision]);
+    const data = issue[resources];
+    let views = data?.views;
+    if (!views) {
+      const guid = await uuid([topic, revision]);
+      views = [{ guid, name: 'viewpoint.bcfv' }];
+      add(topic + '/viewpoint.bcfv', viewpoint(guid, items, origin));
+    }
     const type = issue.type || 'Clash',
       status = issue.status || (revision ? 'Open' : 'Review');
     const tags = new Set([
       label,
-      ...(issue.labels ?? []).filter((t) => !['New', 'Persistent', 'Resolved'].includes(t)),
+      ...(issue.labels ?? []).filter(
+        (t) => !['New', 'Persistent', 'Resolved', 'Partial comparison'].includes(t),
+      ),
     ]);
+    if (partial) tags.add('Partial comparison');
     types.add(type);
     statuses.add(status);
     tags.forEach((t) => labels.add(t));
@@ -106,7 +183,7 @@ export async function archive({ models, layout, scope, origin, toleranceMm }, to
     const comments = (issue.comments ?? [])
       .map((c) => {
         users.add(c.author);
-        return `<Comment Guid="${c.guid}"><Date>${c.date}</Date><Author>${xml(c.author)}</Author>${c.text ? '<Comment>' + xml(c.text) + '</Comment>' : ''}</Comment>`;
+        return `<Comment Guid="${c.guid}"><Date>${c.date}</Date><Author>${xml(c.author)}</Author>${c.text ? '<Comment>' + xml(c.text) + '</Comment>' : ''}${c.viewpoint ? '<Viewpoint Guid="' + c.viewpoint + '"/>' : ''}</Comment>`;
       })
       .join('');
     const header = layout[revision]
@@ -164,10 +241,8 @@ export async function archive({ models, layout, scope, origin, toleranceMm }, to
       <CreationDate>${issue.created || created}</CreationDate><CreationAuthor>${xml(issue.author || author)}</CreationAuthor>
       ${issue.modified ? '<ModifiedDate>' + issue.modified + '</ModifiedDate><ModifiedAuthor>' + xml(issue.modifier || author) + '</ModifiedAuthor>' : ''}
       ${issue.assigned ? '<AssignedTo>' + xml(issue.assigned) + '</AssignedTo>' : ''}
-      ${body ? '<Description>' + xml(body) + '</Description>' : ''}${comments ? '<Comments>' + comments + '</Comments>' : ''}<Viewpoints><ViewPoint Guid="${view}">
-      <Viewpoint>viewpoint.bcfv</Viewpoint></ViewPoint></Viewpoints></Topic></Markup>`,
+      ${body ? '<Description>' + xml(body) + '</Description>' : ''}${data ? references(data) : ''}${comments ? '<Comments>' + comments + '</Comments>' : ''}<Viewpoints>${viewList(views)}</Viewpoints></Topic></Markup>`,
     );
-    add(topic + '/viewpoint.bcfv', viewpoint(view, items, origin));
   }
   add(
     'extensions.xml',
@@ -177,6 +252,7 @@ export async function archive({ models, layout, scope, origin, toleranceMm }, to
       list('Priorities', 'Priority', priorities) +
       list('TopicLabels', 'TopicLabel', labels) +
       list('Users', 'User', users) +
+      list('SnippetTypes', 'SnippetType', retained.snippetTypes) +
       '</Extensions>',
   );
   return zipSync(files, { level: 1 });

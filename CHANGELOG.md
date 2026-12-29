@@ -10,8 +10,11 @@ and uses semantic versioning for source and evidence-contract releases.
 - Review penetration depths in millimetres, adjust the threshold across both
   revisions and save named coordination rules in the browser.
 - Link imported BCF 3.0 issues to clash pairs, update status, assignment
-  and comments, then re-export with the original topic IDs.
-
+  and comments, then re-export with original topic IDs, custom viewpoints,
+  linked comments, snapshots, bitmaps, documents and BIM snippets.
+- Refine inconclusive depth estimates on thin features. Recover verifiable
+  geometry from STEP files with NUL damage, mark partial comparisons and
+  list excluded IDs in the browser JSON report.
 - Compare local IFC revisions in a [browser workspace](https://taz33m.github.io/coordproof-openbim-mep/app/).
   Inspect new, resolved and persistent pairs in 3D. Clip the view around a
   pair, export filtered BCF 3.0 topics or save a complete JSON report.

@@ -76,6 +76,7 @@
             <div class="kicker" id="source"></div>
             <h1>Clashes <span id="total"></span></h1>
             <p id="counts"></p>
+            <p id="partial" role="alert" hidden></p>
             <details id="models">
               <summary>Models and scope</summary>
               <div></div>
@@ -165,16 +166,17 @@
         connections require review. No clearance check.
       </p>
       <p>
-        Use this preview for triage. Confirm findings with your coordination tool. The sample uses the
-        narrower CLI example scope shown under Models and scope.
+        If you see Partial comparison, check All JSON for excluded IDs. Re-export the damaged file before
+        closing issues. Use this preview for triage. Confirm findings with your coordination tool. The sample
+        uses the narrower CLI example scope shown under Models and scope.
       </p>
       <h3>Hand off issues</h3>
       <p>
         Filter by status or search, then export up to 500 matching pairs as BCF 3.0. Open the matching IFCs in
         your issue viewer. Import a BCF 3.0 archive after comparison to match issues by selected IFC pair. Use
-        Issue details to update status, assign or comment, then export the matching issues. The app rebuilds
-        viewpoints from the current comparison. Attachments and custom cameras are not included. All JSON
-        saves the entire list and ignored candidates.
+        Issue details to update status, assign or comment, then export the matching issues. Imported cameras,
+        snapshots, bitmaps, document references and snippets travel with their issues. The 3D viewer frames
+        the current pair. All JSON saves results and exclusions without attached files.
       </p>
       <h3>Local files</h3>
       <p>
@@ -206,6 +208,7 @@
       <h2 id="issueTitle">Issue details</h2>
       <p id="issueName"></p>
       <p id="issueDescription"></p>
+      <p id="issueFiles"></p>
       <div class="fields">
         <label>Status<select id="issueStatus"></select></label
         ><label>Assigned to<input id="assignee" maxlength="256" placeholder="Name or email" /></label>

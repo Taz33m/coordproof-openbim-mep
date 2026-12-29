@@ -142,7 +142,8 @@ Browser, WASM and GPU allocations are additional.
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Sixty5 ventilation, controlled edit | 226.2 | 1.84 s | 12.6 | 1 / 1 / 3 | 3 |
 | Sixty5 electrical, replay | 106.7 | 1.32 s | 11.4 | 0 / 0 / 20 | 18 |
-| West Riverside Hospital mechanical, replay | 82.0 | 1.35 s | 19.3 | 0 / 0 / 31 | 26 |
+| West Riverside Hospital mechanical, replay | 82.0 | 1.34 s | 19.3 | 0 / 0 / 31 | 26 |
+| Dental Clinic MEP, partial replay | 156.9 | 3.37 s | 18.9 | 0 / 0 / 103 | 89 |
 
 Input size includes both revisions. The ventilation case reuses the
 structural model and swaps the same two placement and representation
@@ -156,19 +157,30 @@ appeared as a 21st pair. Section depth was 0 mm in both revisions,
 consistent with the independent Open CASCADE check of zero distance
 and zero shared volume. The JSON report retains it in `ignored`.
 
-The runner checks the baseline pair digests, stable depths across runs
-and the expected results at 10 mm. Four hospital pairs had inconclusive
-depths and stayed in the list at both settings. Each run also exported
-and re-imported every active BCF topic at 0.1 mm. All 56 pairs across
-the three cases linked. Threshold changes and BCF exchange are untimed.
-Use these results for regression checks. Confirm depths in the source models.
+The runner checks baseline pair digests, stable depths across runs and
+results at 10 mm. Every run exported and re-imported all 159 active BCF
+topics across the four scoped cases. Threshold changes and issue exchange
+are untimed.
 
-**Limits observed.** All three MEP files exceeded the former 50 MiB input
-limit. With all classes enabled, both Sixty5 cases hit the geometry budget.
-West Riverside had 1,649 fittings without a usable mesh. The Dental Clinic
-MEP file stopped even with class filters. Polyloop #1641100 references
-missing points #76504 and #78337 in a flex duct. No partial result was
-reported for failed comparisons.
+**Hospital depth.** All 31 pairs have a depth. On four pairs the coarse
+grid missed thin beam features. Denser sections estimated 104.39, 492.30,
+55.76 and 56.13 mm. The [runner](../web/benchmark.mjs) checks the IDs and
+both revisions. These are sampled axial distances. Verify them against the
+source geometry before using them for design changes.
+
+**Dental Clinic recovery.** A 640 KiB block of NUL bytes interrupts the
+MEP coordinate records. For example, polyloop #1641100 references missing
+points #76504 and #78337. The worker excluded 814 of 5,952 flow segments.
+The 103 remaining clashes all had depth estimates. The same damaged MEP
+model was reused in both revisions, so these results measure consistency
+on the surviving elements. They cannot establish the full clash count.
+
+**All supported classes.** Dental Clinic completed in 5.36 s with 51.6 MiB
+of mesh buffers and 5,660 excluded elements. It returned 719 persistent
+pairs at 0.1 mm and 684 at 10 mm. The 32 unmeasured fitting pairs stayed
+visible. Five BCF batches by structural class linked all 719 pairs. Both
+Sixty5 cases still exceeded the geometry budget. West Riverside stopped
+on 1,649 represented elements without usable meshes, including duct fittings.
 
 ### Reproduce in Chrome
 
@@ -181,7 +193,7 @@ The runner verifies SHA-256 before opening any model. From the repo root run
 npm ci --prefix web --ignore-scripts
 cd web
 node benchmark.mjs ../build/projects 3
-node benchmark.mjs ../build/projects 1 --all
+node benchmark.mjs ../build/projects 3 --all
 ```
 
 Sixty5 attribution appears [above](#model-attribution).

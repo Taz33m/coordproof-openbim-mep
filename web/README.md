@@ -73,7 +73,10 @@ whole element pair into **Verify depth**.
 - **≈** indicates a section estimate. For non-convex parts, the worker casts
   rays along each world axis, merges forbidden translation intervals across
   the sampled sections and takes the shortest axis exit. It uses cell
-  midpoints for small axis-aligned grids and a bounded grid otherwise.
+  midpoints for small axis-aligned grids. Otherwise a 7 × 7 grid gets
+  denser only if the first pass is inconclusive. Refinement stops when two
+  consecutive positive estimates agree within 0.1 mm or the grid reaches
+  127 × 127. This is a convergence check. It does not bound the true error.
   Samples can miss local features or overstate oblique penetration.
 - **Verify depth** keeps the pair visible whenever a part cannot be measured,
   including open edges, more than 1,024 triangles per part and ambiguous
@@ -85,8 +88,9 @@ On HTTPS or localhost, filter the results and choose **BCF**. The button
 counts matching pairs across all pages. Narrow the search if there are more
 than 500 matches. Load the matching IFCs in a [BCF 3.0](https://github.com/buildingSMART/BCF-XML/tree/v3.0)
 viewer and import the downloaded `.bcf` archive. It contains filenames and
-issues with selected, colored components and an orthographic viewpoint in
-world metres. IFC files and screenshots are excluded.
+issues. Newly created topics include selected, colored components and an
+orthographic viewpoint in world metres. CoordProof does not attach your
+source models or capture screenshots.
 
 Use **Import BCF** after comparing models. The browser reads BCF 3.0
 `.bcf` or `.bcfzip` archives of up to 16 MiB and 500 topics. It matches a
@@ -99,10 +103,22 @@ Import a fresh copy after a new comparison to pick up external edits.
 Filter by status, name or assignee to narrow the export. Changes live in the
 tab until you reset. Export before starting over. A round trip retains the
 topic ID, title, description, type, priority, custom labels, creator, status,
-assignee and text comments. CoordProof updates its comparison label and
-depth summary and rebuilds the pair viewpoint. Custom cameras, attachments,
-snapshots, document links and viewpoint-only annotations are outside this
-exchange. Keep the original archive.
+assignee and comments, including links to specific viewpoints. CoordProof
+updates its comparison label and depth summary.
+
+For linked topics, the original viewpoint files travel byte for byte with
+their camera, clipping and annotations. The in-app viewer still frames the
+pair in the local models. **Issue details** shows how many viewpoints and
+files will accompany the issue. BCF export includes referenced snapshots,
+bitmaps, BIM snippets and documents, including shared documents only once.
+URLs remain references. The app never follows them. **All JSON** omits
+binary payloads. Keep the original archive for unmatched topics, unlinked
+files and vendor-specific fields.
+
+The 16 MiB limit applies to both compressed and expanded imports. Each
+parsed XML file can be up to 1 MiB. The workspace keeps up to 16 MiB of
+viewpoints and attachments. Missing linked files, unsafe paths and conflicting
+documents stop import before any issues change.
 
 New and persistent issues open on Current. Resolved issues show Baseline
 and default to **Review** so a missing ID cannot automatically close a ticket.
@@ -120,7 +136,13 @@ includes every pair.
    storing float buffers. There is no map conversion or automatic registration.
    Openings, virtual elements and feature geometry are excluded. Elements with
    no representation and empty submeshes are counted under **Models and scope**.
-   A represented element with no usable triangle mesh stops comparison.
+   If a read window contains NUL bytes, the worker checks placement and
+   representation references before meshing. **Partial comparison** identifies
+   damaged files. **All JSON** lists excluded elements with the first broken
+   STEP reference, plus counterparts that could not be verified. A missing ID
+   in the damaged file cannot establish a new or resolved clash. This cannot
+   restore lost coordinates or detect every form of IFC corruption. Other
+   meshing failures still stop comparison.
    The two revisions share mesh buffers only for matching IDs, positions
    and indices in that common frame. Small meshes use 16-bit indices.
 2. [The detector](../docs/app/engine.js) indexes element boxes in a spatial
@@ -168,8 +190,10 @@ for the selected class per file (including subtypes, before exclusions),
 If a class has no shared IDs, the fallback identity scan applies the same
 30,000-entity limit to all IfcElement records per file before scanning.
 Per revision it stops above 25 million candidate element visits, one million mesh
-candidates, two million component probes, 500,000 section samples,
-100 million projected vertices or 20,000 candidate clashes. The worker times
+candidates, two million component probes, 100 million projected vertices
+or 20,000 candidate clashes. Initial and refined section tests each have
+500,000 samples per revision. A pair that exhausts the sample allowance
+stays in the review list with **Verify depth**. The worker times
 out after two minutes. Browsers can run out of memory sooner. Split large
 projects into aligned zones.
 Only open trusted files. These budgets do not sandbox a hostile parser input.

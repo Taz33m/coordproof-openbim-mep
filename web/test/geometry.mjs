@@ -146,3 +146,18 @@ test('each revision is thresholded independently and inconclusive depths stay vi
   const review = classify(changes(new Map(), detect([cube('y', 0)], [open])), 10000);
   assert.equal(review[0].depths[1].mm, null);
 });
+
+test('a finer section grid recovers thin features between coarse samples', () => {
+  // Two narrow closed components span 0.9 m. Both sit between the first
+  // and last coarse grid lines. Shear the second along X to avoid the
+  // axis-aligned grid shortcut.
+  const a = cube('left', 0.05, 0.05, 0.05, 0.04).parts[0];
+  const b = cube('right', 0.9, 0.9, 0.9, 0.04).parts[0];
+  for (let i = 0; i < b.positions.length; i += 3) b.positions[i] += 0.1 * (b.positions[i + 1] - 0.9);
+  const positions = new Float32Array([...a.positions, ...b.positions]);
+  const indices = new Uint32Array([...a.indices, ...b.indices.map((i) => i + 8)]);
+  const box = new Box3().setFromArray(positions);
+  const pair = { id: 'tabs', box, parts: [{ positions, indices, box }] };
+  const hit = [...detect([pair], [cube('shell', 0)]).values()][0];
+  assert.deepEqual(hit.depth, { mm: 940, method: 'section' });
+});

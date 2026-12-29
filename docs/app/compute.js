@@ -1,4 +1,4 @@
-import { IfcAPI, LogLevel, IFCELEMENT, IFCPROJECT } from './vendor/ifc.js';
+import { IfcAPI, LogLevel, IFCELEMENT, IFCPROJECT, REF } from './vendor/ifc.js';
 import { Box3, Matrix4, Vector3 } from './vendor/geometry.js';
 import { changes, detect, validate } from './engine.js';
 
@@ -79,7 +79,7 @@ function lineIds(model, type, includeInherited = false) {
 
 // web-ifc seeks in the STEP file. Keep one read-ahead window in JS instead
 // of allocating a second, file-sized buffer alongside the WASM heap.
-function fileSource(file) {
+function fileSource(file, integrity) {
   const reader = new FileReaderSync();
   let start = 0,
     bytes = new Uint8Array();
@@ -90,13 +90,14 @@ function fileSource(file) {
       start = offset;
       const chunk = file.slice(start, Math.max(end, start + windowBytes));
       bytes = new Uint8Array(reader.readAsArrayBuffer(chunk));
+      if (integrity && bytes.includes(0)) integrity.damaged = true;
     }
     return bytes.subarray(offset - start, end - start);
   };
 }
 
-function openModel(file) {
-  const source = fileSource(file);
+function openModel(file, integrity) {
+  const source = fileSource(file, integrity);
   if (!new TextDecoder().decode(source(0, 128)).trimStart().startsWith('ISO-10303-21;'))
     throw Error('Expected an IFC STEP file. Unzip compressed models first.');
   const model = api.OpenModelFromCallback(source, {
@@ -133,12 +134,48 @@ function shareElement(before, after) {
   return false;
 }
 
+// A NUL block in a STEP file can erase thousands of coordinate records.
+// Walk only placement and geometry dependencies before invoking the mesher.
+// Memoize both complete subgraphs and the first broken reference per branch.
+function integrityCheck(model) {
+  const checked = new Map();
+  let visits = 0;
+  function missing(id, depth = 0) {
+    if (!Number.isSafeInteger(id) || id <= 0) throw Error('Invalid STEP reference.');
+    if (depth > 128 || ++visits > 6000000 || checked.size >= 1500000)
+      throw Error('Geometry validation limit reached. Re-export a smaller area.');
+    if (checked.has(id)) return checked.get(id);
+    checked.set(id, id); // a cycle cannot establish a valid solid
+    const line = api.GetRawLineData(model, id);
+    if (!line?.arguments) return id;
+    function scan(args, level) {
+      if (level > 16) throw Error('Invalid STEP nesting.');
+      for (const arg of args) {
+        const bad = Array.isArray(arg)
+          ? scan(arg, level + 1)
+          : arg?.type === REF
+            ? missing(arg.value, depth + 1)
+            : 0;
+        if (bad) return bad;
+      }
+      return 0;
+    }
+    const bad = scan(line.arguments, 0);
+    checked.set(id, bad);
+    return bad;
+  }
+  return missing;
+}
+
 function read(file, limits, filter, baseline) {
-  const model = openModel(file);
+  const integrity = { damaged: false, excluded: [] };
+  const model = openModel(file, integrity);
   try {
     const projects = lineIds(model, IFCPROJECT);
     if (projects.length !== 1) throw Error('Each file needs one IfcProject.');
     const project = idOf(api.GetLine(model, projects[0]));
+    const missing = integrity.damaged ? integrityCheck(model) : null;
+    if (missing) status(file.name + ' · Checking damaged geometry references');
     const previous = new Map(baseline?.items.map((item) => [item.id, item]));
     const typeCode = filter ? api.GetTypeCodeFromName(filter.toUpperCase()) : IFCELEMENT;
     const all = lineIds(model, typeCode, true);
@@ -155,6 +192,14 @@ function read(file, limits, filter, baseline) {
       if (!line.Representation) {
         unrepresented++;
         continue;
+      }
+      if (missing) {
+        const broken =
+          missing(line.Representation.value) || (line.ObjectPlacement && missing(line.ObjectPlacement.value));
+        if (broken) {
+          integrity.excluded.push({ id, type, expressId: index, missing: broken });
+          continue;
+        }
       }
       expected.set(index, { type, id, name: value(line.Name) || type, parts: [], box: new Box3() });
     }
@@ -192,9 +237,11 @@ function read(file, limits, filter, baseline) {
           expected.values().next().value.type +
           '. Check body geometry or narrow the class.',
       );
+    if (!items.length && integrity.damaged)
+      throw Error('No verifiable geometry remains. Re-export the damaged IFC.');
     if (!items.length && !filter)
       throw Error('No physical elements with triangle geometry in this scope. Check the IFC class.');
-    return { project, items, unrepresented, emptyParts };
+    return { project, items, unrepresented, emptyParts, ...integrity };
   } finally {
     api.CloseModel(model);
   }
@@ -221,6 +268,22 @@ async function compare({ files, layout, sample, filters = [] }) {
     const next = layout[1][side];
     if (!models[idx].items.length && !models[next].items.length)
       throw Error('No triangle geometry for ' + filters[side] + ' in either revision. Choose another class.');
+    // An element absent from a damaged revision cannot establish a change.
+    // Compare only counterparts that can actually be checked on that side.
+    for (const [source, other] of [
+      [idx, next],
+      [next, idx],
+    ]) {
+      if (source === other || !models[source].damaged) continue;
+      const known = new Set(models[source].items.map((item) => item.id));
+      models[other].items = models[other].items.filter((item) => {
+        if (known.has(item.id)) return true;
+        models[other].excluded.push({ id: item.id, type: item.type, reason: 'unverified counterpart' });
+        return false;
+      });
+    }
+    if (!models[idx].items.length && !models[next].items.length)
+      throw Error('No comparable geometry after excluding damaged elements.');
     validate(
       models[idx],
       models[next],
@@ -278,7 +341,18 @@ async function compare({ files, layout, sample, filters = [] }) {
       ? filters.map((type) => [type || 'All supported'])
       : null;
   postMessage(
-    { result: { models, layout, rows, sample, scope, bytes: limits.bytes, origin: limits.origin.toArray() } },
+    {
+      result: {
+        models,
+        layout,
+        rows,
+        sample,
+        scope,
+        partial: models.some((m) => m.damaged),
+        bytes: limits.bytes,
+        origin: limits.origin.toArray(),
+      },
+    },
     [...buffers],
   );
 }

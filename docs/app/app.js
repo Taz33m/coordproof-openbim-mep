@@ -1,6 +1,6 @@
 import { unzipSync } from './vendor/archive.js';
 import { importIssues } from './import.js';
-import { archive, maxTopics, author } from './bcf.js';
+import { archive, maxTopics, author, resources } from './bcf.js';
 import { classify } from './engine.js';
 import { installRules } from './rules.js';
 import { createViewer } from './viewer.js';
@@ -283,6 +283,26 @@ function review(data) {
   const scope = $('#models div');
   scope.replaceChildren();
   $('#models').open = false;
+  $('#partial').hidden = !data.partial;
+  const excluded = data.models.reduce((n, m) => n + m.excluded.length, 0);
+  $('#partial').textContent = data.partial
+    ? 'Partial comparison · Damaged IFC · ' + excluded.toLocaleString() + ' excluded. See Models and scope.'
+    : '';
+  for (const m of data.models) {
+    if (m.damaged || m.excluded.length) {
+      scope.append(
+        node(
+          'p',
+          m.name +
+            ' · ' +
+            m.excluded.length.toLocaleString() +
+            ' excluded · ' +
+            (m.damaged ? 'damaged STEP data' : 'unverified counterparts') +
+            '. See All JSON for IDs.',
+        ),
+      );
+    }
+  }
   for (const [idx, indices] of data.layout.entries()) {
     const description = indices
       .map((i) => {
@@ -536,7 +556,16 @@ $('#search').oninput = () => apply();
 $('#reset').onclick = () => {
   viewer?.dispose();
   $('#importNote').textContent = '';
-  for (const id of ['issueName', 'issueDescription', 'history', 'issueStatus', 'depth', 'advice'])
+  for (const id of [
+    'partial',
+    'issueName',
+    'issueDescription',
+    'issueFiles',
+    'history',
+    'issueStatus',
+    'depth',
+    'advice',
+  ])
     $('#' + id).replaceChildren();
   $('#assignee').value = $('#comment').value = '';
   viewer = maps = result = selected = matches = null;
@@ -560,11 +589,14 @@ $('#save').onclick = () => {
     format: 'coordproof-browser-v1',
     engine: 'web-ifc 0.0.81 / mesh overlap',
     toleranceMm: result.toleranceMm,
+    partial: result.partial,
     ignored: result.candidates
       .filter((row) => row.depths.every((d) => !d || (d.mm !== null && d.mm <= result.toleranceMm)))
       .map((row) => ({ ...row, issue: issueOf(row) })),
     scope,
-    models: models.map(({ name, project, unrepresented, emptyParts }) => ({
+    models: models.map(({ name, project, unrepresented, emptyParts, damaged, excluded }) => ({
+      damaged,
+      excluded,
       name,
       project,
       unrepresented,
@@ -632,6 +664,14 @@ $('#editIssue').onclick = () => {
       .map((item) => item.name)
       .join(' × ');
   $('#issueDescription').textContent = issue.description || '';
+  const kept = issue[resources];
+  const count = (n, noun) => n + ' ' + noun + (n === 1 ? '' : 's');
+  $('#issueFiles').textContent = kept
+    ? 'Kept in BCF · ' +
+      count(kept.views.length, 'viewpoint') +
+      ' · ' +
+      count(kept.files.size - kept.views.filter((v) => v.name).length, 'attachment')
+    : '';
   const options = new Set(['Open', 'Review', 'In progress', 'Closed', status]);
   $('#issueStatus').replaceChildren(...[...options].map((value) => new Option(value, value)));
   $('#issueStatus').value = status;
