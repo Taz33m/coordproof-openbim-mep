@@ -34,8 +34,9 @@ shareable offline reports and can fail a build on new clashes.
 2. Drop the earlier exports into **Baseline** and the revised files into
    **Current**. In two-discipline mode you can leave one current slot empty
    to reuse its baseline.
-3. For a large project, select **Flow segments** on A and **Beams** on B.
-   Each filter applies to both revisions. Choose **Compare in 3D**.
+3. For large projects, narrow the scope in both revisions. **One model** has
+   a single class filter. In **Two disciplines**, try **Flow segments** on A
+   and **Beams** on B. Choose **Compare in 3D**.
 4. Pick a pair. **Section** cuts away distant geometry. Switch revisions to see
    what moved. Filter by status or search, then choose **BCF** to share matching
    issues with 3D viewpoints. **All JSON** saves every pair.

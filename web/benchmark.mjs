@@ -47,6 +47,19 @@ async function revision(file) {
   return revised;
 }
 
+// Only these pinned inputs have known meshing failures. A different failure,
+// a different file, or an unexpected success requires reviewing the benchmark.
+const limits = {
+  sixty5: 'Geometry budget exceeded.',
+  west_riverside_hospital: '1649 represented elements could not be meshed, including IfcDuctFitting.',
+  dental_clinic: 'IFC engine could not mesh this scope.',
+};
+const expected = {
+  ventilation: [[1, 1, 3], '4e58b504048e6d400de438e0eb6e98adf6766f8ff818a5f15e5c6bd8dd7dbc70'],
+  electrical: [[0, 0, 21], '1b457beb60a5044aeb3040d0aa3b869e1661dfa8ca9e941dbe5b4c91dd6d0b67'],
+  mech_ifc4: [[0, 0, 31], '3b5aedd0afa3ac42ccd5ea8825d5394a82604f52de0cf24f2ac0ff470fff1e04'],
+};
+
 const server = spawn('python3', [
   '-u',
   '-m',
@@ -90,11 +103,16 @@ try {
         await page.click('#run');
         await page.waitForSelector('#view canvas, #notice:not(:empty)', { timeout: 130000 });
         const error = await page.innerText('#notice');
-        if (error) {
-          console.log({ project, discipline, error });
-          if (!all && (project !== 'dental_clinic' || !error.includes('could not mesh'))) throw Error(error);
+        const limit = all || project === 'dental_clinic' ? limits[project] : null;
+        if (limit) {
+          assert.ok(
+            error.startsWith(discipline + '.ifc — ' + limit),
+            error || 'Unexpected success for ' + discipline,
+          );
+          console.log({ project, discipline, expectedLimit: error });
           break;
         }
+        if (error) throw Error(error);
         await page.evaluate(
           () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
         );
@@ -113,17 +131,16 @@ try {
         const fingerprint = hash(JSON.stringify(changes.map((c) => [c.ids, c.status]).sort()));
         reference ??= fingerprint;
         assert.equal(fingerprint, reference, 'Pair set changed between runs');
-        if (discipline === 'ventilation' && !all) {
-          assert.deepEqual(counts, [1, 1, 3]);
-          assert.equal(
-            hash(JSON.stringify(baseline)),
-            '4e58b504048e6d400de438e0eb6e98adf6766f8ff818a5f15e5c6bd8dd7dbc70',
-          );
+        const [expectedCounts, expectedHash] = expected[discipline];
+        assert.deepEqual(counts, expectedCounts);
+        const digest = hash(JSON.stringify(baseline));
+        assert.equal(digest, expectedHash);
+        if (discipline === 'ventilation') {
           assert.deepEqual(changes.find((c) => c.status === 'new').ids, [
             '3igRO4ckn8pgaXEITR_Frq',
             '0PlwGGcLHCAQLNhDCdAa0W',
           ]);
-        } else if (discipline !== 'ventilation') assert.deepEqual(counts.slice(0, 2), [0, 0]);
+        }
         console.log(
           JSON.stringify({
             project,
@@ -132,7 +149,7 @@ try {
             seconds,
             meshes,
             counts,
-            baseline: hash(JSON.stringify(baseline)),
+            baseline: digest,
           }),
         );
       } finally {

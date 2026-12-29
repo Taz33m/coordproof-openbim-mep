@@ -63,7 +63,10 @@ function inputs() {
     const heading = node('label', null, 'classFilter');
     heading.append(node('b', dual ? 'Discipline ' + (row ? 'B' : 'A') : 'Scope'));
     const select = node('select');
-    select.setAttribute('aria-label', 'IFC class for ' + (row ? 'B' : 'A'));
+    select.setAttribute(
+      'aria-label',
+      dual ? 'Discipline ' + (row ? 'B' : 'A') + ' IFC class' : 'Scope for both revisions',
+    );
     for (const [value, label] of [
       ['', 'All supported elements'],
       ['IfcFlowSegment', 'Flow segments · ducts, pipes, cables'],

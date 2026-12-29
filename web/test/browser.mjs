@@ -174,7 +174,7 @@ test('local IFC comparison in Chrome', { timeout: 90000 }, async (t) => {
     assert.match(await page.textContent('#notice'), pattern);
   }
   await visit();
-  await page.selectOption('#inputs select', 'IfcFlowSegment');
+  await page.getByRole('combobox', { name: 'Scope for both revisions' }).selectOption('IfcFlowSegment');
   // Push STEP entities past the first read window without storing large test data.
   const padded = await input('mechanical');
   padded.buffer = Buffer.from(
