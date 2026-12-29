@@ -66,11 +66,13 @@ function profile(part) {
   };
 }
 function shape(part) {
-  if (!profiles.has(part)) {
-    if (profiles.size >= 256) profiles.clear();
-    profiles.set(part, profile(part));
-  }
-  return profiles.get(part);
+  // Move hits to the end of the map so a frequently tested beam stays
+  // resident even when it crosses more than 256 different parts.
+  const entry = profiles.has(part) ? profiles.get(part) : profile(part);
+  profiles.delete(part);
+  if (profiles.size >= 256) profiles.delete(profiles.keys().next().value);
+  profiles.set(part, entry);
+  return entry;
 }
 function project(points, axis) {
   let lo = Infinity,

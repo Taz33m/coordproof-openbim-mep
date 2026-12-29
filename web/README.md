@@ -63,7 +63,9 @@ overlap now falls within tolerance. Both measurements remain visible.
 
 [Depth calculation](../docs/app/depth.js) uses the shared metre frame and
 rounds to 0.01 mm before thresholding. It measures separation of colliding
-parts, with the deepest part pair shown for multi-part elements.
+parts. Multi-part elements show the deepest part pair only when every
+intersecting part pair can be measured. An inconclusive part puts the
+whole element pair into **Verify depth**.
 
 - **mm** shows the minimum separating translation along convex face normals
   and edge cross products for closed convex triangle meshes. Containment

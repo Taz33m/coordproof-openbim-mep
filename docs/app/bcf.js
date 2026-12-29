@@ -121,10 +121,13 @@ export async function archive({ models, layout, scope, origin, toleranceMm }, to
         : d.mm === null
           ? 'unmeasured'
           : (d.method === 'section' ? 'approx. ' : '') + d.mm + ' mm';
-    const previous = issue.description?.replace(
-      /\nCoordProof depth \(baseline to current\) [^\n]* · Ignore ≤ [0-9.]+ mm(?=\n|$)/,
-      '',
-    );
+    const previous =
+      issue.author === author
+        ? issue.description?.replace(
+            /\nCoordProof depth \(baseline to current\) [^\n]* · Ignore ≤ [0-9.]+ mm(?=\n|$)/,
+            '',
+          )
+        : issue.description;
     const generated =
       issue.author === author &&
       /^(New|Resolved|Persistent) · (Baseline|Current) · mesh overlap\n/.test(previous);
@@ -132,7 +135,7 @@ export async function archive({ models, layout, scope, origin, toleranceMm }, to
     // Only refresh our own summary line. External reviewers can append notes
     // to a generated description without changing the original author.
     const description =
-      (generated ? previous.replace(/^[^\n]+/, summary) : previous) ||
+      (generated ? previous.replace(/^[^\n]+/, summary) : previous) ??
       [
         summary,
         ...items.map((item) => item.type + ' · ' + item.name + ' · ' + item.id),
@@ -141,13 +144,14 @@ export async function archive({ models, layout, scope, origin, toleranceMm }, to
           ? 'Confirm the overlap in the source models.'
           : 'Check class changes, deletions and changed IDs before closing this issue.',
       ].join('\n');
-    const comparison = depths
-      ? 'CoordProof depth (baseline to current) ' +
-        depths.map(measure).join(' → ') +
-        ' · Ignore ≤ ' +
-        toleranceMm +
-        ' mm'
-      : '';
+    const comparison =
+      depths && (generated || previous == null)
+        ? 'CoordProof depth (baseline to current) ' +
+          depths.map(measure).join(' → ') +
+          ' · Ignore ≤ ' +
+          toleranceMm +
+          ' mm'
+        : '';
     const body = description + (comparison ? '\n' + comparison : '');
     const title =
       issue.title?.replace(/^(New|Resolved|Persistent) · /, generated ? label + ' · ' : '$&') ||
@@ -160,7 +164,7 @@ export async function archive({ models, layout, scope, origin, toleranceMm }, to
       <CreationDate>${issue.created || created}</CreationDate><CreationAuthor>${xml(issue.author || author)}</CreationAuthor>
       ${issue.modified ? '<ModifiedDate>' + issue.modified + '</ModifiedDate><ModifiedAuthor>' + xml(issue.modifier || author) + '</ModifiedAuthor>' : ''}
       ${issue.assigned ? '<AssignedTo>' + xml(issue.assigned) + '</AssignedTo>' : ''}
-      <Description>${xml(body)}</Description>${comments ? '<Comments>' + comments + '</Comments>' : ''}<Viewpoints><ViewPoint Guid="${view}">
+      ${body ? '<Description>' + xml(body) + '</Description>' : ''}${comments ? '<Comments>' + comments + '</Comments>' : ''}<Viewpoints><ViewPoint Guid="${view}">
       <Viewpoint>viewpoint.bcfv</Viewpoint></ViewPoint></Viewpoints></Topic></Markup>`,
     );
     add(topic + '/viewpoint.bcfv', viewpoint(view, items, origin));
