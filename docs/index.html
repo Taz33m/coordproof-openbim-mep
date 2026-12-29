@@ -3,16 +3,36 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>CoordProof — IFC clash review for MEP teams</title>
+    <title>CoordProof — IFC clash detection and revision comparison</title>
     <meta
       name="description"
-      content="Catch new IFC clashes across revisions. Compare reports, inspect contact points, and share a self-contained review with your coordination team."
+      content="Compare IFC revisions locally in 3D, inspect new and resolved clashes, and exchange BCF issues. Automate BIM coordination checks with the Python CLI."
     />
+    <link rel="canonical" href="https://taz33m.github.io/coordproof-openbim-mep/" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareSourceCode",
+        "name": "CoordProof",
+        "description": "Open-source IFC clash detection, revision comparison and BCF issue exchange for BIM and MEP coordination.",
+        "url": "https://taz33m.github.io/coordproof-openbim-mep/",
+        "codeRepository": "https://github.com/Taz33m/coordproof-openbim-mep",
+        "license": "https://github.com/Taz33m/coordproof-openbim-mep/blob/main/LICENSE",
+        "programmingLanguage": ["Python", "JavaScript", "Rust"],
+        "targetProduct": {
+          "@type": "WebApplication",
+          "name": "CoordProof",
+          "url": "https://taz33m.github.io/coordproof-openbim-mep/app/",
+          "applicationCategory": "DesignApplication",
+          "isAccessibleForFree": true
+        }
+      }
+    </script>
     <meta name="theme-color" content="#101113" />
-    <meta property="og:title" content="CoordProof · Catch new IFC clashes" />
+    <meta property="og:title" content="CoordProof — IFC clash detection and revision comparison" />
     <meta
       property="og:description"
-      content="See what changed between two IFC clash reports, even when the totals stay the same."
+      content="Compare IFC revisions locally in 3D, inspect new and resolved clashes, and exchange BCF issues. Automate BIM coordination checks with the Python CLI."
     />
     <meta property="og:type" content="website" />
     <meta property="og:image" content="https://taz33m.github.io/coordproof-openbim-mep/assets/cover.png" />
@@ -350,6 +370,7 @@ python3.11 -m venv .venv
           Limitations
         </a>
         <a href="https://github.com/Taz33m/coordproof-openbim-mep/blob/main/LICENSE">Apache 2.0</a>
+        <a href="llms.txt">Docs index</a>
         <a href="#top">Back to top ↑</a>
       </div>
     </footer>

@@ -19,12 +19,12 @@
 
 [![CoordProof comparing mechanical and electrical revisions. The new clash between the blue pump skid and the orange cabinet is selected in 3D.](docs/assets/workspace.png)](https://taz33m.github.io/coordproof-openbim-mep/app/?sample)
 
-CoordProof is an open-source clash reviewer for BIM and MEP teams. Drop in IFC
-revisions, inspect changed pairs in 3D, and export the results. **Your IFC
-files stay in the browser.** The Python CLI runs repeatable checks, generates
-shareable offline reports and can fail a build on new clashes.
+CoordProof is an open-source tool for **IFC clash detection and revision comparison**
+in BIM and MEP coordination. Review new, resolved, persistent and unverified pairs
+in 3D. **IFC files stay in your browser.** Import and export BCF 3.0 issues,
+or run the Python CLI with IfcOpenShell to check clearances and flag new clashes in CI.
 
-[Quick start](#quick-start) · [Self-host](#self-host) · [CLI](#installable-cli) · [Evidence packages](#build-and-verify-a-delivery) · [Documentation](#documentation) · [Contribute](#contributing)
+[Quick start](#quick-start) · [Self-host](#self-host) · [Offline example](#compare-reports-without-installing) · [CLI](#installable-cli) · [Evidence packages](#build-and-verify-a-delivery) · [Documentation](#documentation) · [Contribute](#contributing)
 
 ## Quick start
 
@@ -104,6 +104,29 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory docs
 Open [127.0.0.1:8000/app/](http://127.0.0.1:8000/app/) in a browser with WebAssembly
 and WebGL 2. For confidential models, use a trusted local checkout.
 [Run the browser tests](web/README.md#development).
+
+## Compare reports without installing
+
+From the root of a current checkout on macOS or Linux, use Python 3.11 or 3.12.
+This example reads the two bundled clash reports without loading IFC geometry
+or installing dependencies.
+
+```sh
+work=$(mktemp -d) &&
+  PYTHONPATH=src python3 -m coordproof compare examples/revisions/baseline.json \
+    examples/revisions/current.json -o "$work/changes.json" &&
+  PYTHONPATH=src python3 -m coordproof review "$work/changes.json"
+```
+
+The review prints a JSON summary. Both reports contain three clashes, but one is new.
+
+```json
+{"approved": 0, "engine": "cli", "new": 1, "partial": false, "persistent": 2, "resolved": 1, "unverified": 0}
+```
+
+Use the current branch for `coordproof review`. The v1.1.0 release includes
+`compare` and predates `review`. See the [source map and tests](AGENTS.md)
+or the [plain-text documentation index](https://taz33m.github.io/coordproof-openbim-mep/llms.txt).
 
 ## Installable CLI
 

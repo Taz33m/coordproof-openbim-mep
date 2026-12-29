@@ -5,13 +5,13 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "coordproof-openbim-mep"
 dynamic = ["version"]
-description = "Deterministic OpenBIM evidence builds for MEP coordination projects"
+description = "IFC clash detection, revision comparison and reproducible OpenBIM evidence for MEP coordination"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md"]
 authors = [{ name = "CoordProof contributors" }]
-keywords = ["bim", "ifc", "mep", "openbim", "cad"]
+keywords = ["bim", "ifc", "mep", "openbim", "cad", "clash-detection", "ifcopenshell", "bcf", "revision-comparison"]
 classifiers = [
   "Development Status :: 5 - Production/Stable",
   "Environment :: Console",
@@ -60,6 +60,8 @@ coordproof = "coordproof.cli:main"
 [project.urls]
 Homepage = "https://taz33m.github.io/coordproof-openbim-mep/"
 Repository = "https://github.com/Taz33m/coordproof-openbim-mep"
+Documentation = "https://github.com/Taz33m/coordproof-openbim-mep#installable-cli"
+Changelog = "https://github.com/Taz33m/coordproof-openbim-mep/blob/main/CHANGELOG.md"
 Issues = "https://github.com/Taz33m/coordproof-openbim-mep/issues"
 
 [tool.setuptools]
