@@ -40,7 +40,7 @@
           <p id="scope">Check elements within each revision of one model.</p>
           <div id="inputs"></div>
           <button id="run" class="primary" disabled>Compare in 3D <span>↗</span></button>
-          <p class="fine">IFC STEP · 50 MiB per file · 120 MiB total</p>
+          <p class="fine">IFC STEP · 150 MiB per file · 320 MiB total</p>
           <noscript>Enable JavaScript to run the local geometry engine.</noscript>
           <p id="notice" role="alert"></p>
         </div>
@@ -85,7 +85,9 @@
               <button id="prev" aria-label="Previous page">←</button><span></span
               ><button id="next" aria-label="Next page">→</button>
             </div>
-            <button id="save">Export all JSON ↓</button>
+            <button id="bcf" title="Export matching pairs across all pages as BCF 3.0"></button>
+            <button id="save">All JSON ↓</button>
+            <small id="exportNote" role="status"></small>
           </div>
         </aside>
         <div class="stage">
@@ -94,12 +96,14 @@
               <button>Baseline</button><button>Current</button>
             </div>
             <div class="tools">
-              <button id="isolate" aria-pressed="false">Isolate</button><button id="fit">Fit pair</button
+              <button id="section" aria-pressed="false" title="Clip surroundings to within 0.5 m of the pair">
+                Section</button
+              ><button id="isolate" aria-pressed="false">Isolate</button><button id="fit">Fit pair</button
               ><button id="all">Fit model</button>
             </div>
           </div>
           <div id="view">
-            <p id="graphics" hidden>3D needs WebGL 2. The pair list and JSON export remain available.</p>
+            <p id="graphics" hidden>3D needs WebGL 2. The pair list and exports remain available.</p>
           </div>
           <div class="readout">
             <div class="selection">
@@ -118,7 +122,8 @@
       <p>
         One model checks for overlaps within each export. Two disciplines checks A against B only. A and B
         need different project IDs. Supply both baseline files. If a discipline stayed unchanged, leave its
-        current slot empty. Add at least one current file.
+        current slot empty. Add at least one current file. For large models, choose the classes to load in
+        each discipline. The filter applies to both revisions.
       </p>
       <h3>Keep the same reference frame</h3>
       <p>
@@ -142,10 +147,16 @@
         Use this preview for triage. Confirm findings with your coordination tool. The sample uses the
         narrower CLI example scope shown under Models and scope.
       </p>
+      <h3>Hand off issues</h3>
+      <p>
+        Filter by status or search, then export up to 500 matching pairs as BCF 3.0. Open the matching IFCs in
+        your issue viewer. Resolved pairs show the baseline and stay in review. All JSON saves the entire
+        list.
+      </p>
       <h3>Local files</h3>
       <p>
         The browser loads app resources and, on request, sample IFCs from this site. Your files stay in
-        memory. Exported JSON includes model names, IDs and results. Only open trusted files.
+        memory. Exported files include model names, IDs and results. Only open trusted files.
       </p>
       <a
         href="https://github.com/Taz33m/coordproof-openbim-mep/tree/main/web"

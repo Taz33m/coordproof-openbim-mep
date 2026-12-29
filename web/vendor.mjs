@@ -7,10 +7,11 @@ const modules = {
   geometry: `
     export {Box3,BufferAttribute,BufferGeometry,Color,DirectionalLight,
       DoubleSide,EdgesGeometry,HemisphereLight,LineBasicMaterial,
-      LineSegments,Matrix4,Mesh,MeshStandardMaterial,PerspectiveCamera,Ray,
+      LineSegments,Matrix4,Mesh,MeshStandardMaterial,PerspectiveCamera,Plane,Ray,
       Scene,Vector3,WebGLRenderer} from 'three';
     export {OrbitControls} from 'three/addons/controls/OrbitControls.js';
     export {MeshBVH} from 'three-mesh-bvh';`,
+  archive: "export {zipSync, strToU8, unzipSync} from 'fflate';",
   ifc: "export {IfcAPI, LogLevel, IFCELEMENT, IFCPROJECT} from 'web-ifc';",
 };
 for (const [name, contents] of Object.entries(modules)) {
@@ -38,6 +39,7 @@ for (const [name, contents] of Object.entries(modules)) {
   await writeFile(dir + '/' + name + '.js', code);
 }
 for (const [file, target] of Object.entries({
+  'fflate/LICENSE': 'fflate.txt',
   'web-ifc/web-ifc.wasm': 'web-ifc.wasm',
   'web-ifc/LICENSE.md': 'web-ifc.txt',
   'three/LICENSE': 'three.txt',

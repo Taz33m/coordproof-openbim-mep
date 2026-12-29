@@ -1,3 +1,5 @@
+import { unzipSync } from './vendor/archive.js';
+import { archive, maxTopics } from './bcf.js';
 import { createViewer } from './viewer.js';
 const $ = (s) => document.querySelector(s);
 function node(tag, text, cls) {
@@ -28,11 +30,11 @@ function update() {
     invalid.size > 0 || !(files[0] && (dual ? files[2] && (files[1] || files[3]) : files[1]));
 }
 function choose(index, file) {
-  if (file && (!/\.ifc$/i.test(file.name) || !file.size || file.size > 50 * MiB)) {
+  if (file && (!/\.ifc$/i.test(file.name) || !file.size || file.size > 150 * MiB)) {
     invalid.add(index);
     file = null;
   } else invalid.delete(index);
-  notice(invalid.size ? 'Remove or replace invalid inputs. Choose a non-empty .ifc file up to 50 MiB.' : '');
+  notice(invalid.size ? 'Remove or replace invalid inputs. Choose a non-empty .ifc file up to 150 MiB.' : '');
   files[index] = file;
   const slot = $('#slot' + index);
   slot.classList.toggle('filled', !!file || invalid.has(index));
@@ -58,7 +60,23 @@ function inputs() {
     : 'Check elements within each revision of one model.';
   for (let row = 0; row < (dual ? 2 : 1); row++) {
     const group = node('div', null, 'group');
-    if (dual) group.append(node('b', 'Discipline ' + (row ? 'B' : 'A')));
+    const heading = node('label', null, 'classFilter');
+    heading.append(node('b', dual ? 'Discipline ' + (row ? 'B' : 'A') : 'Scope'));
+    const select = node('select');
+    select.setAttribute('aria-label', 'IFC class for ' + (row ? 'B' : 'A'));
+    for (const [value, label] of [
+      ['', 'All supported elements'],
+      ['IfcFlowSegment', 'Flow segments · ducts, pipes, cables'],
+      ['IfcFlowFitting', 'Flow fittings'],
+      ['IfcDistributionElement', 'Distribution elements'],
+      ['IfcBeam', 'Beams'],
+      ['IfcWall', 'Walls'],
+      ['IfcSlab', 'Slabs'],
+      ['IfcColumn', 'Columns'],
+    ])
+      select.append(new Option(label, value));
+    heading.append(select);
+    group.append(heading);
     target.append(group);
     for (let col = 0; col < 2; col++) {
       const index = 2 * row + col,
@@ -151,13 +169,11 @@ async function send() {
   try {
     let payload;
     if (job.sample) {
-      const demo = await Promise.all(
-        ['mechanical', 'baseline', 'current'].map(async (name) => {
-          const url = 'sample/' + name + '.ifc';
-          const r = await fetch(url, { signal: job.signal });
-          if (!r.ok) throw Error('Sample unavailable. Reconnect to load the example.');
-          return new File([await r.blob()], name + '.ifc');
-        }),
+      const response = await fetch('sample.zip', { signal: job.signal });
+      if (!response.ok) throw Error('Sample unavailable. Reconnect to load the example.');
+      const data = unzipSync(new Uint8Array(await response.arrayBuffer()));
+      const demo = ['mechanical.ifc', 'baseline.ifc', 'current.ifc'].map(
+        (name) => new File([data[name]], name),
       );
       payload = {
         files: demo,
@@ -177,6 +193,7 @@ async function send() {
         : [[0], [1]];
       payload = {
         files: chosen,
+        filters: [...document.querySelectorAll('#inputs select')].map((select) => select.value),
         layout: layout.map((row) => row.map((index) => chosen.indexOf(files[index]))),
         sample: false,
       };
@@ -187,8 +204,8 @@ async function send() {
   }
 }
 function start(sample) {
-  if (!sample && files.reduce((sum, file) => sum + (file?.size || 0), 0) > 120 * MiB)
-    return notice('Choose up to 120 MiB in total.');
+  if (!sample && files.reduce((sum, file) => sum + (file?.size || 0), 0) > 320 * MiB)
+    return notice('Choose up to 320 MiB in total.');
   screen('busy');
   $('#progress').textContent = sample ? 'Opening sample IFCs' : 'Starting IFC engine';
   request = new AbortController();
@@ -209,7 +226,7 @@ prepare();
 const statuses = ['all', 'new', 'resolved', 'persistent'];
 const labels = { all: 'All', new: 'New', resolved: 'Resolved', persistent: 'Persistent' };
 const pageSize = 50;
-let result, maps, viewer, matches, page, filter, selected, revision, isolated;
+let result, maps, viewer, matches, page, filter, selected, revision, isolated, section;
 function elements(row, rev) {
   return row.ids.map((id, i) => maps[result.layout[rev][i] ?? result.layout[rev][0]].get(id));
 }
@@ -232,6 +249,7 @@ function review(data) {
     : data.layout[0].length === 2
       ? 'Discipline A × B'
       : 'Single model';
+  if (data.scope && !data.sample) $('#source').textContent = data.scope.flat().join(' × ');
   $('#total').textContent = counts.all;
   $('#counts').textContent =
     'Baseline ' + (counts.persistent + counts.resolved) + ' → Current ' + (counts.persistent + counts.new);
@@ -245,11 +263,16 @@ function review(data) {
   scope.append(
     node(
       'p',
-      data.sample
-        ? 'Sample only · ' + data.scope.map((types) => types.join(' + ')).join(' × ')
+      data.scope
+        ? (data.sample ? 'Sample only · ' : 'Scope · ') +
+            data.scope.map((types) => types.join(' + ')).join(' × ')
         : 'All supported physical elements · mesh overlap',
     ),
   );
+  const size =
+    data.bytes < MiB ? Math.ceil(data.bytes / 1024) + ' KiB' : (data.bytes / MiB).toFixed(1) + ' MiB';
+  const count = data.models.reduce((sum, m) => sum + m.items.length, 0);
+  scope.append(node('p', count.toLocaleString() + ' elements · ' + size + ' mesh buffers'));
   const skipped = data.models.reduce((sum, m) => sum + m.unrepresented, 0);
   const empty = data.models.reduce((sum, m) => sum + m.emptyParts, 0);
   if (empty) {
@@ -283,7 +306,7 @@ function review(data) {
     setAvailable(false);
   }
   $('#search').value = '';
-  isolated = false;
+  isolated = section = false;
   filter = 'all';
   apply();
 }
@@ -301,6 +324,10 @@ function apply() {
         )),
   );
   for (const button of $('.filters').children) pressed(button, button.dataset.status === filter);
+  $('#bcf').textContent = 'BCF · ' + matches.length + ' ↓';
+  $('#bcf').disabled = !matches.length || matches.length > maxTopics;
+  $('#exportNote').textContent =
+    matches.length > maxTopics ? 'Filter to ' + maxTopics + ' pairs or fewer for BCF.' : '';
   showPage();
 }
 function showPage() {
@@ -345,6 +372,8 @@ function draw(reframe) {
   const active = selected && (selected.status === 'persistent' || preferred(selected) === revision);
   const items = result.scenes[revision];
   [...$('#revision').children].forEach((button, i) => pressed(button, i === revision));
+  $('#section').disabled = !pair.some(Boolean);
+  pressed($('#section'), section && pair.some(Boolean));
   $('#isolate').disabled = $('#fit').disabled = !pair.some(Boolean);
   pressed($('#isolate'), isolated && pair.some(Boolean));
   $('#state').className = selected?.status || '';
@@ -367,7 +396,7 @@ function draw(reframe) {
     selected?.status === 'resolved'
       ? 'Check deletions and changed IDs before treating this pair as fixed.'
       : '';
-  viewer?.show(items, pair, isolated, reframe);
+  viewer?.show(items, pair, isolated, reframe, section);
 }
 [...$('#revision').children].forEach(
   (button, i) =>
@@ -377,13 +406,19 @@ function draw(reframe) {
     }),
 );
 $('#isolate').onclick = () => {
+  section = false;
   isolated = !isolated;
+  draw(true);
+};
+$('#section').onclick = () => {
+  isolated = false;
+  section = !section;
   draw(true);
 };
 $('#fit').onclick = () => viewer?.fit();
 $('#all').onclick = () => {
-  if (isolated) {
-    isolated = false;
+  if (isolated || section) {
+    isolated = section = false;
     draw(false);
   }
   viewer?.fit(true);
@@ -428,10 +463,30 @@ $('#save').onclick = () => {
     current: layout[1],
     changes,
   };
+  download('coordproof-browser.json', JSON.stringify(report, null, 2), 'application/json');
+};
+function download(name, data, type) {
   const link = node('a');
-  link.href = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }));
-  link.download = 'coordproof-browser.json';
+  link.href = URL.createObjectURL(new Blob([data], { type }));
+  link.download = name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+}
+$('#bcf').onclick = async () => {
+  const rows = matches;
+  $('#bcf').disabled = true;
+  try {
+    const topics = rows.map((row) => ({
+      items: namePair(row),
+      revision: preferred(row),
+      label: labels[row.status],
+    }));
+    const bytes = await archive(result, topics);
+    if (rows === matches) download('coordproof.bcf', bytes, 'application/zip');
+  } catch (error) {
+    if (rows === matches) $('#exportNote').textContent = error.message;
+  } finally {
+    if (rows === matches) $('#bcf').disabled = false;
+  }
 };
 if (new URLSearchParams(location.search).has('sample')) start(true);

@@ -62,3 +62,44 @@ test('enclosed component counts even when a sibling is outside, in either triang
     assert.equal(detect([compound], [cube('shell', 0)]).size, 1);
   }
 });
+
+test('the spatial tree preserves brute-force results across partitions and revisions', () => {
+  const a = Array.from({ length: 45 }, (_, i) => cube('a' + i, (i % 7) * 0.87, Math.floor(i / 7) * 0.92));
+  const b = Array.from({ length: 38 }, (_, i) => cube('b' + i, (i % 9) * 1.08, Math.floor(i / 9)));
+  const brute = (items, others) =>
+    items
+      .flatMap((left) =>
+        (others ?? items)
+          .filter(
+            (right) =>
+              (others || left.id < right.id) &&
+              ['x', 'y', 'z'].every(
+                (axis) =>
+                  Math.min(left.box.max[axis], right.box.max[axis]) -
+                    Math.max(left.box.min[axis], right.box.min[axis]) >
+                  0.0001,
+              ),
+          )
+          .map((right) => left.id + '/' + right.id),
+      )
+      .sort();
+  assert.deepEqual([...detect(a).keys()].sort(), brute(a));
+  const before = detect(a, b);
+  assert.deepEqual([...before.keys()].sort(), brute(a, b));
+  const current = [cube('a0', 3), ...a.slice(1)];
+  const unchanged = new Set([...a.slice(1), ...b].map((item) => item.parts));
+  assert.deepEqual([...detect(current, b, { before, unchanged }).keys()].sort(), brute(current, b));
+});
+
+test('10,000 disjoint runs sharing the longest axis fit the candidate budget', () => {
+  const parts = Array.from({ length: 10000 }, (_, i) => {
+    const box = new Box3();
+    box.min.set(0, i % 100, Math.floor(i / 100));
+    box.max.copy(box.min);
+    box.max.x += 200;
+    box.max.y += 0.5;
+    box.max.z += 0.5;
+    return { id: String(i), box, parts: [] };
+  });
+  assert.equal(detect(parts).size, 0);
+});

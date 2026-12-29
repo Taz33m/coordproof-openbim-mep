@@ -5,13 +5,16 @@ import { once } from 'node:events';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright-core';
 
-const sample = (name) => new URL('../../docs/app/sample/' + name + '.ifc', import.meta.url);
+import { unzipSync } from 'fflate';
+
+const fixtures = unzipSync(await readFile(new URL('../../docs/app/sample.zip', import.meta.url)));
+const sample = (name) => Buffer.from(fixtures[name + '.ifc']);
 const example = async (name) =>
   JSON.parse(await readFile(new URL('../../examples/revisions/' + name + '.json', import.meta.url)));
 const input = async (name) => ({
   name: name + '.ifc',
   mimeType: 'application/octet-stream',
-  buffer: await readFile(sample(name)),
+  buffer: sample(name),
 });
 
 test('local IFC comparison in Chrome', { timeout: 90000 }, async (t) => {
@@ -44,9 +47,32 @@ test('local IFC comparison in Chrome', { timeout: 90000 }, async (t) => {
   await page.waitForSelector('#view canvas');
   assert.equal(await page.locator('.row').count(), 4);
   assert.equal(await page.innerText('#counts'), 'Baseline 3 → Current 3');
-  const extension = await page.locator('#view canvas').evaluateHandle((canvas) =>
-    canvas.getContext('webgl2').getExtension('WEBGL_lose_context'),
-  );
+  const exportBCF = async () => {
+    const event = page.waitForEvent('download');
+    await page.click('#bcf');
+    const file = await event;
+    assert.equal(file.suggestedFilename(), 'coordproof.bcf');
+    const archive = unzipSync(await readFile(await file.path()));
+    return Object.fromEntries(Object.entries(archive).map(([k, v]) => [k, new TextDecoder().decode(v)]));
+  };
+  const bcf = await exportBCF();
+  assert.match(bcf['bcf.version'], /VersionId="3.0"/);
+  const markups = Object.keys(bcf).filter((path) => path.endsWith('/markup.bcf'));
+  assert.equal(markups.length, 4);
+  for (const path of markups) {
+    const view = bcf[path.replace('markup.bcf', 'viewpoint.bcfv')];
+    assert.match(view, /<OrthogonalCamera>/);
+    assert.ok(bcf[path].includes(view.match(/VisualizationInfo Guid="(.*?)"/)[1]));
+    assert.equal(view.match(/<Selection>(.*?)<\/Selection>/)[1].match(/IfcGuid=/g).length, 2);
+    assert.doesNotMatch(view, /NaN|Infinity/);
+  }
+  await page.click('#section');
+  assert.equal(await page.getAttribute('#section', 'aria-pressed'), 'true');
+  await page.click('#all');
+  assert.equal(await page.getAttribute('#section', 'aria-pressed'), 'false');
+  const extension = await page
+    .locator('#view canvas')
+    .evaluateHandle((canvas) => canvas.getContext('webgl2').getExtension('WEBGL_lose_context'));
   if (await extension.evaluate((ext) => !!ext)) {
     await extension.evaluate((ext) => ext.loseContext());
     await page.waitForSelector('#graphics:visible');
@@ -59,10 +85,19 @@ test('local IFC comparison in Chrome', { timeout: 90000 }, async (t) => {
   assert.equal(await page.innerText('#revision [aria-pressed=true]'), 'Baseline');
   await page.click('#revision button:last-child');
   assert.match(await page.textContent('#state'), /No clash/);
+  const resolved = await exportBCF();
+  const key = markups.find((path) => bcf[path].includes('<Label>Resolved</Label>'));
+  assert.deepEqual(
+    Object.keys(resolved).filter((name) => name.endsWith('markup.bcf')),
+    [key],
+  );
+  assert.match(resolved[key], /TopicStatus="Review"/);
+  assert.match(resolved[key], /<Filename>baseline.ifc<\/Filename>/);
   await page.click('#isolate');
   await page.click('#all');
   await page.fill('#search', 'missing name');
   assert.equal(await page.locator('.row').count(), 0);
+  assert.equal(await page.isDisabled('#bcf'), true);
   const downloaded = page.waitForEvent('download');
   await page.click('#save');
   const report = JSON.parse(await readFile(await (await downloaded).path()));
@@ -89,7 +124,7 @@ test('local IFC comparison in Chrome', { timeout: 90000 }, async (t) => {
       raw.forEach(([name, text]) => transfer.items.add(new File([text], name + '.ifc')));
       return transfer;
     },
-    await Promise.all(['baseline', 'current'].map(async (n) => [n, await readFile(sample(n), 'utf8')])),
+    await Promise.all(['baseline', 'current'].map(async (n) => [n, sample(n).toString('utf8')])),
   );
   await page.dispatchEvent('#slot2 label', 'drop', { dataTransfer: drop });
   // An invalid optional revision must never silently become "reuse baseline".
@@ -109,6 +144,7 @@ test('local IFC comparison in Chrome', { timeout: 90000 }, async (t) => {
     assert.ok((await page.locator('.row').count()) > 0);
   }
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375);
+  await exportBCF();
   assert.deepEqual(requests, []);
   await page.context().setOffline(false);
   await visit();
@@ -137,5 +173,12 @@ test('local IFC comparison in Chrome', { timeout: 90000 }, async (t) => {
     await page.waitForSelector('#notice:not(:empty)');
     assert.match(await page.textContent('#notice'), pattern);
   }
+  await visit();
+  await page.selectOption('#inputs select', 'IfcFlowSegment');
+  for (const i of [0, 1]) await page.setInputFiles('#slot' + i + ' input', await input('mechanical'));
+  await page.click('#run');
+  await page.waitForSelector('#view canvas');
+  assert.match(await page.textContent('#models div'), /IfcFlowSegment/);
+  assert.match(await page.textContent('#models div'), /18 elements/);
   assert.deepEqual(errors, []);
 });

@@ -8,7 +8,8 @@ and uses semantic versioning for source and evidence-contract releases.
 ### Added
 
 - Compare local IFC revisions in a [browser workspace](https://taz33m.github.io/coordproof-openbim-mep/app/).
-  Inspect new, resolved and persistent pairs in 3D and export a JSON summary.
+  Inspect new, resolved and persistent pairs in 3D. Clip the view around a
+  pair, export filtered BCF 3.0 topics or save a complete JSON report.
   The browser preview has its own mesh engine and report format.
 
 - Explore the cabinet move in a rotatable 3D illustration, filter the four
@@ -17,6 +18,10 @@ and uses semantic versioning for source and evidence-contract releases.
   for the full build, validation and reproduction instructions.
 
 ### Changed
+
+- Select IFC classes before meshing, read large files in windows and reuse
+  unchanged geometry between revisions. See the [browser benchmarks](benchmarks/README.md#browser-comparison).
+- Compress the example IFCs and reduce the size of the launch film.
 
 - Page through 50 pairs at a time in large offline reviews. Search across
   pages, open the new pairs with `#new`, print all matches and download the

@@ -13,12 +13,12 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory docs
 ```
 
 Use a current desktop browser with JavaScript, WebAssembly and WebGL 2.
-If WebGL is unavailable the list and JSON export still work. For confidential
+If WebGL is unavailable the list and exports still work. For confidential
 data use a reviewed local checkout and a trusted browser profile.
 The app does not upload or persist models and has no analytics. Choosing
-**Export all JSON** downloads a report to your device.
+**All JSON** downloads a report to your device.
 Opening the hosted page loads code, fonts and images. Only the example button
-or sample URL fetches the three public IFCs. Exported JSON contains names,
+or sample URL fetches the compressed public example. Exports include filenames,
 IDs and relationships. Treat it like the source files.
 
 ## Model inputs
@@ -38,20 +38,42 @@ element per side. It cannot detect reused IDs, misalignment or a partial export.
 The bundled example uses the [same class filters as the CLI regression](../tests/test_revision_comparison.py).
 A is the mechanical model restricted to IfcUnitaryEquipment and IfcElementAssembly.
 B is the electrical model restricted to IfcElectricDistributionBoard.
-The surrounding objects are visible for context. Custom uploads include **all**
-supported physical elements, so manually loading those same files also tests
-walls, pipes and other equipment. More pairs are expected.
+The surrounding objects are visible for context. Custom inputs default to all supported
+physical elements. Choosing a class includes its subclasses in both revisions
+and excludes everything else before meshing. For example, **Flow segments**
+includes pipes, ducts and cable carriers. Pick **Beams** for the other side
+to reproduce the [browser benchmark](../benchmarks/README.md#browser-comparison).
+
+## Share issues
+
+On HTTPS or localhost, filter the results and choose **BCF**. The button
+counts matching pairs across all pages. Narrow the search if there are more
+than 500 matches. Load the matching IFCs in a [BCF 3.0](https://github.com/buildingSMART/BCF-XML/tree/v3.0)
+viewer and import the downloaded `.bcf` archive. It contains filenames and
+issues with selected, colored components and an orthographic viewpoint in
+world metres. IFC files and screenshots are excluded.
+
+New and persistent issues open on Current. Resolved issues show Baseline
+with status **Review** so a missing ID cannot automatically close a ticket.
+The exported revision follows the clash even if you switched the viewer.
+Topic IDs stay stable for a given ordered set of project and element IDs.
+Keep discipline order consistent when re-exporting. **All JSON** always
+includes every pair.
 
 ## How comparison works
 
-1. [The worker](../docs/app/compute.js) parses each file with web-ifc, expands
+1. [The worker](../docs/app/compute.js) reads STEP data on demand with web-ifc, expands
    placed triangles into metres and subtracts a single shared origin before
    storing float buffers. There is no map conversion or automatic registration.
    Openings, virtual elements and feature geometry are excluded. Elements with
    no representation and empty submeshes are counted under **Models and scope**.
    A represented element with no usable triangle mesh stops comparison.
-2. [The detector](../docs/app/engine.js) sweeps along the longest world axis
-   and rejects pairs with at most 0.1 mm of bounding overlap on any axis.
+   The two revisions share mesh buffers only for matching IDs, positions
+   and indices in that common frame. Small meshes use 16-bit indices.
+2. [The detector](../docs/app/engine.js) indexes element boxes in a spatial
+   tree. A cross-discipline check searches only the opposite discipline.
+   It reuses a baseline decision only when both meshes are unchanged.
+   It rejects pairs with at most 0.1 mm of bounding overlap on any axis.
    Triangle intersections are tested with bounding volume hierarchies.
    For containment, the detector groups triangles by shared vertex indices.
    It probes one vertex per index-connected component and checks ray parity
@@ -66,8 +88,9 @@ walls, pipes and other equipment. More pairs are expected.
 4. [The WebGL viewer](../docs/app/viewer.js) shows the selected elements in
    blue and orange. Switch revisions to see the same IDs, including when the
    collision is absent. Orbit with the pointer or arrow keys. Pinch or use
-   the wheel or +/- to zoom. **Home** fits the model.
-5. **Export all JSON** writes every pair regardless of filters.
+   the wheel or +/- to zoom. **Section** clips surroundings 0.5 m beyond
+   the selected pair’s bounds. **Isolate** hides them. **Fit model** clears both.
+5. **All JSON** writes every pair regardless of filters.
    `coordproof-browser-v1` records zero-based model indices, scope and both
    element identities, with null for a missing element. A present element
    does not imply a collision. Read the pair status. The CLI accepts its own
@@ -79,18 +102,23 @@ This is a mesh preview. Tessellation, open shells, coplanar contacts, nested
 components and very large coordinate extents can yield false positives or
 missed clashes. Intentional joints may appear. Thin geometry can be excluded
 by the bounds test. Check results against the source before sign-off.
-For clearance tests, contact coordinates, class selection and automation,
+For clearance tests, contact coordinates and automation,
 use the [CLI](../README.md#installable-cli).
 
-The app stops at 50 MiB per file, 120 MiB total, 30,000 IFC elements per file,
-50,000 placed meshes and 96 MiB of positions and indices per comparison.
-Per revision it stops above 25 million sweep visits, one million mesh
+The app stops at 150 MiB per file, 320 MiB total, 30,000 in-scope elements per file,
+60,000 placed meshes and 192 MiB of positions and indices per comparison.
+Per revision it stops above 25 million leaf visits, one million mesh
 candidates, two million component probes or 20,000 pairs. The worker times
 out after two minutes. Browsers can run out of memory sooner. Split large
 projects into aligned zones.
 Only open trusted files. These budgets do not sandbox a hostile parser input.
 
 ## Development
+
+The [batched loader](https://github.com/xyzbety/IFCFlux/blob/789774a9f745bcf52e7716fe41fe167b680e8abd/src/utils/loader/IfcLoaderParser.ts)
+and [section box](https://github.com/xyzbety/IFCFlux/blob/789774a9f745bcf52e7716fe41fe167b680e8abd/src/utils/analysis/slice/sliceBox.ts)
+in IFCFlux inspired the progress updates and context clipping. CoordProof
+implements both in its own worker and Three.js viewer.
 
 Edit the ES modules under [docs/app](../docs/app/). Use Node.js 24, Python 3
 and Google Chrome for tests. From the checkout root, run

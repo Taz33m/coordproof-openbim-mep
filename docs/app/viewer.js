@@ -13,6 +13,7 @@ import {
   MeshStandardMaterial,
   OrbitControls,
   PerspectiveCamera,
+  Plane,
   Scene,
   Vector3,
   WebGLRenderer,
@@ -52,6 +53,7 @@ export function createViewer(host, setAvailable) {
   const scene = new Scene(),
     camera = new PerspectiveCamera(38, 1, 0.001, 10000);
   const renderer = new WebGLRenderer({ antialias: true, alpha: true });
+  renderer.localClippingEnabled = true;
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   const canvas = renderer.domElement;
   host.append(canvas);
@@ -209,12 +211,26 @@ export function createViewer(host, setAvailable) {
   };
   return {
     fit,
-    show(items, pair, isolated, reframe) {
+    show(items, pair, isolated, reframe, section) {
       clear();
       const selected = pair.filter(Boolean);
       surroundings(items, selected, isolated);
       if (pair[0]) highlight(pair[0], 0x247afb);
       if (pair[1]) highlight(pair[1], 0xff8026);
+      // Clip only the surroundings. The selected solids remain intact.
+      const material = context.mesh.material[1];
+      const planes = [];
+      if (section && selected.length) {
+        const bounds = focus.clone().expandByScalar(0.5);
+        for (let i = 0; i < 3; i++) {
+          const axis = new Vector3().setComponent(i, 1);
+          planes.push(
+            new Plane(axis, -bounds.min.getComponent(i)),
+            new Plane(axis.clone().negate(), bounds.max.getComponent(i)),
+          );
+        }
+      }
+      material.clippingPlanes = planes;
       if (reframe || focus.isEmpty()) fit();
       redraw();
     },

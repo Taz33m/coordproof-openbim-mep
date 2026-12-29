@@ -124,7 +124,7 @@ header {
   grid-template-columns: minmax(395px, 0.9fr) 1.1fr;
   gap: 7vw;
   align-items: center;
-  padding: 46px 5vw;
+  padding: 24px 5vw;
 }
 .kicker {
   text-transform: uppercase;
@@ -204,15 +204,30 @@ button[aria-pressed='true'] {
   display: grid;
   gap: 8px;
 }
+.classFilter {
+  grid-column: 1/-1;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  white-space: nowrap;
+}
+.group select {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--line);
+  background: #12171f;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  padding: 10px;
+  border-radius: 6px;
+}
 .group b {
   font-weight: 400;
   font-size: 13px;
 }
 .dual .group {
   grid-template-columns: 1fr 1fr;
-}
-.dual b {
-  grid-column: 1/-1;
 }
 .slot {
   position: relative;
@@ -459,6 +474,7 @@ summary {
   padding: 20px;
 }
 .foot {
+  flex-wrap: wrap;
   border-top: 1px solid var(--line);
   justify-content: space-between;
   padding: 12px;
@@ -467,7 +483,15 @@ summary {
 .foot button {
   padding: 7px 10px;
 }
+#exportNote:empty {
+  display: none;
+}
+#exportNote,
 #pages {
+  width: 100%;
+}
+#pages {
+  justify-content: center;
   gap: 7px;
 }
 #save {
@@ -488,6 +512,7 @@ summary {
   flex-wrap: wrap;
 }
 .tools {
+  flex-wrap: wrap;
   gap: 6px;
 }
 .tools button {
