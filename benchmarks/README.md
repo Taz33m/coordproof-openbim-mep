@@ -91,6 +91,45 @@ reports and checks the exact identities of one new, three persistent and
 one resolved pair. Both versions have four collisions. The second version
 is a controlled edit of the attributed dataset, not a field-issued revision.
 
+## Successive project revisions
+
+[OpeningDesign’s Salon Studios](https://gitlab.com/openingdesign/salon_studios)
+has a public [history of the project IFC](https://gitlab.com/openingdesign/salon_studios/-/commits/main/Models%20and%20CAD/BlenderBIM/Salon_Studios.ifc).
+The browser compared six successive saved versions from 16–25 August
+2023 in chronological order, without editing any file. They cover a
+permit set, work on links and a contractor review. These are architectural
+project snapshots. They do not represent five approved MEP deliveries.
+
+| Earlier → later commit | New | Resolved | Persistent | Unverified | Missing current element | Median |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1c4c5919 → 61bd4d6a | 3 | 0 | 755 | 328 | 0 | 1.330 s |
+| 61bd4d6a → 242213df | 6 | 4 | 751 | 331 | 3 | 1.339 s |
+| 242213df → 3ee9f833 | 86 | 0 | 218 | 868 | 805 | 1.325 s |
+| 3ee9f833 → b8945ba3 | 41 | 0 | 304 | 63 | 3 | 0.832 s |
+| b8945ba3 → e4db2ddc | 1 | 1 | 339 | 53 | 5 | 0.826 s |
+
+Each comparison is **partial**. The first three files each have 47
+represented elements without usable meshes. The last three each have two.
+No pair with a missing current element was counted as resolved. The missing
+column is a subset of Unverified, which also covers uncertain depths and
+incomplete geometry. No approvals were allowed. The results measure
+repeatability on real exports. There is no human-labelled ground truth
+for which overlaps require action.
+
+Each row uses three fresh offline pages in Chrome 159 on macOS arm64,
+all supported classes within one model, and a 0.1 mm threshold. The timing
+starts at Compare and ends two frames after canvas creation. The
+[runner](../web/successive.mjs) checks input hashes, status counts,
+coverage and repeatable pair IDs and depths. Use the browser prerequisites
+below. Only the explicit download option fetches models from GitLab.
+The repository contains no Salon Studios models.
+
+```sh
+cd web
+node successive.mjs ../build/salon 3 --download
+node successive.mjs ../build/salon 3
+```
+
 ## Large revision review
 
 Two synthetic reports have 10,000 clashes each. Their overlap leaves 1,000
@@ -141,19 +180,19 @@ thresholds.
 
 | Comparison | Input MiB | Median | Mesh MiB | New / resolved / persistent | At 10 mm | Unmeasured |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Sixty5 ventilation | 226.2 | 11.36 s | 33.0 | 1 / 1 / 3,212 | 3,205 | 0 |
-| Sixty5 electrical | 106.7 | 11.86 s | 29.0 | 0 / 0 / 10,330 | 9,191 | 0 |
+| Sixty5 ventilation | 226.2 | 11.37 s | 33.0 | 1 / 1 / 3,212 | 3,205 | 0 |
+| Sixty5 electrical | 106.7 | 11.91 s | 29.0 | 0 / 0 / 10,331 | 9,191 | 0 |
 | West Riverside Hospital | 82.0 | 2.34 s | 30.0 | 0 / 0 / 82 | 72 | 0 |
-| Dental Clinic (partial) | 156.9 | 4.84 s | 23.4 | 0 / 0 / 719 | 683 | 0 |
+| Dental Clinic (partial) | 156.9 | 4.82 s | 23.4 | 0 / 0 / 719 | 683 | 0 |
 
 **IfcFlowSegment × IfcBeam**
 
 | Comparison | Input MiB | Median | Mesh MiB | New / resolved / persistent | At 10 mm | Unmeasured |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Sixty5 ventilation | 226.2 | 2.32 s | 14.2 | 1 / 1 / 3 | 3 | 0 |
-| Sixty5 electrical | 106.7 | 1.35 s | 13.3 | 0 / 0 / 20 | 18 | 0 |
-| West Riverside Hospital | 82.0 | 1.40 s | 21.4 | 0 / 0 / 32 | 26 | 0 |
-| Dental Clinic (partial) | 156.9 | 3.84 s | 18.0 | 0 / 0 / 103 | 89 | 0 |
+| Sixty5 ventilation | 226.2 | 1.85 s | 14.2 | 1 / 1 / 3 | 3 | 0 |
+| Sixty5 electrical | 106.7 | 1.32 s | 13.3 | 0 / 0 / 20 | 18 | 0 |
+| West Riverside Hospital | 82.0 | 1.34 s | 21.4 | 0 / 0 / 32 | 26 | 0 |
+| Dental Clinic (partial) | 156.9 | 3.46 s | 18.0 | 0 / 0 / 103 | 89 | 0 |
 
 Headless Chrome 159 on an Apple M5 Pro, macOS arm64, using SwiftShader.
 Each median covers three fresh pages with the engine ready and network
@@ -171,7 +210,14 @@ twice to check stability. None are field-issued revision pairs.
 The scoped results retain the four ventilation baseline pairs and all 20
 electrical CLI pairs. Cable tray `2vM2qjVqT7t9C60xauaSSe` × beam
 `3BkEVBCnD0AgU7rjkPHeOO` stays in the JSON report under `ignored` at 0 mm.
-The all-class runs retain the same active pair IDs at 0.1 mm. At 10 mm,
+Both all-class runs retain the scoped pair IDs at 0.1 mm.
+The PVC bend `3EyhfCtvL5SRkPYszrQ1is` against wall
+`2$GiA0FALCKuqNnxjNZIFj` was outside the historical depth audit. A
+section sample returned 0.09 mm. Checking projected surfaces returned
+0.19 mm, consistent with 0.18873 mm from separately tessellated IFC
+geometry and an axial sweep. This adds one active electrical pair at
+0.1 mm. Grouping those 10,331 pairs produces 4,920 review groups,
+including singletons. This measures list length, not review time. At 10 mm,
 129 formerly unmeasured electrical pairs now fall within tolerance.
 The structural file contains 251 wall axis polylines alongside the wall
 bodies. The worker skips those reference lines when counting empty parts.

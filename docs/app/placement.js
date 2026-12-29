@@ -52,7 +52,12 @@ export function axisPolylines(api, model, element) {
       if (!item?.value) return new Set();
       const { value } = item;
       if (!axis) other.add(value);
-      else if (api.GetNameFromTypeCode(api.GetLineType(model, value)) === 'IfcPolyline') axes.add(value);
+      else if (
+        ['IfcPolyline', 'IfcIndexedPolyCurve', 'IfcTrimmedCurve'].includes(
+          api.GetNameFromTypeCode(api.GetLineType(model, value)),
+        )
+      )
+        axes.add(value);
     }
   }
   for (const id of other) axes.delete(id);

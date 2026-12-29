@@ -236,7 +236,7 @@ def _index(report: Report) -> dict[Pair, Report]:
     return index
 
 
-def _read(path: Path) -> tuple[Report, str, dict[Pair, Report]]:
+def _read_bytes(path: Path) -> bytes:
     initial = path.lstat()
     if not stat.S_ISREG(initial.st_mode):
         raise ValueError(f"expected a regular report file: {path}")
@@ -255,6 +255,11 @@ def _read(path: Path) -> tuple[Report, str, dict[Pair, Report]]:
             "report changed during read",
         )
     _require(len(raw) <= MAX_REPORT_BYTES, f"{path.name} exceeds {MAX_REPORT_BYTES} bytes")
+    return raw
+
+
+def _read(path: Path) -> tuple[Report, str, dict[Pair, Report]]:
+    raw = _read_bytes(path)
     try:
         data = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_keys)
         fingerprint = hashlib.sha256(raw).hexdigest()

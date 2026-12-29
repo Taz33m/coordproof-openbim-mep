@@ -266,6 +266,15 @@ export function measure(left, right, budget) {
   }
   let method = convex ? 'sat' : 'section';
   let depth = convex ? convexDepth(a, b) : a && b ? sectionDepth(left, right, a, b, budget) : null;
+  // A small positive sample can be as misleading as an empty one. A curved
+  // edge can peak between grid lines. Check shallow sections against the
+  // full triangle surfaces, independent of the adjustable review threshold.
+  // If that check runs out of work, retain the pair for manual review.
+  if (method === 'section' && depth > 0 && depth <= 0.0002 && !(a.orthogonal && b.orthogonal)) {
+    depth = surfaceDepth(left, right, budget);
+    method = 'surface';
+    if (depth === null) return { mm: null, method: 'unmeasured' };
+  }
   // A declared solid can still have seams after tessellation. For the
   // surface estimate require a known representation on both sides and
   // at least one solid. Two open sheets have no defined inside.

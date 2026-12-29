@@ -254,3 +254,21 @@ test('dense projected faces give the same depth in either order', () => {
     assert.deepEqual(hit.depth, { mm: 400, method: 'surface' });
   }
 });
+
+test('shallow curved or sloped sections get a surface check before tolerance filtering', () => {
+  // The broad flange penetrates 0.09 mm. A second tab between grid lines
+  // reaches 0.19 mm. Its sloped back keeps the grid from using planar cuts.
+  const flange = cube('a', 0.99991, 0, 0, 0.9).parts[0];
+  const tab = cube('b', 0.99981, 0.94, 0.94, 0.02).parts[0];
+  for (let i = 0; i < tab.positions.length; i += 3)
+    if (tab.positions[i] > 1) tab.positions[i] += 0.01 * (tab.positions[i + 1] - 0.94);
+  const positions = new Float32Array([...flange.positions, ...tab.positions]);
+  const indices = new Uint32Array([...flange.indices, ...tab.indices.map((i) => i + 8)]);
+  const box = new Box3().setFromArray(positions);
+  const fitting = { id: 'bend', box, parts: [{ positions, indices, box }] };
+  const hits = detect([fitting], [cube('wall', 0)]);
+  const rows = changes(new Map(), hits);
+  assert.deepEqual(rows[0].depths[1], { mm: 0.19, method: 'surface' });
+  assert.equal(classify(rows, 0.1)[0].status, 'new');
+  assert.equal(classify(rows, 0.19).length, 0);
+});

@@ -142,11 +142,13 @@ function spatialIndex(items) {
   return { box, left: spatialIndex(items.slice(0, mid)), right: spatialIndex(items.slice(mid)) };
 }
 
-export function detect(a, b, baseline) {
+export function revisionBudget() {
+  return { world: placementCache(), checks: 0, probes: 0, rays: 0, projections: 0, scanned: 0, hits: 0 };
+}
+
+export function detect(a, b, baseline, budget = revisionBudget()) {
   const index = spatialIndex([...(b ?? a)]);
-  const pairs = new Map(),
-    budget = { world: placementCache(), checks: 0, probes: 0, rays: 0, projections: 0 };
-  let scanned = 0;
+  const pairs = new Map();
   function visit(left, node) {
     if (!overlap(left.box, node.box)) return;
     if (!node.items) {
@@ -155,7 +157,7 @@ export function detect(a, b, baseline) {
       return;
     }
     for (const right of node.items) {
-      if (++scanned > 25000000)
+      if (++budget.scanned > 25000000)
         throw Error('Too many neighbouring elements. Split this model into smaller zones.');
       if (!b && left.id >= right.id) continue;
       if (!overlap(left.box, right.box)) continue;
@@ -165,7 +167,7 @@ export function detect(a, b, baseline) {
       const depth = reuse ? baseline.before.get(key)?.depth : penetration(left, right, budget);
       if (!depth) continue;
       pairs.set(key, { ids, depth });
-      if (pairs.size > 20000) throw Error('More than 20,000 clashes. Compare a smaller area.');
+      if (++budget.hits > 20000) throw Error('More than 20,000 clashes. Compare a smaller area.');
     }
   }
   for (const item of a) visit(item, index);
@@ -184,13 +186,16 @@ export function changes(before, after) {
 // An inconclusive measurement stays in review even at high tolerances.
 export function classify(rows, toleranceMm) {
   const kept = [];
-  const passes = (d) => d && (d.mm === null || d.mm > toleranceMm);
   for (const row of rows) {
+    const passes = (d) => d && (d.mm === null || d.mm > (row.limit ?? toleranceMm));
     const [old, current] = row.depths.map(passes);
     if (!old && !current) continue;
-    kept.push({ ...row, status: !old ? 'new' : current ? 'persistent' : 'resolved' });
+    const reason =
+      row.reason || (row.depths.some((d) => d?.mm === null) ? 'Depth could not be verified' : '');
+    const status = reason ? 'unverified' : !old ? 'new' : current ? 'persistent' : 'resolved';
+    kept.push(reason ? { ...row, reason, status } : { ...row, status });
   }
-  const rank = { new: 0, resolved: 1, persistent: 2 };
+  const rank = { new: 0, unverified: 1, resolved: 2, persistent: 3 };
   return kept.sort(
     (a, b) => rank[a.status] - rank[b.status] || a.ids.join('/').localeCompare(b.ids.join('/')),
   );

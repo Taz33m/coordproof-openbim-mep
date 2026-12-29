@@ -172,6 +172,36 @@ test('local IFC comparison in Chrome', { timeout: 90000 }, async (t) => {
     const archive = await exportFiles();
     return Object.fromEntries(Object.entries(archive).map(([k, v]) => [k, new TextDecoder().decode(v)]));
   };
+  await page.click('#approve');
+  await page.click('#confirm');
+  await page.waitForFunction(() => document.querySelector('#approve').textContent === 'Revoke approval');
+  const approved = await exportBCF();
+  assert.ok(
+    Object.values(approved).some(
+      (m) => m.includes('<Label>CoordProof approved</Label>') && m.includes('TopicStatus="Open"'),
+    ),
+  );
+  await visit();
+  await page.click('#sample');
+  await page.waitForSelector('#view canvas');
+  await page.waitForFunction(() => document.querySelector('#approve').textContent === 'Revoke approval');
+  await page.selectOption('#decisions', 'approved');
+  assert.equal(await page.locator('.row').count(), 1);
+  await page.fill('#limit', '2');
+  assert.equal(await page.locator('.row').count(), 0);
+  await page.selectOption('#decisions', 'reopened');
+  assert.equal(await page.locator('.row').count(), 1);
+  await page.fill('#limit', '0.1');
+  await page.selectOption('#decisions', 'all');
+  await page.click('#approve');
+  await page.click('#confirm');
+  await page.waitForFunction(() => document.querySelector('#approve').textContent === 'Approve pair');
+  await page.click('#group');
+  await page.click('.row:first-child');
+  assert.equal(await page.isVisible('#backGroups'), true);
+  assert.equal(await page.textContent('#bcf'), 'BCF · 1 ↓');
+  await page.click('#backGroups');
+  await page.click('#group');
   const bcf = await exportBCF();
   assert.match(bcf['bcf.version'], /VersionId="3.0"/);
   const markups = Object.keys(bcf).filter((path) => path.endsWith('/markup.bcf'));
@@ -435,7 +465,11 @@ test('local IFC comparison in Chrome', { timeout: 90000 }, async (t) => {
     if (validOffset) {
       assert.equal(await page.textContent('#notice'), '');
       assert.match(await page.textContent('#models div'), /1 round fitting rebuilt/);
-    } else assert.match(await page.textContent('#notice'), /could not be meshed/);
+    } else {
+      assert.match(await page.textContent('#partial'), /Partial comparison.*2 excluded/);
+      assert.match(await page.textContent('#models div'), /missing meshes/);
+      assert.equal(await page.isVisible('#approve'), false);
+    }
   }
   // Simulate lost STEP records inside a nested shape. Neither direction
   // may turn missing geometry into a change.
@@ -450,15 +484,20 @@ test('local IFC comparison in Chrome', { timeout: 90000 }, async (t) => {
     await page.click('#run');
     await page.waitForSelector('#view canvas, #notice:not(:empty)');
     assert.equal(await page.textContent('#notice'), '');
-    assert.match(await page.innerText('#partial'), /Partial comparison.*2 excluded/);
+    assert.match(await page.innerText('#partial'), /Partial comparison.*1 excluded/);
     assert.ok(await page.isVisible('#models div'));
     const json = page.waitForEvent('download');
     await page.click('#save');
     const partial = JSON.parse(await readFile(await (await json).path()));
     assert.equal(partial.partial, true);
     assert.equal(partial.models[side].excluded[0].missing, 1203);
-    assert.equal(partial.models[1 - side].excluded[0].id, partial.models[side].excluded[0].id);
-    assert.ok(partial.changes.length && partial.changes.every((row) => row.status === 'persistent'));
+    assert.equal(partial.models[1 - side].excluded.length, 0);
+    assert.ok(partial.changes.length);
+    for (const row of partial.changes) {
+      const affected = row.ids.includes(partial.models[side].excluded[0].id);
+      assert.equal(row.status, affected ? 'unverified' : 'persistent');
+    }
+    assert.equal(await page.isVisible('#approve'), false);
     const archive = await exportBCF();
     assert.match(
       archive[Object.keys(archive).find((name) => name.endsWith('markup.bcf'))],
@@ -489,8 +528,19 @@ test('local IFC comparison in Chrome', { timeout: 90000 }, async (t) => {
     await page.waitForSelector('#view canvas, #notice:not(:empty)');
     assert.equal(await page.textContent('#notice'), '');
     assert.ok((await page.locator('.row').count()) > 0);
-    assert.equal(await page.locator(added ? '.row:not(:has(.new))' : '.row:not(:has(.resolved))').count(), 0);
+    assert.equal(
+      await page.locator(added ? '.row:not(:has(.new))' : '.row:not(:has(.unverified))').count(),
+      0,
+    );
     assert.match(await page.textContent('#models div'), /empty scope/);
+    if (!added) {
+      await page.click('[data-status=unverified]');
+      const archive = await exportBCF();
+      const topic = archive[Object.keys(archive).find((path) => path.endsWith('/markup.bcf'))];
+      assert.match(topic, /<Label>Unverified<\/Label>/);
+      assert.match(topic, /TopicStatus="Review"/);
+      assert.equal(await page.isVisible('#approve'), false);
+    }
     await page.click(added ? '#revision button:first-child' : '#revision button:last-child');
     assert.match(await page.textContent('#pair'), /No match in this revision/);
   }
@@ -511,5 +561,45 @@ test('local IFC comparison in Chrome', { timeout: 90000 }, async (t) => {
   await page.click('#rules');
   await page.click('.savedRule button:last-child');
   assert.equal(await page.locator('.savedRule').count(), 0);
+  await visit();
+  await page.click('#mode button:last-child');
+  await page.click('#addModel');
+  await page.click('#addModel');
+  assert.equal(await page.locator('#matrix label').count(), 6);
+  await page.click('#removeModel');
+  await page.getByLabel('Check A × C').uncheck();
+  await page.getByLabel('B × C limit in mm').fill('10000');
+  await page.click('#rules');
+  await page.fill('#ruleName', 'Three models');
+  await page.click('#saveRule');
+  await visit();
+  await page.click('#rules');
+  await page.click('.savedRule button:first-child');
+  assert.equal(await page.locator('#inputs .group').count(), 3);
+  assert.equal(await page.getByLabel('Check A × C').isChecked(), false);
+  const third = await input('mechanical');
+  // A separately identified copy so B × C returns the same candidates, in reverse.
+  third.buffer = Buffer.from(
+    third.buffer
+      .toString()
+      .replace(/'([0-3])([A-Za-z0-9_$]{21})'/g, (_, i, rest) => "'" + ((Number(i) + 1) % 4) + rest + "'"),
+  );
+  for (const [j, file] of [
+    [0, await input('mechanical')],
+    [2, await input('baseline')],
+    [3, await input('current')],
+    [4, third],
+  ])
+    await page.setInputFiles('#slot' + j + ' input', file);
+  await page.click('#run');
+  await page.waitForSelector('#view canvas, #notice:not(:empty)');
+  assert.equal(await page.textContent('#notice'), '');
+  const exported = page.waitForEvent('download');
+  await page.click('#save');
+  const fed = JSON.parse(await readFile(await (await exported).path()));
+  assert.equal(fed.format, 'coordproof-browser-v2');
+  assert.deepEqual(fed.matrix, [{ sides: [0, 1] }, { sides: [1, 2], limit: 10000 }]);
+  assert.ok(fed.changes.length && fed.changes.every((c) => c.sides.join() === '0,1'));
+  assert.ok(fed.ignored.some((c) => c.limit === 10000 && c.sides.join() === '1,2'));
   assert.deepEqual(errors, []);
 });

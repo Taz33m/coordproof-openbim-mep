@@ -163,7 +163,7 @@ export async function archive({ models, layout, scope, origin, toleranceMm, part
           '>'
       : '';
   }
-  for (const { items, label, revision, issue = {}, depths } of topics) {
+  for (const { items, label, revision, issue = {}, depths, limit, decision } of topics) {
     const topic = issue.guid ?? (await uuid([project, ...items.map((item) => item.id)]));
     if (topicIds.has(topic)) throw Error('Duplicate BCF topic ID. Review the imported issues.');
     topicIds.add(topic);
@@ -175,13 +175,23 @@ export async function archive({ models, layout, scope, origin, toleranceMm, part
       add(topic + '/viewpoint.bcfv', viewpoint(guid, items, origin));
     }
     const type = issue.type || 'Clash',
-      status = issue.status || (revision ? 'Open' : 'Review');
+      status = issue.status || (revision && label !== 'Unverified' ? 'Open' : 'Review');
     const tags = new Set([
       label,
       ...(issue.labels ?? []).filter(
-        (t) => !['New', 'Persistent', 'Resolved', 'Partial comparison'].includes(t),
+        (t) =>
+          ![
+            'New',
+            'Persistent',
+            'Resolved',
+            'Unverified',
+            'CoordProof approved',
+            'CoordProof reopened',
+            'Partial comparison',
+          ].includes(t),
       ),
     ]);
+    if (decision) tags.add('CoordProof ' + decision);
     if (partial) tags.add('Partial comparison');
     types.add(type);
     statuses.add(status);
@@ -219,7 +229,7 @@ export async function archive({ models, layout, scope, origin, toleranceMm, part
         : issue.description;
     const generated =
       issue.author === author &&
-      /^(New|Resolved|Persistent) · (Baseline|Current) · mesh overlap\n/.test(previous);
+      /^(New|Resolved|Persistent|Unverified) · (Baseline|Current) · mesh overlap\n/.test(previous);
     const summary = label + ' · ' + (revision ? 'Current' : 'Baseline') + ' · mesh overlap';
     // Only refresh our own summary line. External reviewers can append notes
     // to a generated description without changing the original author.
@@ -238,12 +248,12 @@ export async function archive({ models, layout, scope, origin, toleranceMm, part
         ? 'CoordProof depth (baseline to current) ' +
           depths.map(measure).join(' → ') +
           ' · Ignore ≤ ' +
-          toleranceMm +
+          (limit ?? toleranceMm) +
           ' mm'
         : '';
     const body = description + (comparison ? '\n' + comparison : '');
     const title =
-      issue.title?.replace(/^(New|Resolved|Persistent) · /, generated ? label + ' · ' : '$&') ||
+      issue.title?.replace(/^(New|Resolved|Persistent|Unverified) · /, generated ? label + ' · ' : '$&') ||
       label + ' · ' + items.map((item) => item.name).join(' × ');
     add(
       topic + '/markup.bcf',
