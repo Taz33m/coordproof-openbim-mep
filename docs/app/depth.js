@@ -4,6 +4,7 @@ import { DoubleSide, Ray, Vector3 } from './vendor/geometry.js';
 
 const precision = 0.000005; // 0.005 mm, half a displayed unit
 const profiles = new Map();
+const sampleLimit = 500000; // Each revision gets separate allowances for initial and refined sections.
 
 function direction(list, v) {
   if (v.lengthSq() < 1e-22) return;
@@ -129,7 +130,7 @@ function exitDistance(ranges) {
   return start < -precision && end > precision ? Math.min(-start, end) : 0;
 }
 
-function sectionDepth(left, right, a, b, budget) {
+function sections(left, right, a, b, budget, resolution) {
   let complete = a.orthogonal && b.orthogonal;
   const points = [...a.points, ...b.points];
   const samples = [0, 1, 2].map((k) => {
@@ -142,7 +143,7 @@ function sectionDepth(left, right, a, b, budget) {
     ].sort((x, y) => x - y);
     if (complete && cuts.length <= 13) return cuts.slice(1).map((x, i) => (x + cuts[i]) / 2);
     complete = false;
-    return Array.from({ length: 7 }, (_, i) => low + ((high - low) * (i + 0.5)) / 7);
+    return Array.from({ length: resolution }, (_, i) => low + ((high - low) * (i + 0.5)) / resolution);
   });
   let distance = Infinity;
   for (let k = 0; k < 3; k++) {
@@ -153,14 +154,14 @@ function sectionDepth(left, right, a, b, budget) {
     const ranges = [];
     for (const x of samples[u])
       for (const y of samples[v]) {
-        if (++budget.rays > 500000) throw Error('Too many depth samples. Choose a narrower scope.');
+        if (++budget.rays > sampleLimit) return null;
         ray.origin.setComponent(u, x).setComponent(v, y);
         const one = intervals(left, ray),
           two = intervals(right, ray);
         if (!one || !two) return null;
         for (let i = 0; i < one.length; i += 2)
           for (let j = 0; j < two.length; j += 2) {
-            if (ranges.length >= 8192) return null;
+            if (ranges.length >= 32768) return null;
             ranges.push([two[j] - one[i + 1], two[j + 1] - one[i]]);
           }
       }
@@ -169,6 +170,23 @@ function sectionDepth(left, right, a, b, budget) {
     distance = Math.min(distance, depth);
   }
   return distance;
+}
+
+// A coarse grid can miss an entire flange on a long diagonal beam. Only
+// refine inconclusive closed solids. Require two positive estimates within
+// 0.1 mm with a separate per-revision cap so retries cannot starve other pairs.
+function sectionDepth(left, right, a, b, budget) {
+  const initial = sections(left, right, a, b, budget, 7);
+  if (initial !== null || budget.rays > sampleLimit) return initial;
+  const retries = (budget.retries ??= { rays: 0 });
+  let previous = null;
+  for (const resolution of [15, 31, 63, 127]) {
+    if (retries.rays + 3 * resolution * resolution > sampleLimit) return null;
+    const next = sections(left, right, a, b, retries, resolution);
+    if (next > 0 && previous > 0 && Math.abs(next - previous) <= 0.0001) return next;
+    previous = next;
+  }
+  return null;
 }
 
 export function measure(left, right, budget) {

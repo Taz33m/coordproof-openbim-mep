@@ -12,7 +12,7 @@ const modules = {
     export {OrbitControls} from 'three/addons/controls/OrbitControls.js';
     export {MeshBVH} from 'three-mesh-bvh';`,
   archive: "export {zipSync, strToU8, unzipSync} from 'fflate';",
-  ifc: "export {IfcAPI, LogLevel, IFCELEMENT, IFCPROJECT} from 'web-ifc';",
+  ifc: "export {IfcAPI, LogLevel, IFCELEMENT, IFCPROJECT, REF} from 'web-ifc';",
 };
 for (const [name, contents] of Object.entries(modules)) {
   const bundle = await build({

@@ -52,9 +52,19 @@ async function revision(file) {
 const limits = {
   sixty5: 'Geometry budget exceeded.',
   west_riverside_hospital: '1649 represented elements could not be meshed, including IfcDuctFitting.',
-  dental_clinic: 'IFC engine could not mesh this scope.',
 };
+// Closed solids missed by the original coarse section grid. These are
+// estimates in the common browser frame, not exact separating distances.
+const hospital = [
+  ['0183u0rwf0rQClyhlpGyVN', '0L5SjV4BjBEO27Tw$mhMQ9', 104.39],
+  ['03qaNJULP1cvoRu8cCb_45', '3XDmli$x900hbE9CJrbhNv', 492.3],
+  ['1I13TIA1f1sxjHt01dLJZx', '3W4UPvPfv6vOSdYhV7_Pmt', 55.76],
+  ['1VdPTSg7P7VfeWKM6ZpCOr', '3W4UPvPfv6vOSdYhV7_Pmt', 56.13],
+];
 const expected = {
+  mep: all
+    ? [[0, 0, 719], '7be693d1e70dbb99b8b36e47a5253140aaa9dc2d98ac5dcd9bc6773775d4da18']
+    : [[0, 0, 103], 'f222b9a71a1b4c465bb9a49e2fce0b16f1cf32ca8d3a577ee98c1097e6f4b616'],
   ventilation: [[1, 1, 3], '4e58b504048e6d400de438e0eb6e98adf6766f8ff818a5f15e5c6bd8dd7dbc70'],
   electrical: [[0, 0, 20], 'd44a7c8eeb86a4617bd6092e9ddcbf2407dd1c106adc5b3faebbcc7b9f22575c'],
   mech_ifc4: [[0, 0, 31], '3b5aedd0afa3ac42ccd5ea8825d5394a82604f52de0cf24f2ac0ff470fff1e04'],
@@ -103,7 +113,7 @@ try {
         await page.click('#run');
         await page.waitForSelector('#view canvas, #notice:not(:empty)', { timeout: 130000 });
         const error = await page.innerText('#notice');
-        const limit = all || project === 'dental_clinic' ? limits[project] : null;
+        const limit = all ? limits[project] : null;
         if (limit) {
           assert.ok(
             error.startsWith(discipline + '.ifc — ' + limit),
@@ -119,7 +129,9 @@ try {
         const seconds = +((performance.now() - start) / 1000).toFixed(3);
         const event = page.waitForEvent('download');
         await page.click('#save');
-        const { changes, ignored, toleranceMm } = JSON.parse(await readFile(await (await event).path()));
+        const { changes, ignored, toleranceMm, models, partial } = JSON.parse(
+          await readFile(await (await event).path()),
+        );
         assert.equal(toleranceMm, 0.1);
         if (discipline === 'electrical') {
           assert.equal(ignored.length, 1);
@@ -130,7 +142,25 @@ try {
           );
         }
         const unmeasured = changes.filter((c) => c.depths.some((d) => d?.mm === null)).length;
-        assert.equal(unmeasured, discipline === 'mech_ifc4' ? 4 : 0);
+        const dental = project === 'dental_clinic';
+        assert.equal(unmeasured, all && dental ? 32 : 0);
+        assert.equal(partial, dental);
+        assert.equal(await page.isVisible('#partial'), dental);
+        const excluded = models.flatMap((m) => m.excluded);
+        assert.equal(excluded.length, dental ? (all ? 5660 : 814) : 0);
+        assert.equal(models[0].damaged, dental);
+        assert.ok(excluded.every((e) => e.missing > 0));
+        const skipped = new Set(excluded.map((e) => e.id));
+        assert.ok([...changes, ...ignored].every((row) => !row.ids.some((id) => skipped.has(id))));
+        if (discipline === 'mech_ifc4') {
+          for (const [a, b, mm] of hospital) {
+            const pair = changes.find((c) => c.ids[0] === a && c.ids[1] === b);
+            assert.ok(
+              pair?.depths.every((d) => d.method === 'section' && Math.abs(d.mm - mm) < 0.1),
+              a,
+            );
+          }
+        }
         const baseline = changes
           .filter((c) => c.status !== 'new')
           .map((c) => c.ids)
@@ -155,15 +185,29 @@ try {
         // Threshold changes and issue exchange are outside the timed interval.
         await page.fill('#limit', '10');
         const at10 = Number(await page.textContent('#total'));
-        assert.equal(at10, { ventilation: 3, electrical: 18, mech_ifc4: 26 }[discipline]);
+        assert.equal(
+          at10,
+          { ventilation: 3, electrical: 18, mech_ifc4: 26, mep: all ? 684 : 89 }[discipline],
+        );
         await page.fill('#limit', '0.1');
-        const download = page.waitForEvent('download');
-        await page.click('#bcf');
-        const file = join(dir, discipline + '.bcf');
-        await (await download).saveAs(file);
-        await page.setInputFiles('#bcfFile', file);
-        await page.waitForSelector('#importNote:not(:empty)');
-        assert.ok((await page.textContent('#importNote')).startsWith(changes.length + ' linked · 0 skipped'));
+        // Larger sets fit in disjoint batches by structural class.
+        const filters = changes.length > 500 ? new Set(changes.map((row) => row.baseline[1].type)) : [''];
+        let linked = 0;
+        for (const type of filters) {
+          await page.fill('#search', type);
+          const count = type ? changes.filter((row) => row.baseline[1].type === type).length : changes.length;
+          const download = page.waitForEvent('download');
+          await page.click('#bcf');
+          const file = join(dir, discipline + type + '.bcf');
+          await (await download).saveAs(file);
+          await page.setInputFiles('#bcfFile', file);
+          await page.waitForFunction(
+            (n) => document.querySelector('#importNote').textContent.startsWith(n + ' linked · 0 skipped'),
+            count,
+          );
+          linked += count;
+        }
+        assert.equal(linked, changes.length);
         console.log(
           JSON.stringify({
             project,
@@ -174,7 +218,8 @@ try {
             counts,
             at10,
             unmeasured,
-            linked: changes.length,
+            linked,
+            excluded: excluded.length,
             baseline: digest,
           }),
         );

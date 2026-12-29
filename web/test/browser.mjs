@@ -47,12 +47,15 @@ test('local IFC comparison in Chrome', { timeout: 90000 }, async (t) => {
   await page.waitForSelector('#view canvas');
   assert.equal(await page.locator('.row').count(), 4);
   assert.equal(await page.innerText('#counts'), 'Baseline 3 → Current 3');
-  const exportBCF = async () => {
+  const exportFiles = async () => {
     const event = page.waitForEvent('download');
     await page.click('#bcf');
     const file = await event;
     assert.equal(file.suggestedFilename(), 'coordproof.bcf');
-    const archive = unzipSync(await readFile(await file.path()));
+    return unzipSync(await readFile(await file.path()));
+  };
+  const exportBCF = async () => {
+    const archive = await exportFiles();
     return Object.fromEntries(Object.entries(archive).map(([k, v]) => [k, new TextDecoder().decode(v)]));
   };
   const bcf = await exportBCF();
@@ -125,7 +128,14 @@ test('local IFC comparison in Chrome', { timeout: 90000 }, async (t) => {
       name: 'review.bcfzip',
       mimeType: 'application/zip',
       buffer: Buffer.from(
-        zipSync(Object.fromEntries(Object.entries(files).map(([name, text]) => [name, strToU8(text)]))),
+        zipSync(
+          Object.fromEntries(
+            Object.entries(files).map(([name, text]) => [
+              name,
+              typeof text === 'string' ? strToU8(text) : text,
+            ]),
+          ),
+        ),
       ),
     };
   }
@@ -146,28 +156,79 @@ test('local IFC comparison in Chrome', { timeout: 90000 }, async (t) => {
     '0 linked',
   );
   await page.context().setOffline(true);
+  const camera = '5b5d9113-87a8-4c2f-bad6-7446c1d0f122';
+  const doc = 'c81ed49a-c2d8-4d60-84b2-57a8d9871911';
+  const comment = '41ec94cc-657b-4931-8769-c82321853091';
+  const ref = '3153734b-314d-4847-8cc7-cb8843e63ea6';
+  const filename = issueGuid + '/review.bcfv';
+  const custom = bcf[viewKey]
+    .replace(/VisualizationInfo Guid="[^"]+"/, `VisualizationInfo Guid="${camera}"`)
+    .replaceAll('OrthogonalCamera', 'PerspectiveCamera')
+    .replace(/<ViewToWorldScale>.*?<\/ViewToWorldScale>/, '<FieldOfView>46</FieldOfView>')
+    .replace(
+      '</VisualizationInfo>',
+      `<Bitmaps><Bitmap><Format>png</Format><Reference>mark.png</Reference>
+    <Location><X>0</X><Y>0</Y><Z>0</Z></Location><Normal><X>1</X><Y>0</Y><Z>0</Z></Normal>
+    <Up><X>0</X><Y>0</Y><Z>1</Z></Up><Height>0.2</Height></Bitmap></Bitmaps></VisualizationInfo>`,
+    );
+  const links = `<BimSnippet SnippetType="IFC" IsExternal="false"><Reference>note.ifc</Reference><ReferenceSchema>urn:example</ReferenceSchema></BimSnippet>
+    <DocumentReferences><DocumentReference Guid="${ref}"><DocumentGuid>${doc}</DocumentGuid><Description>Redline</Description></DocumentReference></DocumentReferences>
+    <Comments><Comment Guid="${comment}"><Date>2025-06-01T09:00:00Z</Date><Author>Sam</Author><Comment>Review</Comment><Viewpoint Guid="${camera}"/></Comment></Comments>`;
+  const viewpoint = `<ViewPoint Guid="${camera}"><Viewpoint>review.bcfv</Viewpoint><Snapshot>review.png</Snapshot><Index>0</Index></ViewPoint>`;
+  const binary = {
+    [issueGuid + '/review.png']: new Uint8Array([137, 80, 78, 71, 0, 255]),
+    [issueGuid + '/mark.png']: new Uint8Array([137, 80, 78, 71, 1, 222]),
+    [issueGuid + '/note.ifc']: strToU8('ISO-10303-21;'),
+    ['Documents/' + doc]: new Uint8Array([37, 80, 68, 70, 45, 0, 232]),
+    [filename]: strToU8(custom),
+    [viewKey]: strToU8(bcf[viewKey]),
+  };
   const edited = {
     ...bcf,
+    ...binary,
+    [key.split('/')[0] + '/other.png']: 'other',
+    'documents.xml': `<DocumentInfo><Documents><Document Guid="${doc}"><Filename>plans/Review &amp; mark.pdf</Filename></Document></Documents></DocumentInfo>`,
     [newKey]: bcf[newKey]
+      .replace('<Viewpoints>', links + '<Viewpoints>')
+      .replace('</Viewpoints>', viewpoint + '</Viewpoints>')
       .replace('TopicStatus="Open"', 'TopicStatus="In progress"')
       .replace('<Description>', '<AssignedTo>Sam &amp; Lee</AssignedTo><Description>')
       .replace('</Description>', '\nKeep this external note.</Description>'),
   };
+  const incomplete = { ...edited };
+  delete incomplete['Documents/' + doc];
+  await loadBCF(incomplete, 'Import failed. Missing BCF attachment');
+  await loadBCF(
+    { ...edited, [newKey]: edited[newKey].replace('review.png', '../review.png') },
+    'Import failed. Unsafe',
+  );
   await loadBCF(edited, '4 linked');
   await page.click('#editIssue');
+  assert.match(await page.textContent('#issueFiles'), /2 viewpoints · 4 attachments/);
   assert.equal(await page.inputValue('#assignee'), 'Sam & Lee');
   assert.equal(await page.inputValue('#issueStatus'), 'In progress');
   await page.fill('#comment', 'Shift <tray> & confirm');
   await page.selectOption('#issueStatus', 'Closed');
   await page.click('#updateIssue');
   await loadBCF(bcf, '0 linked');
+  const archived = await exportFiles();
+  for (const [name, bytes] of Object.entries(binary)) assert.deepEqual(archived[name], bytes, name);
   const updated = await exportBCF();
+  assert.ok(updated[newKey].includes(viewpoint));
+  assert.ok(updated[newKey].includes(`<Viewpoint Guid="${camera}"/>`));
+  assert.ok(updated[newKey].includes('<DocumentGuid>' + doc + '</DocumentGuid>'));
+  assert.ok(updated[newKey].includes('<Reference>note.ifc</Reference>'));
+  assert.match(updated['documents.xml'], /plans\/Review &amp; mark.pdf/);
+  assert.ok(!Object.keys(updated).some((name) => name.includes('other.png')));
   assert.match(updated[newKey], /TopicStatus="Closed"/);
   assert.ok(updated[newKey].includes('Shift &lt;tray&gt; &amp; confirm'));
   assert.ok(updated[newKey].includes('Keep this external note.'));
   assert.equal(updated[newKey].match(/CoordProof depth/g).length, 1);
   assert.match(updated[newKey], /<AssignedTo>Sam &amp; Lee<\/AssignedTo>/);
   assert.ok(updated[newKey].includes('Current') && updated[newKey].includes('300 mm'));
+  await page.click('[data-status=resolved]');
+  const filtered = await exportFiles();
+  assert.ok(!filtered['documents.xml'] && Object.keys(binary).every((name) => !filtered[name]));
   await page.context().setOffline(false);
   await page.click('#reset');
   await page.waitForSelector('body[data-ready]');
@@ -247,6 +308,34 @@ test('local IFC comparison in Chrome', { timeout: 90000 }, async (t) => {
   await page.waitForSelector('#view canvas');
   assert.match(await page.textContent('#models div'), /IfcFlowSegment/);
   assert.match(await page.textContent('#models div'), /18 elements/);
+  // Simulate lost STEP records inside a nested shape. Neither direction
+  // may turn missing geometry into a change.
+  const damaged = await input('mechanical');
+  damaged.buffer = Buffer.from(
+    damaged.buffer.toString().replace(/#1203=IFCEXTRUDEDAREASOLID[^;]+;/, '/*\0\0*/'),
+  );
+  for (const side of [0, 1]) {
+    await visit();
+    await page.setInputFiles('#slot' + side + ' input', damaged);
+    await page.setInputFiles('#slot' + (1 - side) + ' input', await input('mechanical'));
+    await page.click('#run');
+    await page.waitForSelector('#view canvas, #notice:not(:empty)');
+    assert.equal(await page.textContent('#notice'), '');
+    assert.match(await page.innerText('#partial'), /Partial comparison.*2 excluded/);
+    assert.ok(await page.isVisible('#models div'));
+    const json = page.waitForEvent('download');
+    await page.click('#save');
+    const partial = JSON.parse(await readFile(await (await json).path()));
+    assert.equal(partial.partial, true);
+    assert.equal(partial.models[side].excluded[0].missing, 1203);
+    assert.equal(partial.models[1 - side].excluded[0].id, partial.models[side].excluded[0].id);
+    assert.ok(partial.changes.length && partial.changes.every((row) => row.status === 'persistent'));
+    const archive = await exportBCF();
+    assert.match(
+      archive[Object.keys(archive).find((name) => name.endsWith('markup.bcf'))],
+      /Partial comparison/,
+    );
+  }
   // Keep the electrical slab, but reclassify every distribution element.
   // Project continuity must be checked outside the now-empty selection.
   const empty = await input('baseline');

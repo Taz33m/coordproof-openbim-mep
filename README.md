@@ -43,7 +43,12 @@ shareable offline reports and can fail a build on new clashes.
    tolerance on your next project.
 5. Choose **Import BCF** to link an existing review by IFC IDs. Assign an
    issue, change its status or comment under **Issue details**. **BCF** exports
-   the matching list. **All JSON** includes the ignored candidates too.
+   the matching list with the reviewer’s original cameras and linked
+   attachments. **All JSON** includes the ignored candidates and exclusions.
+
+If **Partial comparison** appears, open **Models and scope** to see which
+file was damaged. Use the excluded GlobalIds in **All JSON** to request a
+fresh export before closing issues.
 
 [Browser benchmarks](benchmarks/README.md#browser-comparison) ·
 [BCF 3.0 exchange](web/README.md#share-issues)
