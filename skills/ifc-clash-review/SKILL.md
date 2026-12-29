@@ -25,8 +25,13 @@ into shell source. Use fresh outputs. Leave approvals and closures to the user.
 
 ## Get the local command
 
-Check `coordproof review --help`. If unavailable, select a Python 3.11 or 3.12
-executable as `$py` and a trusted checkout as `$root`. Substitute
+Run `coordproof review --help` as its own command, before any other shell
+checks. Keep each CLI call separate from file inspection and setup so its
+permissions and exit status are clear. If execution is denied, respect the
+restriction. Label any manual assessment preliminary and the gate **not run**.
+
+If the CLI is missing, select a Python 3.11 or 3.12 executable as `$py`
+and a trusted checkout as `$root`. Substitute
 `PYTHONPATH="$root/src" "$py" -m coordproof` for `coordproof`.
 JSON needs only the standard library. The v1.1.0 release lacks `review`.
 

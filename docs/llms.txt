@@ -9,7 +9,7 @@ Use aligned IFC STEP exports with stable project and element GlobalIds. The brow
 - [GitHub repository](https://github.com/Taz33m/coordproof-openbim-mep) — Source and Apache-2.0 license
 - [Quick start](https://raw.githubusercontent.com/Taz33m/coordproof-openbim-mep/main/README.md) — Browser, CLI, CI exit codes and self-hosting
 - [Sample IFCs](https://taz33m.github.io/coordproof-openbim-mep/app/?sample) — Three clashes in each revision, one new, two persistent and one resolved
-- [IFC clash review agent skill](https://raw.githubusercontent.com/Taz33m/coordproof-openbim-mep/main/skills/ifc-clash-review/SKILL.md) — Compare revisions locally and check CI status with Codex or Claude Code
+- [IFC clash review agent skill](https://raw.githubusercontent.com/Taz33m/coordproof-openbim-mep/main/skills/ifc-clash-review/SKILL.md) — Compare successive reports locally and check CI status. Install as clash-report-diff using the [agent setup](https://github.com/Taz33m/coordproof-openbim-mep#agent-skill)
 - [Repository instructions](https://raw.githubusercontent.com/Taz33m/coordproof-openbim-mep/main/AGENTS.md) — Offline JSON example, source map and test commands
 
 ## Workflows and limits
