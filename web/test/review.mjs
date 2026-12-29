@@ -117,6 +117,15 @@ test('approval follows a persistent pair, checks exact mesh, placement, scope an
   const remaining = await load();
   assert.equal(remaining.size, 1);
   assert.equal(remaining.decision(rows[1]), 'approved');
-  remaining.clear();
+  const [[key, value]] = db;
+  const [[id, proof, date]] = JSON.parse(value);
+  const [settings, , current] = JSON.parse(proof);
+  db.set(key, JSON.stringify([[id, JSON.stringify([...settings, ...current]), date]]));
+  const preview = await load();
+  assert.equal(preview.date(rows[1]), date);
+  assert.equal(preview.decision(rows[1]), 'reopened');
+  await preview.update([rows[1]], true);
+  assert.equal((await load()).decision(rows[1]), 'approved');
+  preview.clear();
   assert.equal((await load()).size, 0);
 });

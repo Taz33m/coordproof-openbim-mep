@@ -119,11 +119,14 @@ for which overlaps require action.
 An [independent check](revision_solids.py) on the original IFC solids
 confirmed the overlap transitions for all 136 new and five resolved pairs.
 It tests for common volume above 0.001 mm³ using IfcOpenShell and Open
-CASCADE, treating a missing baseline element as absent. It also verifies
-that a flush door and wall have zero overlap on both sides of the fourth
-comparison. Tiny differences in coplanar mesh coordinates had produced a
-spurious 47.63 mm penetration there. This checks the sign of the change,
-without validating penetration depths or measuring recall.
+CASCADE, treating a missing baseline element as absent. The checker tests
+for positive browser depths independently of the review tolerance.
+Two ignored controls illustrate the difference.
+A 0.01 mm furniture contact has positive volume in the first comparison.
+A flush door and wall have zero overlap in the fourth comparison.
+Tiny differences in coplanar mesh coordinates had produced a spurious
+47.63 mm penetration there. This checks the sign of the change, without
+validating penetration depths or measuring recall.
 
 Each row uses three fresh offline pages in Chrome 159 on macOS arm64,
 all supported classes within one model, and a 0.1 mm threshold. The timing

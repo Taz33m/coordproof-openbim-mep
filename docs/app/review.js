@@ -96,7 +96,13 @@ export function approvals(data, itemsFor) {
   // The previously approved current revision may become the new baseline.
   // It must match on both sides for that decision to carry forward.
   function entryFor(proof, date) {
-    const [settings, , current] = JSON.parse(proof);
+    const fields = JSON.parse(proof);
+    if (!Array.isArray(fields)) throw Error('Invalid saved approval');
+    // The development preview recorded only current geometry. Preserve
+    // its date and reopen for review instead of inventing baseline evidence.
+    if (fields.length === 6) return { proof, date, next: null };
+    if (fields.length !== 3) throw Error('Invalid saved approval');
+    const [settings, , current] = fields;
     return { proof, date, next: JSON.stringify([settings, current, current]) };
   }
   function read() {

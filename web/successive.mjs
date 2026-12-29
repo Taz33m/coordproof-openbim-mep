@@ -107,20 +107,32 @@ try {
         const seconds = +((performance.now() - start) / 1000).toFixed(3);
         const event = page.waitForEvent('download');
         await page.click('#save');
-        const { changes, ignored, partial, models } = JSON.parse(await readFile(await (await event).path()));
+        const { changes, ignored, partial, models, toleranceMm } = JSON.parse(
+          await readFile(await (await event).path()),
+        );
         const counts = ['new', 'resolved', 'persistent', 'unverified'].map(
           (s) => changes.filter((c) => c.status === s).length,
         );
         assert.deepEqual(counts, expected[i]);
-        if (i === 3) {
-          const door = ignored.find(
-            (c) => c.ids.join('/') === '139SZXAQ57rP9h71Cyg2Fo/23ohdSQkD3uwwKiX0VWGkj',
-          );
+        assert.equal(toleranceMm, 0.1);
+        const subset = changes.filter((c) => c.status === 'new' || c.status === 'resolved');
+        for (const { status, depths } of subset) {
           assert.deepEqual(
-            door.depths.map((d) => d.mm),
-            [0, 0],
+            depths.map((d) => !!d && d.mm > toleranceMm),
+            [status === 'resolved', status === 'new'],
           );
         }
+        // Both controls are ignored. Only the furniture has positive volume.
+        function control(key, mm) {
+          const pair = ignored.find((c) => c.ids.join('/') === key);
+          assert.deepEqual(
+            pair.depths.map((d) => d.mm),
+            [mm, mm],
+          );
+          subset.push(pair);
+        }
+        if (i === 0) control('305xAgWzL4a8NKKtmqQZQO/3nkL0xHeL8WAU6tB3Dpl20', 0.01);
+        if (i === 3) control('139SZXAQ57rP9h71Cyg2Fo/23ohdSQkD3uwwKiX0VWGkj', 0);
         assert.equal(models[0].project, models[1].project);
         assert.ok(partial && models.every((m) => m.excluded.length > 0));
         assert.equal(
@@ -134,14 +146,10 @@ try {
         assert.ok(changes.filter((c) => c.current.includes(null)).every((c) => c.status === 'unverified'));
         assert.equal(missing, [0, 3, 731, 3, 5][i]);
         if (run === 1 && process.argv.includes('--solids')) {
-          const subset = changes
-            .filter((c) => c.status === 'new' || c.status === 'resolved')
-            .map((c) => [c.ids, c.status]);
-          if (i === 3) subset.push([['139SZXAQ57rP9h71Cyg2Fo', '23ohdSQkD3uwwKiX0VWGkj'], 'contact']);
           const child = spawn('python3', ['../benchmarks/revision_solids.py', files[i], files[i + 1]], {
             stdio: ['pipe', 'inherit', 'inherit'],
           });
-          child.stdin.end(JSON.stringify(subset));
+          child.stdin.end(JSON.stringify(subset.map(({ ids, depths }) => [ids, depths])));
           const [code] = await once(child, 'close');
           assert.equal(code, 0, 'Independent solid checks failed');
         }

@@ -34,14 +34,17 @@ def check(before, after, rows):
             raise ValueError(f"Invalid solid intersection for {ids}")
         return sum(abs(s.Volume()) for s in common.Solids()) * 1e9 > 0.001
 
-    for ids, status in rows:
-        prior = all(i in elements[0] for i in ids)
-        if not prior and status != "new":
-            raise ValueError(f"Missing baseline element for {ids}")
-        result = (prior and overlap(0, ids), overlap(1, ids))
-        expected = {"new": (False, True), "resolved": (True, False), "contact": (False, False)}
-        if result != expected[status]:
-            raise ValueError(f"Solid check {result} disagrees with {status} for {ids}")
+    # Check physical overlap independently of the user's tolerance. Even
+    # an ignored 0.01 mm contact can have positive intersection volume.
+    for ids, depths in rows:
+        for rev, depth in zip((0, 1), depths, strict=True):
+            if not all(i in elements[rev] for i in ids):
+                if rev == 0 and depth is None:
+                    continue
+                raise ValueError(f"Missing element for {ids} in revision {rev}")
+            mm = 0 if depth is None else depth["mm"]
+            if mm is None or overlap(rev, ids) != (mm > 0):
+                raise ValueError(f"Solid check disagrees with {mm} mm for {ids} in revision {rev}")
 
 
 if __name__ == "__main__":
