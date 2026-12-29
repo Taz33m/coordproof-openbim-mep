@@ -142,19 +142,29 @@ Choose your agent and start a fresh session. The package stays published as
 `ifc-clash-review`. The local name `clash-report-diff` helps Codex select it
 when several BIM skills are installed. [See the blind comparison](benchmarks/agent-skill.md#blind-skill-selection).
 
-Already installed? Your existing copy still works. To switch names, check
-for local edits and remove the old project copy with
-`npx skills@1.13.0 remove ifc-clash-review` before installing above.
+**Upgrading a project installation?** Back up local edits. From the project
+root, run the command matching your installed name. The update keeps that name.
 
-Try this from a checkout with Python 3.11 or 3.12.
+- Renamed copy — `npx skills@1.13.0 update clash-report-diff`
+- Original copy — `npx skills@1.13.0 update ifc-clash-review`
+
+Check that the updated skill includes “Check the local prerequisite” and
+contains no setup script. Start a fresh agent session.
+
+Prepare a trusted [local CLI](#installable-cli) yourself before starting
+the agent. Activate its environment and verify `coordproof review --help`
+works in the agent's shell. The tagged v1.1.0 release lacks this command,
+but a newer source build can report the same version. Check the command
+itself. The skill stops if the CLI is missing and performs no downloads or installs.
+
+Try this from the checkout with that CLI available.
 
 > Both MEP reports have three clashes. Compare `examples/revisions/baseline.json`
 > and `examples/revisions/current.json` locally. Which equipment needs attention
 > first? Save the comparison and run the no-new-clashes check.
 
-The new pair is **pump skid × utility service**. The gate returns **1**. The skill
-uses the [local CLI](#installable-cli) or a source checkout. JSON review works
-offline with the standard library. Raw IFC checks require IfcOpenShell.
+The new pair is **pump skid × utility service**. The gate returns **1**. JSON review
+works offline. Raw IFC checks require IfcOpenShell.
 Keep confidential models and reports in an approved environment. An agent
 may send context and tool outputs to its model provider.
 
