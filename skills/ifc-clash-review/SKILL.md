@@ -104,8 +104,9 @@ still exist and remain in scope before suggesting a fix is confirmed.
 
 Use an installed CLI with IfcOpenShell. If installation is authorized, use
 a fresh virtual environment. Run `"<venv>/bin/python" -m pip install "<checkout>"`
-with actual absolute paths and use that venv's `coordproof` executable
-for every call.
+with actual absolute paths. Use that same executable path
+(`"<venv>/bin/coordproof"` on macOS or Linux) for clash, compare and review.
+For an existing installation, substitute its verified executable path instead.
 
 For unchanged mechanical and revised electrical models, run `mktemp -d`
 first. Record the absolute directory it creates. Replace `<fresh-directory>`
@@ -113,11 +114,11 @@ in **both** commands with that path and the example input names with the
 absolute IFC paths. Run each check separately. Stop on failure.
 
 ```sh
-coordproof clash "mechanical.ifc" "electrical-R1.ifc" --a-label Mechanical --b-label Electrical -o "<fresh-directory>/baseline.json"
+"<venv>/bin/coordproof" clash "mechanical.ifc" "electrical-R1.ifc" --a-label Mechanical --b-label Electrical -o "<fresh-directory>/baseline.json"
 ```
 
 ```sh
-coordproof clash "mechanical.ifc" "electrical-R2.ifc" --a-label Mechanical --b-label Electrical -o "<fresh-directory>/current.json"
+"<venv>/bin/coordproof" clash "mechanical.ifc" "electrical-R2.ifc" --a-label Mechanical --b-label Electrical -o "<fresh-directory>/current.json"
 ```
 
 Compare the resulting `baseline.json` to `current.json` in that order.
