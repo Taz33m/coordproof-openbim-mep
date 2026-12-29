@@ -94,11 +94,11 @@ function intersects(a, b, budget) {
   return false;
 }
 
-export function validate(oldModel, newModel) {
+export function validate(oldModel, newModel, checkFullModels) {
   if (oldModel.project !== newModel.project)
     throw Error('Project IDs changed between revisions. Use two exports of the same project in each row.');
   const ids = new Set(oldModel.items.map((item) => item.id));
-  if (!newModel.items.some((item) => ids.has(item.id)))
+  if (!newModel.items.some((item) => ids.has(item.id)) && !checkFullModels?.())
     throw Error('No common element GlobalIds. Check the model order and preserve IDs on export.');
 }
 

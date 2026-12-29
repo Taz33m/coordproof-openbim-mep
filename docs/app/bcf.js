@@ -91,7 +91,7 @@ export async function archive({ models, layout, scope, origin }, topics) {
       scope ? scope.map((types) => types.join(' + ')).join(' × ') : 'All supported elements',
       revision
         ? 'Confirm the overlap in the source models.'
-        : 'Check deletions and changed IDs before closing this issue.',
+        : 'Check class changes, deletions and changed IDs before closing this issue.',
     ].join('\n');
     const title = label + ' · ' + items.map((item) => item.name).join(' × ');
     add(

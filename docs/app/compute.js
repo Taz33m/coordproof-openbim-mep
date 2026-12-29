@@ -95,7 +95,7 @@ function fileSource(file) {
   };
 }
 
-function read(file, limits, filter, baseline) {
+function openModel(file) {
   const source = fileSource(file);
   if (!new TextDecoder().decode(source(0, 128)).trimStart().startsWith('ISO-10303-21;'))
     throw Error('Expected an IFC STEP file. Unzip compressed models first.');
@@ -106,6 +106,40 @@ function read(file, limits, filter, baseline) {
     MEMORY_LIMIT: 512 * 1024 * 1024,
   });
   if (model < 0) throw Error('Cannot open this IFC. Use an uncompressed IFC STEP export.');
+  return model;
+}
+
+// A filtered class may be entirely new, removed or replaced. Only in that
+// case, scan element IDs outside the mesh scope, one file at a time.
+function shareElement(before, after) {
+  status('Checking element IDs across the full models');
+  const seen = new Set();
+  for (const [revision, file] of [before, after].entries()) {
+    const model = openModel(file);
+    try {
+      const elements = api.GetLineIDsWithType(model, IFCELEMENT, true);
+      try {
+        for (const index of elements) {
+          const type = api.GetNameFromTypeCode(api.GetLineType(model, index));
+          if (excluded.has(type) || type.startsWith('IfcOpening')) continue;
+          const line = api.GetLine(model, index);
+          if (!line.Representation) continue;
+          const id = idOf(line);
+          if (!revision) seen.add(id);
+          else if (seen.has(id)) return true;
+        }
+      } finally {
+        elements.delete();
+      }
+    } finally {
+      api.CloseModel(model);
+    }
+  }
+  return false;
+}
+
+function read(file, limits, filter, baseline) {
+  const model = openModel(file);
   try {
     const projects = lineIds(model, IFCPROJECT);
     if (projects.length !== 1) throw Error('Each file needs one IfcProject.');
@@ -163,7 +197,7 @@ function read(file, limits, filter, baseline) {
           expected.values().next().value.type +
           '. Check body geometry or narrow the class.',
       );
-    if (!items.length)
+    if (!items.length && !filter)
       throw Error('No physical elements with triangle geometry in this scope. Check the IFC class.');
     return { project, items, unrepresented, emptyParts };
   } finally {
@@ -188,7 +222,16 @@ async function compare({ files, layout, sample, filters = [] }) {
       throw Error(file.name + ' — ' + message);
     }
   }
-  layout[0].forEach((idx, side) => validate(models[idx], models[layout[1][side]]));
+  layout[0].forEach((idx, side) => {
+    const next = layout[1][side];
+    if (!models[idx].items.length && !models[next].items.length)
+      throw Error('No triangle geometry for ' + filters[side] + ' in either revision. Choose another class.');
+    validate(
+      models[idx],
+      models[next],
+      filters[side] ? () => shareElement(files[idx], files[next]) : undefined,
+    );
+  });
   for (const indices of layout) {
     if (indices.length === 2 && models[indices[0]].project === models[indices[1]].project) {
       throw Error(

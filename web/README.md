@@ -33,7 +33,10 @@ current order. Check both filenames before comparing. Use uncompressed IFC
 STEP files with a single project and stable GlobalIds. Keep the coordinate
 frame and export settings consistent. Two disciplines requires distinct
 IfcProject IDs. The app checks for matching projects and at least one common
-element per side. It cannot detect reused IDs, misalignment or a partial export.
+represented element per side. If a selected class has no shared IDs, the worker
+checks for a shared element in the full exports. This allows a whole class
+to appear or disappear. A class empty in both revisions is rejected.
+The app cannot detect reused IDs, misalignment or a partial export.
 
 The bundled example uses the [same class filters as the CLI regression](../tests/test_revision_comparison.py).
 A is the mechanical model restricted to IfcUnitaryEquipment and IfcElementAssembly.
@@ -106,9 +109,10 @@ by the bounds test. Check results against the source before sign-off.
 For clearance tests, contact coordinates and automation,
 use the [CLI](../README.md#installable-cli).
 
-The app stops at 150 MiB per file, 320 MiB total, 30,000 in-scope elements per file,
+The app stops at 150 MiB per file, 320 MiB total, 30,000 entities returned
+for the selected class per file (including subtypes, before exclusions),
 60,000 placed meshes and 192 MiB of positions and indices per comparison.
-Per revision it stops above 25 million leaf visits, one million mesh
+Per revision it stops above 25 million candidate element visits, one million mesh
 candidates, two million component probes or 20,000 pairs. The worker times
 out after two minutes. Browsers can run out of memory sooner. Split large
 projects into aligned zones.

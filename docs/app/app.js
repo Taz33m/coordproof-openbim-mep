@@ -260,7 +260,14 @@ function review(data) {
   scope.replaceChildren();
   $('#models').open = false;
   for (const [idx, indices] of data.layout.entries()) {
-    const description = indices.map((i) => data.models[i].name).join(' × ');
+    const description = indices
+      .map((i) => {
+        const model = data.models[i];
+        if (model.items.length) return model.name;
+        $('#models').open = true;
+        return model.name + ' (empty scope)';
+      })
+      .join(' × ');
     scope.append(node('p', (idx ? 'Current · ' : 'Baseline · ') + description));
   }
   scope.append(
@@ -382,14 +389,16 @@ function draw(reframe) {
   $('#state').className = selected?.status || '';
   $('#state').textContent = selected
     ? labels[selected.status] + ' · ' + (active ? 'Clash detected' : 'No clash in this revision')
-    : 'Model overview';
+    : items.length
+      ? 'Model overview'
+      : 'Empty scope in this revision';
   const container = $('#pair');
   container.replaceChildren();
   pair.forEach((item, i) => {
     const card = node('div', null, 'names');
     card.append(
       node('small', (i ? 'B · ' : 'A · ') + (item?.type || 'Missing')),
-      node('strong', item?.name || 'Absent in this revision'),
+      node('strong', item?.name || (result.scope ? 'Absent from this scope' : 'Absent in this revision')),
       node('code', selected.ids[i]),
     );
     card.title = item?.name || '';
@@ -397,7 +406,7 @@ function draw(reframe) {
   });
   $('#advice').textContent =
     selected?.status === 'resolved'
-      ? 'Check deletions and changed IDs before treating this pair as fixed.'
+      ? 'Check class changes, deletions and changed IDs before treating this pair as fixed.'
       : '';
   viewer?.show(items, pair, isolated, reframe, section);
 }

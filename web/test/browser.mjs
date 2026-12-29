@@ -186,5 +186,32 @@ test('local IFC comparison in Chrome', { timeout: 90000 }, async (t) => {
   await page.waitForSelector('#view canvas');
   assert.match(await page.textContent('#models div'), /IfcFlowSegment/);
   assert.match(await page.textContent('#models div'), /18 elements/);
+  // Keep the electrical slab, but reclassify every distribution element.
+  // Project continuity must be checked outside the now-empty selection.
+  const empty = await input('baseline');
+  empty.buffer = Buffer.from(
+    empty.buffer
+      .toString()
+      .replace(
+        /IFC(ELECTRICDISTRIBUTIONBOARD|CABLECARRIERSEGMENT|ELECTRICAPPLIANCE|JUNCTIONBOX|SENSOR|TRANSFORMER)\(/g,
+        'IFCBUILDINGELEMENTPROXY(',
+      ),
+  );
+  for (const added of [false, true]) {
+    await visit();
+    await page.click('#mode button:last-child');
+    await page
+      .getByRole('combobox', { name: 'Discipline B IFC class' })
+      .selectOption('IfcDistributionElement');
+    await page.setInputFiles('#slot0 input', await input('mechanical'));
+    await page.setInputFiles('#slot2 input', added ? empty : await input('baseline'));
+    await page.setInputFiles('#slot3 input', added ? await input('baseline') : empty);
+    await page.click('#run');
+    await page.waitForSelector('#view canvas, #notice:not(:empty)');
+    assert.equal(await page.textContent('#notice'), '');
+    assert.ok((await page.locator('.row').count()) > 0);
+    assert.equal(await page.locator(added ? '.row:not(:has(.new))' : '.row:not(:has(.resolved))').count(), 0);
+    assert.match(await page.textContent('#models div'), /empty scope/);
+  }
   assert.deepEqual(errors, []);
 });
