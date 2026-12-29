@@ -53,8 +53,12 @@ walls, pipes and other equipment. More pairs are expected.
 2. [The detector](../docs/app/engine.js) sweeps along the longest world axis
    and rejects pairs with at most 0.1 mm of bounding overlap on any axis.
    Triangle intersections are tested with bounding volume hierarchies.
-   For potential containment it also checks ray parity in three directions
-   from one vertex per connected mesh component. This heuristic assumes closed solids.
+   For containment, the detector groups triangles by shared vertex indices.
+   It probes one vertex per index-connected component and checks ray parity
+   in three directions for points inside the other mesh's bounds. This assumes
+   closed solids. Exports that duplicate vertices for different face normals
+   can split one solid into several groups and use up the two-million-probe
+   budget sooner.
 3. Each within-model pair is sorted by GlobalId. Cross-model pairs retain
    discipline order. Set differences give new and resolved pairs, while
    membership in both sets gives persistent pairs. A change in location,
@@ -81,8 +85,9 @@ use the [CLI](../README.md#installable-cli).
 The app stops at 50 MiB per file, 120 MiB total, 30,000 IFC elements per file,
 50,000 placed meshes and 96 MiB of positions and indices per comparison.
 Per revision it stops above 25 million sweep visits, one million mesh
-candidates, two million component probes or 20,000 pairs. The worker times out after two minutes. Browsers
-can run out of memory sooner. Split large projects into aligned zones.
+candidates, two million component probes or 20,000 pairs. The worker times
+out after two minutes. Browsers can run out of memory sooner. Split large
+projects into aligned zones.
 Only open trusted files. These budgets do not sandbox a hostile parser input.
 
 ## Development
