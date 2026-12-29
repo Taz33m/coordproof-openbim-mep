@@ -84,3 +84,58 @@ def test_recorded_measurements_cover_both_worker_counts():
             assert row["median_seconds"] > 0 and row["peak_mib"] > 0
             if record["workers"] == 1:
                 assert row["min_overlap_mm3"] > 0
+
+
+def test_depth_audit_requires_the_original_pair_and_two_finite_depths(tmp_path, monkeypatch):
+    from benchmarks import sixty5_depth
+
+    name = "electrical"
+    digest = hashlib.sha256(b'[["A","B"]]').hexdigest()
+    monkeypatch.setitem(sixty5_depth.ORIGINAL, name, (1, digest))
+    previous = tmp_path / "electrical-before.json"
+    current = tmp_path / "electrical-after.json"
+    previous.write_text('[["A","B"]]')
+    depth = {"mm": 15.75, "method": "surface"}
+    row = {"ids": ["A", "B"], "depths": [depth, depth], "status": "persistent"}
+    current.write_text(json.dumps([row]))
+    assert sixty5_depth.reports(tmp_path, name) == {("A", "B"): depth}
+    for rows in (
+        [],
+        [row, row],
+        [dict(row, depths=[depth, None])],
+        [dict(row, depths=[dict(depth, mm=None)] * 2)],
+        [dict(row, ids=["A", "C"])],
+    ):
+        current.write_text(json.dumps(rows))
+        with pytest.raises(ValueError):
+            sixty5_depth.reports(tmp_path, name)
+    previous.write_text('[["A","C"]]')
+    with pytest.raises(ValueError, match="identities changed"):
+        sixty5_depth.reports(tmp_path, name)
+
+
+def test_depth_reference_finds_edge_contacts_and_rejects_disjoint_coplanar_triangles():
+    import numpy as np
+
+    from benchmarks.sixty5_depth import axial, intervals
+
+    # A sloping triangle crosses the cube sides away from its vertices.
+    sheet = np.array([[[-1, 0.2, -0.5], [2, 0.8, 1], [-1, 0.2, 2]]], dtype=float)
+    corners = np.array([[i & 1, (i >> 1) & 1, i >> 2] for i in range(8)], dtype=float)
+    faces = []
+    for axis in (1, 2, 4):
+        for i in (0, axis):
+            u, v = sorted({1, 2, 4} - {axis})
+            # Orient the two face triangles outwards for the containment test.
+            if bool(i) == (axis == 2):
+                u, v = v, u
+            faces.extend([[i, i + u, i + v], [i + u, i + u + v, i + v]])
+    cube = corners[faces]
+    assert axial(sheet, cube) == pytest.approx(600)
+    assert axial(cube, sheet) == pytest.approx(600)
+    assert axial(cube * 0.5 + 0.25, cube) == pytest.approx(750)
+    # Contacts in every sweep direction, but none at the original placement.
+    separated = np.concatenate([cube + offset for offset in np.vstack([np.eye(3), -np.eye(3)]) * 1.5])
+    assert axial(separated, cube) == 0
+    triangle = np.array([[[0, 0, 0], [1, 0, 0], [0, 1, 0]]], dtype=float)
+    assert np.isneginf(intervals(triangle, triangle + [0.6, 0.6, 0], 2)).all()

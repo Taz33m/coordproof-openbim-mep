@@ -1,6 +1,6 @@
 // Positions are in the shared metre frame. Compute only after the triangle
 // intersection or containment test. Never substitute a bounding-box depth.
-import { DoubleSide, Ray, Vector3 } from './vendor/geometry.js';
+import { Vector3 } from './vendor/geometry.js';
 
 import { surfaceDepth } from './surface.js';
 const precision = 0.000005; // 0.005 mm, half a displayed unit
@@ -114,12 +114,63 @@ function convexDepth(a, b) {
   return Math.max(distance, 0);
 }
 
-function intervals(part, ray) {
-  const hits = part.tree.raycast(ray, DoubleSide).sort((a, b) => a.distance - b.distance);
-  const crossings = [];
-  for (const hit of hits)
-    if (!crossings.length || hit.distance - crossings.at(-1) > 1e-7) crossings.push(hit.distance);
-  return crossings.length % 2 ? null : crossings;
+// Cast a whole grid of parallel rays together. Project each triangle once
+// and test only sample centres inside its footprint. Signed areas give
+// both the inside test and the barycentric height along the ray.
+function grid(part, k, xs, ys) {
+  const u = (k + 1) % 3,
+    v = (k + 2) % 3;
+  const result = Array.from({ length: xs.length * ys.length }, () => []);
+  const { positions: p, indices } = part;
+  let hits = 0;
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = 3 * indices[i],
+      b = 3 * indices[i + 1],
+      c = 3 * indices[i + 2];
+    const x0 = p[a + u],
+      x1 = p[b + u],
+      x2 = p[c + u];
+    const minX = Math.min(x0, x1, x2),
+      maxX = Math.max(x0, x1, x2);
+    if (minX > xs[xs.length - 1] || maxX < xs[0]) continue;
+    const y0 = p[a + v],
+      y1 = p[b + v],
+      y2 = p[c + v];
+    const minY = Math.min(y0, y1, y2),
+      maxY = Math.max(y0, y1, y2);
+    if (minY > ys[ys.length - 1] || maxY < ys[0]) continue;
+    for (let j = 0; j < xs.length && xs[j] <= maxX; j++) {
+      const x = xs[j];
+      if (x < minX) continue;
+      const ax = x0 - x,
+        bx = x1 - x,
+        cx = x2 - x;
+      for (let n = 0; n < ys.length && ys[n] <= maxY; n++) {
+        const y = ys[n];
+        if (y < minY) continue;
+        const ay = y0 - y,
+          by = y1 - y,
+          cy = y2 - y;
+        const w0 = bx * cy - by * cx,
+          w1 = cx * ay - cy * ax,
+          w2 = ax * by - ay * bx;
+        if ((w0 < 0 || w1 < 0 || w2 < 0) && (w0 > 0 || w1 > 0 || w2 > 0)) continue;
+        const det = w0 + w1 + w2;
+        if (det === 0) continue;
+        if (++hits > 131072) return null;
+        result[j * ys.length + n].push((w0 * p[a + k] + w1 * p[b + k] + w2 * p[c + k]) / det);
+      }
+    }
+  }
+  return result;
+}
+
+function intervals(hits) {
+  hits.sort((a, b) => a - b);
+  let count = 0;
+  for (const height of hits) if (!count || height - hits[count - 1] > 1e-7) hits[count++] = height;
+  hits.length = count;
+  return count % 2 ? null : hits;
 }
 
 // For a closed concave mesh, a line cuts each solid into zero or more
@@ -141,7 +192,7 @@ function exitDistance(ranges) {
 
 function sections(left, right, a, b, budget, resolution) {
   let complete = a.orthogonal && b.orthogonal;
-  const points = [...a.points, ...b.points];
+  const points = complete ? [...a.points, ...b.points] : [];
   const samples = [0, 1, 2].map((k) => {
     const low = Math.max(left.box.min.getComponent(k), right.box.min.getComponent(k));
     const high = Math.min(left.box.max.getComponent(k), right.box.max.getComponent(k));
@@ -158,22 +209,26 @@ function sections(left, right, a, b, budget, resolution) {
   for (let k = 0; k < 3; k++) {
     const u = (k + 1) % 3,
       v = (k + 2) % 3;
-    const ray = new Ray(new Vector3(), new Vector3().setComponent(k, 1));
-    ray.origin.setComponent(k, Math.min(left.box.min.getComponent(k), right.box.min.getComponent(k)) - 1);
+    const count = samples[u].length * samples[v].length;
+    if (budget.rays + count > sampleLimit) {
+      budget.rays = sampleLimit + 1;
+      return null;
+    }
+    budget.rays += count;
+    const first = grid(left, k, samples[u], samples[v]),
+      second = grid(right, k, samples[u], samples[v]);
+    if (!first || !second) return null;
     const ranges = [];
-    for (const x of samples[u])
-      for (const y of samples[v]) {
-        if (++budget.rays > sampleLimit) return null;
-        ray.origin.setComponent(u, x).setComponent(v, y);
-        const one = intervals(left, ray),
-          two = intervals(right, ray);
-        if (!one || !two) return null;
-        for (let i = 0; i < one.length; i += 2)
-          for (let j = 0; j < two.length; j += 2) {
-            if (ranges.length >= 32768) return null;
-            ranges.push([two[j] - one[i + 1], two[j + 1] - one[i]]);
-          }
-      }
+    for (let point = 0; point < count; point++) {
+      const one = intervals(first[point]),
+        two = intervals(second[point]);
+      if (!one || !two) return null;
+      for (let i = 0; i < one.length; i += 2)
+        for (let j = 0; j < two.length; j += 2) {
+          if (ranges.length >= 32768) return null;
+          ranges.push([two[j] - one[i + 1], two[j + 1] - one[i]]);
+        }
+    }
     const depth = exitDistance(ranges);
     if (depth === 0 && !complete) return null;
     distance = Math.min(distance, depth);
@@ -211,10 +266,12 @@ export function measure(left, right, budget) {
   }
   let method = convex ? 'sat' : 'section';
   let depth = convex ? convexDepth(a, b) : a && b ? sectionDepth(left, right, a, b, budget) : null;
-  // Use surface separation for unresolved closed sections, or explicit
-  // IFC face sets against a closed partner. Never substitute it for a skipped initial pass.
-  const canSeparate = a && b ? budget.rays <= sampleLimit : (a && right.surface) || (b && left.surface);
-  if (depth === null && canSeparate) {
+  // A declared solid can still have seams after tessellation. For the
+  // surface estimate require a known representation on both sides and
+  // at least one solid. Two open sheets have no defined inside.
+  const supported = (a || left.kind) && (b || right.kind);
+  const solid = a || b || left.kind === 'solid' || right.kind === 'solid';
+  if (depth === null && supported && solid && (!(a && b) || budget.rays <= sampleLimit)) {
     depth = surfaceDepth(left, right, budget);
     method = 'surface';
   }

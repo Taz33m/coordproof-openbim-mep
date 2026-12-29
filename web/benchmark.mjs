@@ -13,6 +13,11 @@ const root = resolve(process.argv[2] ?? '../build/projects');
 const runs = Number(process.argv[3] ?? 3);
 assert(Number.isSafeInteger(runs) && runs > 0, 'Expected a positive number of runs');
 const all = process.argv.includes('--all');
+// Optionally capture the historical unknown IDs and current depths for the
+// independent Open CASCADE audit. Historical results have separate checks.
+const audit = process.env.COORDPROOF_AUDIT;
+const referenceDocs = process.env.COORDPROOF_REFERENCE_DOCS;
+if (referenceDocs || audit) assert.ok(all && audit, 'Depth audit needs --all and COORDPROOF_AUDIT');
 const inputs = {
   'dental_clinic/mep.ifc': '72bdbfeb104d044bcd1ae644f9a5c6e72fd7750c2fd15fe98de2c53a04850e8d',
   'dental_clinic/str.ifc': '3351ee3bd19aea39167ba466237fe06de64ea391b0a31b0aacc017c84311e14d',
@@ -47,10 +52,11 @@ async function revision(file) {
   return revised;
 }
 
-// Closed solids missed by the original coarse section grid. These are
+// One round duct and four solids missed by the original coarse grid. These are
 // estimates in the common browser frame, not exact separating distances.
 const hospital = [
-  ['0183u0rwf0rQClyhlpGyVN', '0L5SjV4BjBEO27Tw$mhMQ9', 104.39],
+  ['1$6L2mWnXDBOwqbrWowxT9', '17FgWlBgH3PASDyB6ea2P6', 1.01],
+  ['0183u0rwf0rQClyhlpGyVN', '0L5SjV4BjBEO27Tw$mhMQ9', 104.16],
   ['03qaNJULP1cvoRu8cCb_45', '3XDmli$x900hbE9CJrbhNv', 492.3],
   ['1I13TIA1f1sxjHt01dLJZx', '3W4UPvPfv6vOSdYhV7_Pmt', 55.76],
   ['1VdPTSg7P7VfeWKM6ZpCOr', '3W4UPvPfv6vOSdYhV7_Pmt', 56.13],
@@ -62,22 +68,22 @@ const expected = all
         [1, 1, 3212],
         'bc0a216fa5a6306dc6e77b28df66570d1a8e94823fa6e623dd3c3febeacd1f37',
         3205,
-        1104,
+        0,
       ],
       electrical: [
         [0, 0, 10330],
         'ae9b24476dbc9fb156ca9feb8dd057fdcd49808977385678971be6d846a6b31b',
-        9320,
-        983,
+        9191,
+        0,
       ],
-      mech_ifc4: [[0, 0, 81], 'c988ce55d4e475806a6a2441038b8160fec9ac64fe78e2bd9c16f4fa673c124e', 72, 0],
+      mech_ifc4: [[0, 0, 82], '98848484d2124372361b3594912f1cccdf2be8bb7a9714638b1d56ad634b2c8d', 72, 0],
       mep: [[0, 0, 719], '7be693d1e70dbb99b8b36e47a5253140aaa9dc2d98ac5dcd9bc6773775d4da18', 683, 0],
     }
   : {
       mep: [[0, 0, 103], 'f222b9a71a1b4c465bb9a49e2fce0b16f1cf32ca8d3a577ee98c1097e6f4b616', 89, 0],
       ventilation: [[1, 1, 3], '4e58b504048e6d400de438e0eb6e98adf6766f8ff818a5f15e5c6bd8dd7dbc70', 3, 0],
       electrical: [[0, 0, 20], 'd44a7c8eeb86a4617bd6092e9ddcbf2407dd1c106adc5b3faebbcc7b9f22575c', 18, 0],
-      mech_ifc4: [[0, 0, 31], '3b5aedd0afa3ac42ccd5ea8825d5394a82604f52de0cf24f2ac0ff470fff1e04', 26, 0],
+      mech_ifc4: [[0, 0, 32], '9e597fac20843f66e3964041b9fb005de17048e109a1258c7e096458496917c1', 26, 0],
     };
 
 const server = spawn('python3', [
@@ -88,7 +94,7 @@ const server = spawn('python3', [
   '--bind',
   '127.0.0.1',
   '--directory',
-  '../docs',
+  referenceDocs || '../docs',
 ]);
 let browser;
 try {
@@ -102,6 +108,7 @@ try {
     ['west_riverside_hospital', 'mech_ifc4', 'str_ifc4'],
     ['dental_clinic', 'mep', 'str'],
   ]) {
+    if (referenceDocs && project !== 'sixty5') continue;
     const mep = join(root, project, discipline + '.ifc'),
       str = join(root, project, structure + '.ifc');
     const files = discipline === 'ventilation' ? [mep, await revision(mep), str] : [mep, null, str, str];
@@ -146,6 +153,13 @@ try {
         const unmeasured = changes.filter((c) => c.depths.some((d) => d?.mm === null)).length;
         const dental = project === 'dental_clinic';
         const [expectedCounts, expectedHash, thresholdCount, unknown] = expected[discipline];
+        if (referenceDocs) {
+          const missing = changes.filter((c) => c.depths.some((d) => d?.mm === null)).map((c) => c.ids);
+          assert.equal(missing.length, discipline === 'ventilation' ? 1104 : 983);
+          await writeFile(join(audit, discipline + '-before.json'), JSON.stringify(missing));
+          console.log(discipline, missing.length, 'historical unmeasured pairs');
+          continue;
+        }
         assert.equal(unmeasured, unknown);
         const recovered = models.reduce((total, m) => total + m.recovered, 0);
         assert.equal(recovered, all && discipline === 'mech_ifc4' ? 1649 : 0);
@@ -203,6 +217,10 @@ try {
             '3igRO4ckn8pgaXEITR_Frq',
             '0PlwGGcLHCAQLNhDCdAa0W',
           ]);
+        }
+        if (audit && project === 'sixty5' && run === 1) {
+          const rows = changes.map(({ ids, depths, status }) => ({ ids, depths, status }));
+          await writeFile(join(audit, discipline + '-after.json'), JSON.stringify(rows));
         }
         // Threshold changes and issue exchange are outside the timed interval.
         await page.fill('#limit', '10');

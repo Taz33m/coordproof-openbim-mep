@@ -141,19 +141,19 @@ thresholds.
 
 | Comparison | Input MiB | Median | Mesh MiB | New / resolved / persistent | At 10 mm | Unmeasured |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Sixty5 ventilation | 226.2 | 13.04 s | 31.9 | 1 / 1 / 3,212 | 3,205 | 1,104 |
-| Sixty5 electrical | 106.7 | 22.94 s | 27.9 | 0 / 0 / 10,330 | 9,320 | 983 |
-| West Riverside Hospital | 82.0 | 2.34 s | 28.9 | 0 / 0 / 81 | 72 | 0 |
-| Dental Clinic (partial) | 156.9 | 4.96 s | 23.2 | 0 / 0 / 719 | 683 | 0 |
+| Sixty5 ventilation | 226.2 | 13.44 s | 33.0 | 1 / 1 / 3,212 | 3,205 | 0 |
+| Sixty5 electrical | 106.7 | 14.42 s | 29.0 | 0 / 0 / 10,330 | 9,191 | 0 |
+| West Riverside Hospital | 82.0 | 2.92 s | 30.0 | 0 / 0 / 82 | 72 | 0 |
+| Dental Clinic (partial) | 156.9 | 5.42 s | 23.4 | 0 / 0 / 719 | 683 | 0 |
 
 **IfcFlowSegment × IfcBeam**
 
 | Comparison | Input MiB | Median | Mesh MiB | New / resolved / persistent | At 10 mm | Unmeasured |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Sixty5 ventilation | 226.2 | 1.84 s | 13.3 | 1 / 1 / 3 | 3 | 0 |
-| Sixty5 electrical | 106.7 | 1.37 s | 12.4 | 0 / 0 / 20 | 18 | 0 |
-| West Riverside Hospital | 82.0 | 1.50 s | 20.6 | 0 / 0 / 31 | 26 | 0 |
-| Dental Clinic (partial) | 156.9 | 3.89 s | 17.8 | 0 / 0 / 103 | 89 | 0 |
+| Sixty5 ventilation | 226.2 | 2.39 s | 14.2 | 1 / 1 / 3 | 3 | 0 |
+| Sixty5 electrical | 106.7 | 1.42 s | 13.3 | 0 / 0 / 20 | 18 | 0 |
+| West Riverside Hospital | 82.0 | 2.08 s | 21.4 | 0 / 0 / 32 | 26 | 0 |
+| Dental Clinic (partial) | 156.9 | 3.95 s | 18.0 | 0 / 0 / 103 | 89 | 0 |
 
 Headless Chrome 159 on an Apple M5 Pro, macOS arm64, using SwiftShader.
 Each median covers three fresh pages with the engine ready and network
@@ -171,15 +171,18 @@ twice to check stability. None are field-issued revision pairs.
 The scoped results retain the four ventilation baseline pairs and all 20
 electrical CLI pairs. Cable tray `2vM2qjVqT7t9C60xauaSSe` × beam
 `3BkEVBCnD0AgU7rjkPHeOO` stays in the JSON report under `ignored` at 0 mm.
-With all classes, 1,104 ventilation and 983 electrical pairs need manual
-depth review. Their presence in the list cannot establish penetration.
+The all-class runs retain the same active pair IDs at 0.1 mm. At 10 mm,
+129 formerly unmeasured electrical pairs now fall within tolerance.
 
 **West Riverside Hospital.** The worker recovered 1,644 pipe fittings and
 five duct fittings from 41 round elbow definitions. In a separate check,
 each of 3,294 available port positions from IfcOpenShell was within 0.001 mm
 of a reconstructed end centre. This checks placement. The curved surface
-is tessellated. All 81 active pairs have depths. The runner also checks
-the four scoped section estimates of 104.39, 492.30, 55.76 and 56.13 mm.
+is tessellated. Preserving the four cardinal points on circular profiles
+exposed one more round duct crossing a beam. The section estimate is
+1.01 mm. A separate Open CASCADE solid intersection found 6,051 mm³
+of overlap. All 82 active pairs have depths. The runner also checks the
+four scoped section estimates of 104.16, 492.30, 55.76 and 56.13 mm.
 
 **Dental Clinic.** A 640 KiB block of NUL bytes interrupts the MEP coordinate
 records. Polyloop #1641100 references missing points #76504 and #78337.
@@ -192,11 +195,57 @@ They cannot restore missing geometry or establish the full clash count.
 
 **Regression checks.** The [runner](../web/benchmark.mjs) verifies baseline
 pair digests, the controlled change, stable depths across runs and results
-at 10 mm. It also exports and re-imports all 159 scoped BCF topics, all 81
+at 10 mm. It also exports and re-imports all 160 scoped BCF topics, all 82
 hospital topics and all 719 Dental Clinic topics in five class batches.
 For each all-class Sixty5 case it exercises the busiest structural element
 within the issue limits, linking 265 ventilation and 484 electrical topics.
 Threshold changes and BCF exchange are untimed.
+
+### Independent depth check
+
+The [audit](sixty5_depth.py) pins the GlobalId pairs that lacked a depth in
+[a8ccd88](https://github.com/Taz33m/coordproof-openbim-mep/commit/a8ccd88043714d9c029417c6b0dff18b26a1e73d).
+It requires every pair to persist with the same positive depth in both
+revisions. IfcOpenShell 0.8.5 rebuilds geometry from the original IFC files
+with Open CASCADE at 0.05 mm linear deflection. Its clash tree independently
+checks intersection at 0.005 mm tolerance.
+
+For a second depth calculation, the audit sweeps triangles along the three
+world axes using the continuous separating axis theorem. It takes the
+shortest move past the last contact in six directions for each part pair,
+then the largest part result. Only part pairs with a triangle contact or
+a vertex inside the other part qualify. No browser vertices enter that
+calculation.
+
+| Sixty5 | Intersections confirmed | Largest absolute difference | Same decision at both 0.1 and 10 mm |
+| --- | ---: | ---: | ---: |
+| Ventilation | 1,104 / 1,104 | 0.006230 mm | 1,104 |
+| Electrical | 983 / 983 | 0.024666 mm | 983 |
+
+The browser used surface estimates for 1,994 pairs and section estimates
+for 93. The audit fails if a pair disappears, remains unmeasured, differs
+by more than 0.1 mm or changes its decision at either threshold. These
+results cover the 2,087 historical pairs only. The shortest axial move
+can exceed the minimum movement in an arbitrary direction.
+
+To reproduce, use the Python environment [above](#reproduce), install the
+[browser prerequisites](#reproduce-in-chrome) and place the seven files
+in `build/projects`. Use regular files for the three Sixty5 models. From a
+checkout with the historical commit available, run from the repository root
+
+```sh
+mkdir -p build/audit build/previous
+git archive a8ccd88043714d9c029417c6b0dff18b26a1e73d docs/app docs/assets | tar -xf - -C build/previous
+(
+  cd web &&
+  COORDPROOF_AUDIT=../build/audit COORDPROOF_REFERENCE_DOCS=../build/previous/docs node benchmark.mjs ../build/projects 1 --all &&
+  COORDPROOF_AUDIT=../build/audit node benchmark.mjs ../build/projects 1 --all
+)
+python benchmarks/sixty5_depth.py build/projects/sixty5 build/audit
+```
+
+`build/audit/sixty5-depths.csv` lists both IDs, the browser method,
+both depths and the absolute difference for each pair.
 
 ### Reproduce in Chrome
 

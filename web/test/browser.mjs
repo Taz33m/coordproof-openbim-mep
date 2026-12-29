@@ -125,8 +125,10 @@ test('local IFC comparison in Chrome', { timeout: 90000 }, async (t) => {
   await page.fill('#limit', '300');
   assert.equal(await page.textContent('#total'), '3');
   assert.equal(await page.textContent('#ignored'), '1 ignored');
+  assert.equal(await page.textContent('#coverage'), 'Depth available for 3 of 3 active pairs');
   await page.fill('#limit', '550');
   assert.equal(await page.textContent('#total'), '0');
+  assert.equal(await page.textContent('#coverage'), '');
   await page.fill('#limit', '0.1');
   assert.equal(await page.textContent('#total'), '4');
   const extension = await page

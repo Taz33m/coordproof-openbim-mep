@@ -78,9 +78,10 @@ remains resolved. Reset to **0.1 mm** to see all four pairs again.
 > and thin or incomplete geometry can be missed. [See limits and scope](web/README.md#review-limits).
 
 [See the real-project benchmarks](benchmarks/README.md#browser-comparison).
-With all supported classes selected, Sixty5 ventilation and electrical
-used 31.9 and 27.9 MiB of retained mesh data and placements. The browser
-also needs memory to parse, test and draw the models.
+On Sixty5, the browser returned a depth for every active pair across
+ventilation and electrical. An [independent check](benchmarks/README.md#independent-depth-check)
+confirmed the 2,087 previously unmeasured overlaps. All agreed at the
+0.1 mm and 10 mm thresholds. These results apply to the pinned exports.
 
 ## Self-host
 

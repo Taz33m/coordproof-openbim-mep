@@ -7,6 +7,12 @@ and uses semantic versioning for source and evidence-contract releases.
 
 ### Added
 
+- See depth coverage for active pairs under Models and scope. Compare dense
+  fittings and structural meshes with seams using projected triangle searches.
+- Reproduce the [independent depth check](benchmarks/README.md#independent-depth-check)
+  for all 2,087 formerly unmeasured Sixty5 pairs.
+- Preserve the four axial extrema of circular profiles in local coordinates.
+  This exposes an additional round duct clash at West Riverside Hospital.
 - Compare all supported classes on both Sixty5 models within the existing
   geometry limit. Share repeated meshes across placements and use GPU
   instancing for the surrounding model.

@@ -30,6 +30,9 @@ function equal(a, b) {
   return true;
 }
 
+// Preserve the IFC representation kind even when a tessellation has seam
+// edges that prevent a watertight solid test. Never infer a solid from a box.
+const solids = new Set(['IfcExtrudedAreaSolid', 'IfcFacetedBrep', 'IfcBooleanClippingResult']);
 function partFrom(model, placed, limits, previous, cache, type) {
   const id = placed.geometryExpressID,
     g = api.GetGeometry(model, id);
@@ -48,8 +51,10 @@ function partFrom(model, placed, limits, previous, cache, type) {
       vertices = bend.vertices;
       raw = bend.indices;
     }
-    const surface = api.GetLineType(model, id) === IFCCONNECTEDFACESET;
-    const mesh = definition(limits, vertices, raw, surface, known, previous?.geometry, recovered);
+    const source = api.GetLineType(model, id);
+    const kind =
+      source === IFCCONNECTEDFACESET ? 'sheet' : solids.has(api.GetNameFromTypeCode(source)) ? 'solid' : null;
+    const mesh = definition(limits, vertices, raw, kind, known, previous?.geometry, recovered);
     cache.meshes.set(id, mesh);
     return place(limits, mesh, placed.flatTransformation, previous);
   } finally {
@@ -92,6 +97,9 @@ function openModel(file, integrity) {
     throw Error('Expected an IFC STEP file. Unzip compressed models first.');
   const model = api.OpenModelFromCallback(source, {
     COORDINATE_TO_ORIGIN: false,
+    // web-ifc includes the closing point. Twelve equal sides retain all
+    // four cardinal extrema of an axis-aligned circular profile.
+    CIRCLE_SEGMENTS: 13,
     ALLOW_INCOMPATIBLE_SCHEMA_ALIASES: false,
     TAPE_SIZE: windowBytes,
     MEMORY_LIMIT: 512 * 1024 * 1024,

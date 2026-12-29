@@ -21,12 +21,13 @@ function reserve(limits, bytes) {
   if (limits.bytes > maxBytes)
     throw Error('Geometry budget exceeded. Choose a narrower IFC class or a smaller zone.');
 }
-export function definition(limits, vertices, indices, surface, known, old, recovered = false) {
+export function definition(limits, vertices, indices, kind, known, old, recovered = false) {
   const n = vertices.length / 6;
   if (!n || !Number.isInteger(n) || indices.length % 3) throw Error('An element has incomplete geometry.');
   for (const candidate of [known, old]) {
     if (
-      candidate?.surface === surface &&
+      candidate &&
+      candidate.kind === kind &&
       candidate.recovered === recovered &&
       same(candidate, vertices, indices)
     )
@@ -42,7 +43,7 @@ export function definition(limits, vertices, indices, surface, known, old, recov
   }
   if (!positions.every(Number.isFinite) || indices.some((i) => i >= n))
     throw Error('Invalid triangle data in the IFC.');
-  return { positions, indices: new Index(indices), surface, recovered };
+  return { positions, indices: new Index(indices), kind, recovered };
 }
 
 // All comparisons and the GPU use the same rebased metre frame. Bound the
@@ -90,7 +91,7 @@ export function placementCache(capacity = 32 * 1024 * 1024) {
       cache.set(part, hit);
       return hit;
     }
-    const { positions, indices, surface } = part.geometry;
+    const { positions, indices, kind } = part.geometry;
     const bytes = positions.byteLength + indices.byteLength;
     // Oversized candidates are transient. Keep smaller resident entries intact.
     const fits = bytes <= capacity;
@@ -103,7 +104,7 @@ export function placementCache(capacity = 32 * 1024 * 1024) {
       positions: new Float32Array(positions.length),
       indices: indices.slice(),
       box: part.box,
-      surface,
+      kind,
       bytes,
     };
     writePositions(part, placed.positions);
