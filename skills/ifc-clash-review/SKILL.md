@@ -61,18 +61,18 @@ to force a match.
    mktemp -d
    ```
 
-2. Compare the older report to the newer one. Replace the example directory
+2. Compare the older report to the newer one. Replace `<fresh-directory>`
    with the path returned in step 1.
 
    ```sh
-   coordproof compare "week-1.json" "week-2.json" -o "/tmp/example/changes.json"
+   coordproof compare "week-1.json" "week-2.json" -o "<fresh-directory>/changes.json"
    ```
 
 3. Review the file just written. If given a completed comparison, start
    here with that file instead.
 
    ```sh
-   coordproof review "/tmp/example/changes.json" --fail-on-new
+   coordproof review "<fresh-directory>/changes.json" --fail-on-new
    ```
 
 Capture stdout, stderr and exit code. Only interpret the gate after review ran.
