@@ -187,7 +187,7 @@ test('local IFC comparison in Chrome', { timeout: 90000 }, async (t) => {
     ...bcf,
     ...binary,
     [key.split('/')[0] + '/other.png']: 'other',
-    'documents.xml': `<DocumentInfo><Documents><Document Guid="${doc}"><Filename>Review &amp; mark.pdf</Filename></Document></Documents></DocumentInfo>`,
+    'documents.xml': `<DocumentInfo><Documents><Document Guid="${doc}"><Filename>plans/Review &amp; mark.pdf</Filename></Document></Documents></DocumentInfo>`,
     [newKey]: bcf[newKey]
       .replace('<Viewpoints>', links + '<Viewpoints>')
       .replace('</Viewpoints>', viewpoint + '</Viewpoints>')
@@ -218,7 +218,7 @@ test('local IFC comparison in Chrome', { timeout: 90000 }, async (t) => {
   assert.ok(updated[newKey].includes(`<Viewpoint Guid="${camera}"/>`));
   assert.ok(updated[newKey].includes('<DocumentGuid>' + doc + '</DocumentGuid>'));
   assert.ok(updated[newKey].includes('<Reference>note.ifc</Reference>'));
-  assert.match(updated['documents.xml'], /Review &amp; mark.pdf/);
+  assert.match(updated['documents.xml'], /plans\/Review &amp; mark.pdf/);
   assert.ok(!Object.keys(updated).some((name) => name.includes('other.png')));
   assert.match(updated[newKey], /TopicStatus="Closed"/);
   assert.ok(updated[newKey].includes('Shift &lt;tray&gt; &amp; confirm'));
@@ -322,6 +322,7 @@ test('local IFC comparison in Chrome', { timeout: 90000 }, async (t) => {
     await page.waitForSelector('#view canvas, #notice:not(:empty)');
     assert.equal(await page.textContent('#notice'), '');
     assert.match(await page.innerText('#partial'), /Partial comparison.*2 excluded/);
+    assert.ok(await page.isVisible('#models div'));
     const json = page.waitForEvent('download');
     await page.click('#save');
     const partial = JSON.parse(await readFile(await (await json).path()));

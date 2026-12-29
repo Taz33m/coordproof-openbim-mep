@@ -1,8 +1,7 @@
 import { unzipSync } from './vendor/archive.js';
-import { maxTopics, maxBytes, resources, collectResources } from './bcf.js';
+import { maxTopics, maxBytes, maxXmlBytes, maxEntries, resources, collectResources } from './bcf.js';
 
 const guid = /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i;
-const MiB = 1024 * 1024;
 function unpack(bytes) {
   const names = new Set();
   let size = 0;
@@ -10,7 +9,7 @@ function unpack(bytes) {
     filter(entry) {
       const { name, originalSize } = entry;
       if (
-        names.size >= 4000 ||
+        names.size >= maxEntries ||
         name.length > 300 ||
         !name ||
         name.includes('//') ||
@@ -20,7 +19,8 @@ function unpack(bytes) {
         throw Error('Unsafe or duplicate BCF entry.');
       names.add(name.toLowerCase());
       if (name.endsWith('/') || Object.hasOwn(Object.prototype, name)) return false;
-      const length = Math.max(entry.size, originalSize);
+      // The file itself has already passed the compressed size check.
+      const length = entry.compression === 0 ? entry.size : originalSize;
       size += length;
       if (!Number.isSafeInteger(length) || size > maxBytes)
         throw Error('BCF contents exceed the 16 MiB import limit.');
@@ -31,7 +31,7 @@ function unpack(bytes) {
 
 function parse(bytes, tag) {
   if (!bytes) throw Error('Missing BCF ' + tag + '.');
-  if (bytes.length > MiB) throw Error('BCF XML exceeds 1 MiB.');
+  if (bytes.length > maxXmlBytes) throw Error('BCF XML exceeds 1 MiB.');
   const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
   if (/<!DOCTYPE|<!ENTITY|\0/i.test(text)) throw Error('Unsupported XML in BCF.');
   const doc = new DOMParser().parseFromString(text, 'application/xml');
@@ -108,8 +108,11 @@ function documentIndex(files) {
   for (const doc of root.querySelectorAll(':scope > Documents > Document')) {
     const key = id(doc);
     if (index.has(key)) throw Error('Duplicate BCF document.');
+    // Filename is display metadata. Only the document GUID locates its bytes.
+    const filename = field(doc, 'Filename');
+    if (!filename) throw Error('Missing BCF document filename.');
     index.set(key, {
-      filename: fileName(field(doc, 'Filename')),
+      filename,
       description: field(doc, 'Description', 16000),
     });
   }

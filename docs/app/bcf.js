@@ -3,7 +3,9 @@ import { strToU8, zipSync } from './vendor/archive.js';
 export const maxTopics = 500;
 // Binary review material belongs only in BCF, never in the JSON report.
 export const resources = Symbol('BCF resources');
-export const maxBytes = 16 * 1024 * 1024;
+export const maxXmlBytes = 1024 * 1024;
+export const maxBytes = 16 * maxXmlBytes;
+export const maxEntries = 4000;
 const element = (tag, value) => (value ? '<' + tag + '>' + xml(value) + '</' + tag + '>' : '');
 
 export function collectResources(issues) {
@@ -33,11 +35,11 @@ export function collectResources(issues) {
       if (names.has(name.toLowerCase())) throw Error('Conflicting BCF filenames.');
       names.add(name.toLowerCase());
       size += bytes.length;
-      if (size > maxBytes || files.size >= 4000) throw Error('BCF files exceed the workspace limit.');
+      if (size > maxBytes || files.size >= maxEntries) throw Error('BCF files exceed the workspace limit.');
       files.set(name, bytes);
     }
   }
-  return { files, documents, snippetTypes };
+  return { files, documents, snippetTypes, size };
 }
 
 function references({ snippet, links }) {
@@ -120,6 +122,9 @@ export async function archive({ models, layout, scope, origin, toleranceMm, part
   const created = new Date().toISOString();
   const retained = collectResources(topics.map((t) => t.issue));
   const files = Object.fromEntries(retained.files);
+  let size = retained.size,
+    entries = retained.files.size;
+  const overLimit = 'BCF export exceeds archive limits. Filter to fewer issues.';
   if (retained.documents.size) {
     const docs = Array.from(
       retained.documents,
@@ -129,7 +134,12 @@ export async function archive({ models, layout, scope, origin, toleranceMm, part
     add('documents.xml', '<DocumentInfo><Documents>' + docs.join('') + '</Documents></DocumentInfo>');
   }
   function add(path, body) {
-    files[path] = strToU8('<?xml version="1.0" encoding="UTF-8"?>\n' + body);
+    const bytes = strToU8('<?xml version="1.0" encoding="UTF-8"?>\n' + body);
+    if (bytes.length > maxXmlBytes)
+      throw Error('BCF export exceeds 1 MiB of XML in ' + path + '. Filter to fewer issues.');
+    size += bytes.length;
+    if (size > maxBytes || ++entries > maxEntries) throw Error(overLimit);
+    files[path] = bytes;
   }
   add('bcf.version', '<Version VersionId="3.0"/>');
   add(
@@ -255,5 +265,7 @@ export async function archive({ models, layout, scope, origin, toleranceMm, part
       list('SnippetTypes', 'SnippetType', retained.snippetTypes) +
       '</Extensions>',
   );
-  return zipSync(files, { level: 1 });
+  const bytes = zipSync(files, { level: 1 });
+  if (bytes.length > maxBytes) throw Error(overLimit);
+  return bytes;
 }

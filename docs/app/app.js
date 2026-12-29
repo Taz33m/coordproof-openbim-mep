@@ -282,7 +282,7 @@ function review(data) {
   if (data.scope && !data.sample) $('#source').textContent = data.scope.flat().join(' × ');
   const scope = $('#models div');
   scope.replaceChildren();
-  $('#models').open = false;
+  $('#models').open = data.partial;
   $('#partial').hidden = !data.partial;
   const excluded = data.models.reduce((n, m) => n + m.excluded.length, 0);
   $('#partial').textContent = data.partial

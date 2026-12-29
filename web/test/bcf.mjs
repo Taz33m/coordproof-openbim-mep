@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { unzipSync, strFromU8 } from 'fflate';
-import { archive, maxTopics } from '../../docs/app/bcf.js';
+import { archive, maxTopics, resources } from '../../docs/app/bcf.js';
 
 test('BCF escapes untrusted text and restores metre coordinates in the Z-up frame', async () => {
   const data = {
@@ -42,4 +42,16 @@ test('BCF escapes untrusted text and restores metre coordinates in the Z-up fram
     else assert.doesNotMatch(markup, /<Description>/);
   }
   await assert.rejects(archive(data, Array(maxTopics + 1).fill(topic)), /Filter/);
+});
+
+test('merged document metadata must fit the XML import limit after UTF-8 encoding', async () => {
+  const documents = new Map();
+  for (let i = 0; i < 40; i++) {
+    documents.set(crypto.randomUUID(), { filename: 'plans/review.pdf', description: '詳'.repeat(10000) });
+  }
+  const issue = { [resources]: { documents, files: new Map(), views: [], links: [] } };
+  await assert.rejects(
+    archive({ layout: [[0]], models: [{ project: 'test' }] }, [{ issue }]),
+    /1 MiB.*documents\.xml/,
+  );
 });

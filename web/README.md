@@ -104,7 +104,8 @@ Filter by status, name or assignee to narrow the export. Changes live in the
 tab until you reset. Export before starting over. A round trip retains the
 topic ID, title, description, type, priority, custom labels, creator, status,
 assignee and comments, including links to specific viewpoints. CoordProof
-updates its comparison label and depth summary.
+updates comparison labels on all topics. It refreshes the depth summary
+on topics it generated and keeps external descriptions intact.
 
 For linked topics, the original viewpoint files travel byte for byte with
 their camera, clipping and annotations. The in-app viewer still frames the
@@ -115,10 +116,10 @@ URLs remain references. The app never follows them. **All JSON** omits
 binary payloads. Keep the original archive for unmatched topics, unlinked
 files and vendor-specific fields.
 
-The 16 MiB limit applies to both compressed and expanded imports. Each
-parsed XML file can be up to 1 MiB. The workspace keeps up to 16 MiB of
-viewpoints and attachments. Missing linked files, unsafe paths and conflicting
-documents stop import before any issues change.
+Import and export allow up to 4,000 entries and 16 MiB compressed or
+expanded. Each parsed or generated XML file can be up to 1 MiB. The workspace
+keeps up to 16 MiB of viewpoints and attachments. Missing linked files,
+unsafe paths and conflicting documents stop import before any issues change.
 
 New and persistent issues open on Current. Resolved issues show Baseline
 and default to **Review** so a missing ID cannot automatically close a ticket.
