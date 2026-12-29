@@ -142,9 +142,14 @@ Choose your agent and start a fresh session. The package stays published as
 `ifc-clash-review`. The local name `clash-report-diff` helps Codex select it
 when several BIM skills are installed. [See the blind comparison](benchmarks/agent-skill.md#blind-skill-selection).
 
-**Upgrading from the earlier skill?** Back up any local edits and refresh
-the installed copy under its existing name. Check that the new instructions
-say “Check the local prerequisite” and contain no setup script.
+**Upgrading a project installation?** Back up local edits. From the project
+root, run the command matching your installed name. The update keeps that name.
+
+- Renamed copy — `npx skills@1.13.0 update clash-report-diff`
+- Original copy — `npx skills@1.13.0 update ifc-clash-review`
+
+Check that the updated skill includes “Check the local prerequisite” and
+contains no setup script. Start a fresh agent session.
 
 Prepare a trusted [local CLI](#installable-cli) yourself before starting
 the agent. Activate its environment and verify `coordproof review --help`
