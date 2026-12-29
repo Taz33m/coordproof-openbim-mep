@@ -34,12 +34,16 @@ export function elbow(api, model, id) {
   const path = get(surface?.SweptCurve, 'IfcArbitraryOpenProfileDef');
   const normal = get(surface?.ExtrudedDirection, 'IfcDirection')?.DirectionRatios;
   const frame = get(surface?.Position, 'IfcAxis2Placement3D');
+  // The reference surface supplies the profile orientation. Translating
+  // its origin along the extrusion normal leaves that orientation unchanged.
+  // The solid's own directrix and composed placement locate the two ports.
   const origin = get(frame?.Location, 'IfcCartesianPoint')?.Coordinates;
   if (
     profile?.ProfileType?.value !== 'AREA' ||
     origin?.length !== 3 ||
     origin[0].value !== 0 ||
     origin[1].value !== 0 ||
+    !Number.isFinite(origin[2].value) ||
     frame.Axis ||
     frame.RefDirection ||
     !curve ||

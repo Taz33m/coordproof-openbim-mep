@@ -92,7 +92,9 @@ export function placementCache(capacity = 32 * 1024 * 1024) {
     }
     const { positions, indices, surface } = part.geometry;
     const bytes = positions.byteLength + indices.byteLength;
-    while (cache.size && used + bytes > capacity) {
+    // Oversized candidates are transient. Keep smaller resident entries intact.
+    const fits = bytes <= capacity;
+    while (fits && cache.size && used + bytes > capacity) {
       const oldest = cache.keys().next().value;
       used -= cache.get(oldest).bytes;
       cache.delete(oldest);
@@ -105,8 +107,10 @@ export function placementCache(capacity = 32 * 1024 * 1024) {
       bytes,
     };
     writePositions(part, placed.positions);
-    cache.set(part, placed);
-    used += bytes;
+    if (fits) {
+      cache.set(part, placed);
+      used += bytes;
+    }
     return placed;
   };
 }

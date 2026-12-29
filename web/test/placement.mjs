@@ -18,11 +18,15 @@ test('mapped elbows share buffers without sharing moved geometry or writable BVH
   assert.notEqual(a, b);
   assert.equal(limits.bytes, geometry.positions.byteLength + geometry.indices.byteLength + 256);
   assert.equal(b.box.min.x - a.box.min.x, 10);
-  const read = placementCache(1);
-  const first = read(a);
+  const bytes = geometry.positions.byteLength + geometry.indices.byteLength;
+  const read = placementCache(2 * bytes);
+  const first = read(a),
+    second = read(b);
   first.indices.fill(0);
-  assert.deepEqual(read(b).indices, indices);
-  assert.deepEqual(read(a).indices, indices);
+  assert.equal(read(a), first);
+  assert.equal(read(b), second);
+  assert.deepEqual(second.indices, indices);
+  assert.notEqual(second.indices.buffer, first.indices.buffer);
   const item = (id, part) => ({ id, box: part.box, parts: [part] });
   const c = place(limits, geometry, at(1e6 + 1));
   const hits = detect([item('a', a)], [item('c', c)]);
@@ -66,4 +70,22 @@ test('definition sharing respects geometry kind, transforms and the memory limit
   const full = { bytes: 192 * 1024 * 1024 };
   assert.equal(place(full, mesh, transform, placed), placed);
   assert.throws(() => place(full, mesh, new Matrix4().elements, placed), /Geometry budget/);
+});
+
+test('oversized meshes bypass the cache without evicting resident placements', () => {
+  const limits = { bytes: 0 };
+  const bend = (angle, x) => {
+    const { vertices, indices } = roundBend(10, 5, angle);
+    const mesh = definition(limits, vertices, indices, false);
+    return place(limits, mesh, new Matrix4().makeTranslation(x, 0, 0).elements);
+  };
+  const small = bend(Math.PI / 4, 0),
+    large = bend(Math.PI / 2, 1);
+  const other = bend(Math.PI / 4, 2);
+  const read = placementCache(small.geometry.positions.byteLength + small.geometry.indices.byteLength);
+  const first = read(small);
+  assert.notEqual(read(large), read(large));
+  assert.equal(read(small), first);
+  read(other);
+  assert.notEqual(read(small), first);
 });

@@ -203,8 +203,9 @@ The app stops at 150 MiB per file, 320 MiB total, 30,000 entities returned
 for the selected class per file (including subtypes, before exclusions),
 20 million placed triangles per file, 125,000 placed meshes per comparison
 and 192 MiB for retained positions, indices and placement matrices.
-A separate cache of transformed candidates targets 32 MiB per pass,
-allowing a single larger mesh. Parsing, trees and rendering use extra memory.
+A separate 32 MiB cache retains transformed candidate buffers per pass.
+Larger candidates are processed without caching. Temporary meshes, parsing,
+trees and rendering use extra memory.
 If a class has no shared IDs, the fallback identity scan applies the same
 30,000-entity limit to all IfcElement records per file before scanning.
 Per revision it stops above 25 million candidate element visits, one million mesh
