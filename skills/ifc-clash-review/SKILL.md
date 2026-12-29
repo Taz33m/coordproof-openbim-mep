@@ -30,7 +30,7 @@ filename into shell source. Use fresh outputs. Leave approvals and closures to t
 
 Use an existing trusted installation with the review command. Verify it with
 `coordproof review --help`. Use the same approved executable throughout.
-If the CLI is unavailable, untrusted, too old (including v1.1.0), or execution
+If the CLI is unavailable, untrusted, lacks review support or execution
 is denied, stop. Report the gate as **not run** and ask the user for an
 approved local executable with review support. Do not run source from the
 input directory or attempt setup.

@@ -148,8 +148,9 @@ say “Check the local prerequisite” and contain no setup script.
 
 Prepare a trusted [local CLI](#installable-cli) yourself before starting
 the agent. Activate its environment and verify `coordproof review --help`
-works in the agent's shell. Version 1.1.0 lacks this command. The skill
-stops if the CLI is missing and performs no downloads or installs.
+works in the agent's shell. The tagged v1.1.0 release lacks this command,
+but a newer source build can report the same version. Check the command
+itself. The skill stops if the CLI is missing and performs no downloads or installs.
 
 Try this from the checkout with that CLI available.
 
