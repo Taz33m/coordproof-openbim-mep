@@ -1,6 +1,7 @@
 import { unzipSync } from './vendor/archive.js';
 import { importIssues } from './import.js';
 import { archive, maxTopics, author, resources } from './bcf.js';
+import { approvals, eligible, groupPairs } from './review.js';
 import { classify } from './engine.js';
 import { installRules } from './rules.js';
 import { createViewer } from './viewer.js';
@@ -13,8 +14,8 @@ function node(tag, text, cls) {
 }
 const pressed = (button, on) => button.setAttribute('aria-pressed', String(on));
 const MiB = 1024 * 1024,
-  fields = ['Baseline A', 'Current A', 'Baseline B', 'Current B'];
-let dual = false,
+  letters = 'ABCD';
+let width = 1,
   files = [],
   worker,
   ready = false,
@@ -28,11 +29,23 @@ function screen(id) {
   $('#reset').hidden = id !== 'review';
   window.scrollTo(0, 0);
 }
+function rules() {
+  return [...document.querySelectorAll('#matrix label')]
+    .filter((el) => el.firstChild.checked)
+    .map((el) => ({
+      sides: el.dataset.sides.split(',').map(Number),
+      ...(el.lastChild.value ? { limit: el.lastChild.valueAsNumber } : {}),
+    }));
+}
 function update() {
+  const sides = Array.from({ length: width }, (_, i) => i);
+  const active = new Set(rules().flatMap((r) => r.sides));
   $('#run').disabled =
     !$('#tolerance').validity.valid ||
     invalid.size > 0 ||
-    !(files[0] && (dual ? files[2] && (files[1] || files[3]) : files[1]));
+    !sides.every((i) => files[i * 2]) ||
+    !sides.some((i) => files[i * 2 + 1]) ||
+    (width > 1 && (active.size !== width || !!$('#matrix input:enabled:invalid')));
 }
 function choose(index, file) {
   if (file && (!/\.ifc$/i.test(file.name) || !file.size || file.size > 150 * MiB)) {
@@ -47,14 +60,50 @@ function choose(index, file) {
     ? 'Invalid file'
     : file
       ? file.name
-      : dual && index % 2
+      : width > 1 && index % 2
         ? 'Reuse baseline'
         : 'Drop IFC or browse';
   slot.querySelector('button').hidden = !file && !invalid.has(index);
   slot.querySelector('input').value = '';
   update();
 }
-function inputs() {
+function inputs(saved, classes = []) {
+  const dual = width > 1;
+  $('#federation').hidden = !dual;
+  $('#addModel').disabled = width === 4;
+  $('#removeModel').disabled = width <= 2;
+  const matrix = $('#matrix div');
+  matrix.replaceChildren();
+  for (let a = 0; a < width; a++)
+    for (let b = a + 1; b < width; b++) {
+      const key = [a, b].join(',');
+      const rule = saved?.find((r) => r.sides.join(',') === key);
+      const label = node('label');
+      label.dataset.sides = key;
+      const check = node('input'),
+        limit = node('input');
+      const name = letters[a] + ' × ' + letters[b];
+      check.type = 'checkbox';
+      check.checked = !saved || !!rule;
+      check.setAttribute('aria-label', 'Check ' + name);
+      limit.type = 'number';
+      limit.min = 0;
+      limit.max = 10000;
+      limit.step = 0.01;
+      limit.value = rule?.limit ?? '';
+      limit.placeholder = 'Default';
+      limit.setAttribute('aria-label', name + ' limit in mm');
+      limit.disabled = !check.checked;
+      check.onchange = () => {
+        limit.disabled = !check.checked;
+        update();
+      };
+      limit.oninput = update;
+      label.append(check, node('span', name + ' · mm'), limit);
+      matrix.append(label);
+    }
+  $('#matrix').open = width > 2 || !!saved?.some((r) => r.limit != null);
+
   const target = $('#inputs');
   $('#ruleNote').textContent = '';
   invalid.clear();
@@ -62,16 +111,16 @@ function inputs() {
   target.classList.toggle('dual', dual);
   [...$('#mode').children].forEach((button, i) => pressed(button, Boolean(i) === dual));
   $('#scope').textContent = dual
-    ? 'Check A against B. Leave one current slot empty to reuse its baseline.'
+    ? 'Add each baseline. Leave unchanged current slots empty.'
     : 'Check elements within each revision of one model.';
-  for (let row = 0; row < (dual ? 2 : 1); row++) {
+  for (let row = 0; row < width; row++) {
     const group = node('div', null, 'group');
     const heading = node('label', null, 'classFilter');
-    heading.append(node('b', dual ? 'Discipline ' + (row ? 'B' : 'A') : 'Scope'));
+    heading.append(node('b', dual ? 'Discipline ' + letters[row] : 'Scope'));
     const select = node('select');
     select.setAttribute(
       'aria-label',
-      dual ? 'Discipline ' + (row ? 'B' : 'A') + ' IFC class' : 'Scope for both revisions',
+      dual ? 'Discipline ' + letters[row] + ' IFC class' : 'Scope for both revisions',
     );
     for (const [value, label] of [
       ['', 'All supported elements'],
@@ -84,6 +133,7 @@ function inputs() {
       ['IfcColumn', 'Columns'],
     ])
       select.append(new Option(label, value));
+    select.value = classes[row] || '';
     select.onchange = () => ($('#ruleNote').textContent = '');
     heading.append(select);
     group.append(heading);
@@ -96,9 +146,10 @@ function inputs() {
         input = node('input');
       input.type = 'file';
       input.accept = '.ifc';
-      input.setAttribute('aria-label', fields[index]);
+      const field = (col ? 'Current ' : 'Baseline ') + letters[row];
+      input.setAttribute('aria-label', field);
       const remove = node('button', '×');
-      remove.setAttribute('aria-label', 'Remove ' + fields[index]);
+      remove.setAttribute('aria-label', 'Remove ' + field);
       remove.onclick = () => choose(index, null);
       drop.append(node('span', col ? 'Current' : 'Baseline'), node('small'), input);
       slot.append(drop, remove);
@@ -124,32 +175,31 @@ function inputs() {
   }
 }
 for (const type of ['dragover', 'drop']) window.addEventListener(type, (event) => event.preventDefault());
+const selectedClasses = () => [...document.querySelectorAll('#inputs select')].map((el) => el.value);
+function resize(count, saved, classes = selectedClasses()) {
+  width = count;
+  files.length = Math.min(files.length, width * 2);
+  inputs(saved, classes);
+}
 [...$('#mode').children].forEach(
   (button, i) =>
     (button.onclick = () => {
-      if (dual === Boolean(i)) return;
-      dual = Boolean(i);
-      files.length = Math.min(files.length, 2);
-      inputs();
+      if (Boolean(i) !== width > 1) resize(i + 1);
     }),
 );
+$('#addModel').onclick = () =>
+  resize(width + 1, [...rules(), ...Array.from({ length: width }, (_, i) => ({ sides: [i, width] }))]);
+$('#removeModel').onclick = () =>
+  resize(
+    width - 1,
+    rules().filter((r) => r.sides[1] < width - 1),
+  );
 inputs();
 $('#tolerance').oninput = () => {
   update();
   $('#ruleNote').textContent = '';
 };
-installRules(
-  $,
-  node,
-  (two) => {
-    if (dual !== two) {
-      dual = two;
-      files.length = Math.min(files.length, 2);
-      inputs();
-    }
-  },
-  update,
-);
+installRules($, node, resize, update, rules);
 
 function stop() {
   clearTimeout(timer);
@@ -183,9 +233,7 @@ function prepare() {
     if (data.result) {
       stop();
       files = [];
-      const classes = [...document.querySelectorAll('#inputs select')].map((s) => s.value);
-      inputs();
-      document.querySelectorAll('#inputs select').forEach((s, i) => (s.value = classes[i]));
+      inputs(rules(), selectedClasses());
       review(data.result);
     }
   };
@@ -212,17 +260,14 @@ async function send() {
         sample: true,
       };
     } else {
-      const chosen = files.slice(0, dual ? 4 : 2).filter(Boolean);
-      const layout = dual
-        ? [
-            [0, 2],
-            [files[1] ? 1 : 0, files[3] ? 3 : 2],
-          ]
-        : [[0], [1]];
+      const slots = Array.from({ length: width }, (_, i) => 2 * i);
+      const indices = [slots, slots.map((i) => (files[i + 1] ? i + 1 : i))];
+      const positions = slots.flatMap((i) => (files[i + 1] ? [i, i + 1] : [i]));
       payload = {
-        files: chosen,
-        filters: [...document.querySelectorAll('#inputs select')].map((select) => select.value),
-        layout: layout.map((row) => row.map((index) => chosen.indexOf(files[index]))),
+        files: positions.map((i) => files[i]),
+        filters: selectedClasses(),
+        rules: width > 1 ? rules() : undefined,
+        layout: indices.map((row) => row.map((i) => positions.indexOf(i))),
         sample: false,
       };
     }
@@ -232,7 +277,7 @@ async function send() {
   }
 }
 function start(sample) {
-  if (!sample && files.slice(0, dual ? 4 : 2).reduce((sum, file) => sum + (file?.size || 0), 0) > 320 * MiB)
+  if (!sample && files.slice(0, width * 2).reduce((sum, file) => sum + (file?.size || 0), 0) > 320 * MiB)
     return notice('Choose up to 320 MiB in total.');
   screen('busy');
   $('#progress').textContent = sample ? 'Opening sample IFCs' : 'Starting IFC engine';
@@ -251,15 +296,30 @@ $('#cancel').onclick = () => {
 };
 prepare();
 
-const statuses = ['all', 'new', 'resolved', 'persistent'];
-const labels = { all: 'All', new: 'New', resolved: 'Resolved', persistent: 'Persistent' };
+const statuses = ['all', 'new', 'resolved', 'persistent', 'unverified'];
+const labels = {
+  all: 'All',
+  new: 'New',
+  resolved: 'Resolved',
+  persistent: 'Persistent',
+  unverified: 'Unverified',
+};
 const pageSize = 50;
 let result, maps, viewer, matches, page, filter, selected, revision, isolated, section;
+let ledger, canSave, grouped, groups, opened, groupPage;
+const decision = (row) => ledger.decision(row);
+const checked = (row, rev) => {
+  const d = row.depths[rev];
+  return !!d && (d.mm === null || d.mm > (row.limit ?? result.toleranceMm));
+};
+const reviewNote = (text) => ($('#reviewNote').textContent = text);
 function elements(row, rev) {
-  return row.ids.map((id, i) => maps[result.layout[rev][i] ?? result.layout[rev][0]].get(id));
+  return row.ids.map((id, i) =>
+    maps[result.layout[rev][row.sides?.[i] ?? i] ?? result.layout[rev][0]].get(id),
+  );
 }
 function preferred(row) {
-  return row.status === 'resolved' ? 0 : 1;
+  return checked(row, 1) ? 1 : 0;
 }
 function namePair(row) {
   return elements(row, preferred(row));
@@ -271,13 +331,18 @@ function review(data) {
   maps = data.models.map((model) => new Map(model.items.map((item) => [item.id, item])));
   result.candidates = data.rows;
   result.issues = new Map();
+  ledger = approvals(data, elements);
+  grouped = canSave = false;
+  opened = groups = null;
+  $('#decisions').value = 'all';
+  reviewNote('');
   $('#importNote').textContent = '';
   $('#limit').value = data.sample ? '0.1' : $('#tolerance').value;
 
   $('#source').textContent = data.sample
     ? 'Example / Filtered scope'
-    : data.layout[0].length === 2
-      ? 'Discipline A × B'
+    : data.layout[0].length > 1
+      ? data.layout[0].length + ' disciplines'
       : 'Single model';
   if (data.scope && !data.sample) $('#source').textContent = data.scope.flat().join(' × ');
   const scope = $('#models div');
@@ -286,7 +351,9 @@ function review(data) {
   $('#partial').hidden = !data.partial;
   const excluded = data.models.reduce((n, m) => n + m.excluded.length, 0);
   $('#partial').textContent = data.partial
-    ? 'Partial comparison · Damaged IFC · ' + excluded.toLocaleString() + ' excluded. See Models and scope.'
+    ? 'Partial comparison · ' +
+      (excluded ? excluded.toLocaleString() + ' excluded' : 'Check geometry') +
+      '. See Models and scope.'
     : '';
   for (const m of data.models) {
     if (m.damaged || m.excluded.length) {
@@ -297,7 +364,7 @@ function review(data) {
             ' · ' +
             m.excluded.length.toLocaleString() +
             ' excluded · ' +
-            (m.damaged ? 'damaged STEP data' : 'unverified counterparts') +
+            (m.damaged ? 'damaged STEP data' : 'missing meshes') +
             '. See All JSON for IDs.',
         ),
       );
@@ -323,6 +390,31 @@ function review(data) {
         : 'All supported physical elements · mesh overlap',
     ),
   );
+  for (const {
+    sides: [a, b],
+    limit,
+  } of data.matrix)
+    if (a !== b && (limit != null || data.layout[0].length > 2))
+      scope.append(
+        node(
+          'p',
+          letters[a] +
+            ' × ' +
+            letters[b] +
+            ' · ' +
+            (limit == null ? 'Default limit' : 'Ignore ≤ ' + limit + ' mm'),
+        ),
+      );
+  const clear = node('button', 'Clear saved approvals');
+  clear.id = 'clearApprovals';
+  clear.hidden = true;
+  clear.onclick = () =>
+    confirmDecision(
+      'Clear saved approvals?',
+      'Remove every approval for these project IDs from this browser.',
+      () => ledger.clear(),
+    );
+  scope.append(clear);
   const size =
     data.bytes < MiB ? Math.ceil(data.bytes / 1024) + ' KiB' : (data.bytes / MiB).toFixed(1) + ' MiB';
   const count = data.models.reduce((sum, m) => sum + m.items.length, 0);
@@ -361,6 +453,7 @@ function review(data) {
     button.dataset.status = status;
     button.onclick = () => {
       filter = status;
+      $('#models').open = false;
       apply();
     };
     filters.append(button);
@@ -379,6 +472,23 @@ function review(data) {
   isolated = section = false;
   filter = 'all';
   reclassify();
+  const pending = ledger;
+  $('#save').disabled = true;
+  ledger
+    .load()
+    .then(() => {
+      if (result !== data) return;
+      canSave = true;
+      if (ledger.size) apply(selected);
+      else showActions();
+    })
+    .catch(() => {
+      if (result === data)
+        reviewNote('Approvals unavailable. Use HTTPS or localhost and enable browser storage.');
+    })
+    .finally(() => {
+      if (ledger === pending) $('#save').disabled = false;
+    });
 }
 function reclassify() {
   const field = $('#limit');
@@ -386,14 +496,17 @@ function reclassify() {
   result.toleranceMm = field.valueAsNumber;
   if (!result.sample) $('#tolerance').value = field.value;
   result.rows = classify(result.candidates, result.toleranceMm);
-  const counts = { all: result.rows.length, new: 0, persistent: 0, resolved: 0 };
+  const counts = { all: result.rows.length, new: 0, persistent: 0, resolved: 0, unverified: 0 };
   let uncertain = 0;
   for (const row of result.rows) {
     counts[row.status]++;
     if (row.depths.some((d) => d?.mm === null)) uncertain++;
   }
-  for (const button of $('.filters').children)
+  if (!counts.unverified && filter === 'unverified') filter = 'all';
+  for (const button of $('.filters').children) {
+    button.hidden = button.dataset.status === 'unverified' && !counts.unverified;
     button.querySelector('b').textContent = counts[button.dataset.status];
+  }
   const coverage = $('#coverage');
   coverage.hidden = !counts.all;
   coverage.textContent = counts.all
@@ -406,9 +519,15 @@ function reclassify() {
     : '';
   $('#total').textContent = counts.all;
   $('#counts').textContent =
-    'Baseline ' + (counts.persistent + counts.resolved) + ' → Current ' + (counts.persistent + counts.new);
+    'Baseline ' +
+    result.rows.filter((r) => checked(r, 0)).length +
+    ' → Current ' +
+    result.rows.filter((r) => checked(r, 1)).length;
   $('#ignored').textContent =
-    result.candidates.length - counts.all + ' ignored' + (uncertain ? ' · ' + uncertain + ' to verify' : '');
+    result.candidates.length -
+    counts.all +
+    ' ignored' +
+    (uncertain ? ' · ' + uncertain + ' unknown depths' : '');
   apply();
 }
 $('#limit').onblur = () => {
@@ -425,11 +544,21 @@ function formatDepth(d) {
 }
 const issueOf = (row) => result.issues.get(row.ids.join('/'));
 function apply(retain) {
+  const saved = $('#decisions').value;
+  const previous = opened;
+  opened = null;
+  const approved = result.rows.filter((r) => decision(r) === 'approved').length;
+  $('#decisions option[value=approved]').textContent = 'Approved · ' + approved;
+  $('#clearApprovals').hidden = !ledger.size;
   page = 0;
   const term = $('#search').value.trim().toLowerCase();
   matches = result.rows.filter(
     (row) =>
       (filter === 'all' || row.status === filter) &&
+      (saved === 'all' ||
+        (saved === 'pending'
+          ? decision(row) !== 'approved' && row.status !== 'resolved'
+          : saved === decision(row))) &&
       (!term ||
         [issueOf(row)?.title, issueOf(row)?.status, issueOf(row)?.assigned].some((v) =>
           v?.toLowerCase().includes(term),
@@ -441,19 +570,102 @@ function apply(retain) {
         )),
   );
   for (const button of $('.filters').children) pressed(button, button.dataset.status === filter);
-  $('#bcf').textContent = 'BCF · ' + matches.length + ' ↓';
-  $('#bcf').disabled = !matches.length || matches.length > maxTopics;
-  $('#exportNote').textContent =
-    matches.length > maxTopics ? 'Filter to ' + maxTopics + ' pairs or fewer for BCF.' : '';
-  const index = retain ? matches.indexOf(retain) : -1;
-  if (index >= 0) page = Math.floor(index / pageSize);
+  groups = grouped
+    ? groupPairs(matches, namePair, decision, result.origin, result.layout[0].length === 1)
+    : null;
+  if (groups && retain && previous) opened = groups.find((g) => g.includes(retain)) ?? null;
+  groupPage = opened ? Math.floor(groups.indexOf(opened) / pageSize) : 0;
+  const index = retain ? (opened ?? matches).indexOf(retain) : -1;
+  if (index >= 0)
+    page =
+      groups && !opened
+        ? Math.floor(groups.findIndex((g) => g.includes(retain)) / pageSize)
+        : Math.floor(index / pageSize);
   showPage(index >= 0 ? retain : undefined);
 }
+function currentRows() {
+  return opened ?? matches;
+}
+function showActions() {
+  const enabled = canSave && !result.partial && selected && eligible(selected);
+  $('#approve').hidden = !enabled || (grouped && !opened);
+  $('#approve').textContent =
+    enabled && decision(selected) === 'approved' ? 'Revoke approval' : 'Approve pair';
+  $('#approveGroup').hidden = !enabled || !opened || opened.length < 2;
+  $('#approveGroup').textContent =
+    enabled && decision(selected) === 'approved' ? 'Revoke group' : 'Approve group';
+}
+function confirmDecision(title, text, action) {
+  const dialog = $('#confirmDialog');
+  const data = result;
+  $('#prompt').textContent = title;
+  $('#confirmText').textContent = text;
+  dialog.returnValue = '';
+  dialog.onclose = async () => {
+    if (dialog.returnValue !== 'yes' || result !== data) return;
+    canSave = false;
+    showActions();
+    $('#clearApprovals').disabled = true;
+    try {
+      await action();
+      if (result === data) reviewNote('Decisions updated in this browser.');
+    } catch {
+      if (result === data) reviewNote('Decision not saved. Check browser storage and try again.');
+    } finally {
+      if (result === data) {
+        canSave = true;
+        $('#clearApprovals').disabled = false;
+        apply(selected);
+      }
+    }
+  };
+  dialog.showModal();
+}
+function decide(rows) {
+  const approve = decision(rows[0]) !== 'approved';
+  const text = approve
+    ? 'Save fingerprints and approval times on this browser. Geometry or rule changes require review.'
+    : 'Remove these decisions from this browser.';
+  const store = ledger;
+  confirmDecision(
+    (approve ? 'Approve ' : 'Revoke approval for ') +
+      rows.length +
+      (rows.length === 1 ? ' pair?' : ' pairs?'),
+    text + ' BCF issue status stays unchanged.',
+    () => store.update(rows, approve),
+  );
+}
+$('#approve').onclick = () => decide([selected]);
+$('#approveGroup').onclick = () => decide(opened);
+$('#group').onclick = () => {
+  grouped = !grouped;
+  apply();
+};
+$('#backGroups').onclick = () => {
+  page = groupPage;
+  opened = null;
+  showPage(selected);
+};
+$('#decisions').onchange = () => apply();
 function showPage(retain) {
   const list = $('#list');
   list.replaceChildren();
   const start = page * pageSize;
-  const entries = matches.slice(start, start + pageSize);
+  const rows = currentRows();
+  const summary = groups && !opened;
+  const entries = summary ? groups : rows;
+  const visible = entries.slice(start, start + pageSize);
+  pressed($('#group'), grouped);
+  $('#group').textContent = groups
+    ? groups.length.toLocaleString() + (groups.length === 1 ? ' group' : ' groups')
+    : 'Group pairs';
+  $('#groupInfo').hidden = !opened;
+  $('#group').title = grouped ? 'Return to individual pairs' : 'Group similar pairs by host, type and area';
+  $('#groupInfo span').textContent = opened ? rows.length + (rows.length === 1 ? ' pair' : ' pairs') : '';
+  $('#bcf').textContent = 'BCF · ' + rows.length + ' ↓';
+  $('#bcf').disabled = !rows.length || rows.length > maxTopics;
+  $('#exportNote').textContent =
+    rows.length > maxTopics ? 'Filter to ' + maxTopics + ' pairs or fewer for BCF.' : '';
   if (!entries.length)
     list.append(
       node(
@@ -465,44 +677,60 @@ function showPage(retain) {
             : 'No clashes detected. Verify model alignment and scope.',
       ),
     );
-  for (const row of entries) {
+  for (const entry of visible) {
+    const row = summary ? entry[0] : entry;
     const button = node('button', null, 'row');
     const issue = issueOf(row);
     button.append(
       node(
         'small',
-        labels[row.status] +
+        (summary ? entry.length + (entry.length === 1 ? ' pair · ' : ' pairs · ') : '') +
+          labels[row.status] +
           ' · ' +
           formatDepth(row.depths[preferred(row)]) +
-          (issue ? ' · ' + issue.status : ''),
+          (decision(row) ? ' · ' + decision(row) : '') +
+          (issue && !summary ? ' · ' + issue.status : ''),
         row.status,
       ),
     );
-    namePair(row).forEach((item, i) => button.append(node('span', (i ? 'B · ' : 'A · ') + item.name)));
+    namePair(row).forEach((item, i) =>
+      button.append(node('span', letters[row.sides?.[i] ?? i] + ' · ' + item.name)),
+    );
     button.onclick = () => {
-      select(row);
+      if (summary) {
+        opened = entry;
+        groupPage = page;
+        page = 0;
+        showPage();
+      } else select(row);
       if (matchMedia('(max-width:800px)').matches) window.scrollTo(0, 0);
     };
     list.append(button);
   }
   list.scrollTop = 0;
-  $('#pages').hidden = matches.length <= pageSize;
-  $('#pages span').textContent = page + 1 + ' / ' + Math.ceil(matches.length / pageSize);
+  $('#pages').hidden = entries.length <= pageSize;
+  $('#pages span').textContent = page + 1 + ' / ' + Math.ceil(entries.length / pageSize);
   $('#prev').disabled = page === 0;
-  $('#next').disabled = start + pageSize >= matches.length;
-  select(retain ?? entries[0]);
+  $('#next').disabled = start + pageSize >= entries.length;
+  select(retain ?? (summary ? visible[0]?.[0] : visible[0]));
 }
 function select(row) {
   selected = row;
   revision = row ? preferred(row) : 1;
   [...$('#list').children].forEach((button, i) =>
-    pressed(button, !!row && matches[page * pageSize + i] === row),
+    pressed(
+      button,
+      !!row &&
+        (groups && !opened
+          ? groups[page * pageSize + i].includes(row)
+          : currentRows()[page * pageSize + i] === row),
+    ),
   );
   draw(true);
 }
 function draw(reframe) {
   const pair = selected ? elements(selected, revision) : [];
-  const active = selected && (selected.status === 'persistent' || preferred(selected) === revision);
+  const active = selected && checked(selected, revision);
   const items = result.scenes[revision];
   [...$('#revision').children].forEach((button, i) => pressed(button, i === revision));
   $('#section').disabled = !pair.some(Boolean);
@@ -515,7 +743,9 @@ function draw(reframe) {
     : items.length
       ? 'Model overview'
       : 'Empty scope in this revision';
-  $('#editIssue').hidden = !selected;
+  showActions();
+  if (selected && grouped && !opened) $('#state').textContent += ' · Preview';
+  $('#editIssue').hidden = !selected || (grouped && !opened);
   const issue = selected && issueOf(selected);
   $('#editIssue').textContent = issue ? 'Issue · ' + issue.status : 'Issue details';
   $('#depth').textContent = selected
@@ -527,12 +757,16 @@ function draw(reframe) {
     : '';
   if (selected && !active && selected.depths[revision])
     $('#state').textContent = labels[selected.status] + ' · Within tolerance';
+  if (selected?.status === 'unverified' && !active)
+    $('#state').textContent = 'Unverified · Check source geometry';
+  if (selected?.limit != null) $('#depth').textContent += ' · Ignore ≤ ' + selected.limit + ' mm';
+  if (selected?.sides) $('#depth').textContent += ' · ' + selected.sides.map((i) => letters[i]).join(' × ');
   const container = $('#pair');
   container.replaceChildren();
   pair.forEach((item, i) => {
     const card = node('div', null, 'names');
     card.append(
-      node('small', (i ? 'B · ' : 'A · ') + (item?.type || 'Missing')),
+      node('small', letters[selected.sides?.[i] ?? i] + ' · ' + (item?.type || 'Missing')),
       node('strong', item?.name || 'No match in this revision'),
       node('code', selected.ids[i]),
     );
@@ -540,9 +774,16 @@ function draw(reframe) {
     container.append(card);
   });
   $('#advice').textContent =
-    selected?.status === 'resolved'
-      ? 'Check class changes, deletions and changed IDs before treating this pair as fixed.'
-      : '';
+    selected?.reason ||
+    (selected?.status === 'resolved'
+      ? 'Both current elements were checked. Confirm before closing the issue.'
+      : selected && decision(selected) === 'approved'
+        ? 'Approved locally · ' + new Date(ledger.date(selected)).toLocaleDateString()
+        : selected && decision(selected) === 'reopened'
+          ? 'Reopened · Geometry, rule or coverage changed.'
+          : result.partial
+            ? 'Partial comparison · Local approval disabled.'
+            : '');
   viewer?.show(items, pair, isolated, reframe, section);
 }
 [...$('#revision').children].forEach(
@@ -594,7 +835,7 @@ $('#reset').onclick = () => {
   ])
     $('#' + id).replaceChildren();
   $('#assignee').value = $('#comment').value = '';
-  viewer = maps = result = selected = matches = null;
+  ledger = opened = groups = viewer = maps = result = selected = matches = null;
   for (const el of ['#list', '#models div', '#pair']) $(el).replaceChildren();
   $('#search').value = '';
   $('#counts').textContent = '';
@@ -609,16 +850,26 @@ $('#save').onclick = () => {
   const changes = rows.map((row) => {
     const records = (rev) =>
       elements(row, rev).map((item) => (item ? { id: item.id, type: item.type, name: item.name } : null));
-    return { ...row, issue: issueOf(row), baseline: records(0), current: records(1) };
+    return {
+      ...row,
+      decision: decision(row),
+      approvedAt: decision(row) === 'approved' ? ledger.date(row) : undefined,
+      issue: issueOf(row),
+      baseline: records(0),
+      current: records(1),
+    };
   });
   const report = {
-    format: 'coordproof-browser-v1',
+    format: 'coordproof-browser-v2',
+    matrix: result.matrix,
     engine: 'web-ifc 0.0.81 / mesh overlap',
     toleranceMm: result.toleranceMm,
     partial: result.partial,
     geometryBytes: result.bytes,
     ignored: result.candidates
-      .filter((row) => row.depths.every((d) => !d || (d.mm !== null && d.mm <= result.toleranceMm)))
+      .filter((row) =>
+        row.depths.every((d) => !d || (d.mm !== null && d.mm <= (row.limit ?? result.toleranceMm))),
+      )
       .map((row) => ({ ...row, issue: issueOf(row) })),
     scope,
     models: models.map(
@@ -648,22 +899,24 @@ function download(name, data, type) {
   setTimeout(() => URL.revokeObjectURL(link.href), 10000);
 }
 $('#bcf').onclick = async () => {
-  const rows = matches;
+  const rows = currentRows();
   $('#bcf').disabled = true;
   try {
     const topics = rows.map((row) => ({
       items: namePair(row),
       revision: preferred(row),
       label: labels[row.status],
+      limit: row.limit,
+      decision: decision(row),
       issue: issueOf(row),
       depths: row.depths,
     }));
     const bytes = await archive(result, topics);
-    if (rows === matches) download('coordproof.bcf', bytes, 'application/zip');
+    if (rows === currentRows()) download('coordproof.bcf', bytes, 'application/zip');
   } catch (error) {
-    if (rows === matches) $('#exportNote').textContent = error.message;
+    if (rows === currentRows()) $('#exportNote').textContent = error.message;
   } finally {
-    if (rows === matches) $('#bcf').disabled = false;
+    if (rows === currentRows()) $('#bcf').disabled = false;
   }
 };
 $('#import').onclick = () => $('#bcfFile').click();

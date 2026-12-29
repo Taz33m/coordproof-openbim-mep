@@ -71,8 +71,8 @@ const expected = all
         0,
       ],
       electrical: [
-        [0, 0, 10330],
-        'ae9b24476dbc9fb156ca9feb8dd057fdcd49808977385678971be6d846a6b31b',
+        [0, 0, 10331],
+        '46e3d25014efabefe4017ff204c500ed1bc3c3ae64cfa0ad99742f1f5cfe10c9',
         9191,
         0,
       ],
@@ -142,7 +142,17 @@ try {
         );
         assert.equal(toleranceMm, 0.1);
         if (discipline === 'electrical') {
-          assert.equal(ignored.length, all ? 8 : 1);
+          assert.equal(ignored.length, all ? (referenceDocs ? 8 : 7) : 1);
+          if (!referenceDocs) {
+            if (all) {
+              // The 7 × 7 section alone returned 0.09 mm. Independent
+              // triangulation gives 0.18873 mm on this PVC bend.
+              const bend = changes.find(
+                (r) => r.ids.join('/') === '3EyhfCtvL5SRkPYszrQ1is/2$GiA0FALCKuqNnxjNZIFj',
+              );
+              assert.ok(bend?.depths.every((d) => d.method === 'surface' && d.mm === 0.19));
+            }
+          }
           const contact = ignored.find((r) => r.ids[0] === '2vM2qjVqT7t9C60xauaSSe');
           assert.deepEqual(contact.ids, ['2vM2qjVqT7t9C60xauaSSe', '3BkEVBCnD0AgU7rjkPHeOO']);
           assert.deepEqual(
@@ -183,8 +193,10 @@ try {
             );
           }
         }
-        assert.equal(partial, dental);
-        assert.equal(await page.isVisible('#partial'), dental);
+        // The full hospital structure includes one stair without its own representation.
+        const incomplete = dental || (all && discipline === 'mech_ifc4');
+        assert.equal(partial, incomplete);
+        assert.equal(await page.isVisible('#partial'), incomplete);
         const excluded = models.flatMap((m) => m.excluded);
         assert.equal(excluded.length, dental ? (all ? 5660 : 814) : 0);
         assert.equal(models[0].damaged, dental);
@@ -208,6 +220,12 @@ try {
           (status) => changes.filter((c) => c.status === status).length,
         );
         const meshes = await page.locator('#models p').filter({ hasText: 'mesh buffers' }).textContent();
+        await page.click('#group');
+        const groupCount = await page
+          .locator('#group')
+          .evaluate((el) => Number(el.textContent.replace(/[^0-9]/g, '')));
+        assert.ok(groupCount > 0 && groupCount <= changes.length);
+        await page.click('#group');
         const fingerprint = hash(JSON.stringify(changes.map((c) => [c.ids, c.status, c.depths]).sort()));
         reference ??= fingerprint;
         assert.equal(fingerprint, reference, 'Pair set changed between runs');
@@ -268,6 +286,7 @@ try {
             counts,
             at10,
             unmeasured,
+            groupCount,
             linked,
             excluded: excluded.length,
             baseline: digest,

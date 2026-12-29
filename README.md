@@ -29,25 +29,28 @@ shareable offline reports and can fail a build on new clashes.
 ## Quick start
 
 1. [Open CoordProof](https://taz33m.github.io/coordproof-openbim-mep/app/).
-   Choose **One model** for two exports of the same model or **Two disciplines**
+   Choose **One model** for two exports of the same model or **Disciplines**
    to check, for example, structure against services.
 2. Drop the earlier exports into **Baseline** and the revised files into
-   **Current**. In two-discipline mode you can leave one current slot empty
-   to reuse its baseline.
+   **Current**. Add up to four disciplines. Leave unchanged current slots
+   empty and choose the combinations to check in **Clash matrix**.
 3. For large projects, narrow the scope in both revisions. **One model** has
-   a single class filter. In **Two disciplines**, try **Flow segments** on A
+   a single class filter. In **Disciplines**, try **Flow segments** on A
    and **Beams** on B. Choose **Compare in 3D**.
 4. Pick a pair and use **Section** to cut away distant geometry. Change
    **Ignore ≤** to see which penetrations exceed your threshold in each
    revision. Use **Saved rules** on the input screen to reuse a scope and
    tolerance on your next project.
-5. Choose **Import BCF** to link an existing review by IFC IDs. Assign an
+5. Use **Group pairs** to inspect repeated details together. Approve a pair
+   or the visible group. The browser remembers the decision and reopens it
+   if the geometry or rule changes.
+6. Choose **Import BCF** to link an existing review by IFC IDs. Assign an
    issue, change its status or comment under **Issue details**. **BCF** exports
    the matching list with the reviewer’s original cameras and linked
    attachments. **All JSON** includes the ignored candidates and exclusions.
 
 If **Partial comparison** appears, open **Models and scope** to see which
-file was damaged. Use the excluded GlobalIds in **All JSON** to request a
+geometry could not be checked. Use the excluded GlobalIds in **All JSON** to request a
 fresh export before closing issues.
 
 [Browser benchmarks](benchmarks/README.md#browser-comparison) ·
@@ -64,8 +67,9 @@ remains resolved. Reset to **0.1 mm** to see all four pairs again.
 | Status | Example | What to check |
 | --- | --- | --- |
 | **New** · 1 | Cabinet × pump skid | Start in Current. Switch to Baseline to see the previous placement. |
-| **Resolved** · 1 | Cabinet × air handler | Check whether the conflict cleared, the element disappeared or its ID changed. |
+| **Resolved** · 1 | Cabinet × air handler | Check whether the move cleared the conflict or brought it within tolerance. |
 | **Persistent** · 2 | Switchboard × each unit | Compare both placements. A persistent conflict can move. |
+| **Unverified** · 0 | Missing current element or uncertain geometry | Request the missing geometry or check the depth before closing an issue. |
 
 [Inspect the measured contacts](https://taz33m.github.io/coordproof-openbim-mep/revision-review.html#new) · [Reproduce the example](examples/revisions/README.md)
 
@@ -82,6 +86,10 @@ On Sixty5, the browser returned a depth for every active pair across
 ventilation and electrical. An [independent check](benchmarks/README.md#independent-depth-check)
 confirmed the 2,087 previously unmeasured overlaps. All agreed at the
 0.1 mm and 10 mm thresholds. These results apply to the pinned exports.
+
+[Five successive Salon Studios comparisons](benchmarks/README.md#successive-project-revisions)
+also exercise real changes in scope. In one revision, 731 pairs lost a current
+element. CoordProof marked all 731 **Unverified** and reported zero resolutions.
 
 ## Self-host
 
@@ -101,7 +109,7 @@ and WebGL 2. For confidential models, use a trusted local checkout.
 
 Use Python 3.11 or 3.12 on macOS or Linux. Use the CLI for class filters,
 clearance checks, contact coordinates, HTML reports and CI. It uses IfcOpenShell
-and its own report format. Browser JSON exports cannot be used as CLI inputs.
+for geometry. The same review command summarizes browser and CLI comparisons.
 
 ```sh
 git clone https://github.com/Taz33m/coordproof-openbim-mep.git
@@ -114,6 +122,22 @@ python3.11 -m venv .venv
 
 Open `review.html` in a browser. Expect **1 new, 2 persistent, 1 resolved**.
 Use **Download all pairs as JSON** to keep the complete comparison.
+
+### Check a browser review in CI
+
+Save **All JSON** after comparing. Run this from the installed checkout.
+
+```sh
+.venv/bin/coordproof review coordproof-browser.json --fail-on-new
+```
+
+The command accepts browser v2 and CLI comparison JSON up to 256 MiB.
+It prints the same status counts for either source. With the flag,
+incomplete coverage or any unverified pair returns 2. Otherwise, a new
+pair returns 1. Exit 0 requires complete coverage and no new or
+unverified pairs. Local approvals do not bypass
+this gate. Malformed reports return 2. The command reads the supplied
+results without rerunning geometry or authenticating their origin.
 
 ### Use your own IFC models
 

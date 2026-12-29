@@ -7,6 +7,14 @@ and uses semantic versioning for source and evidence-contract releases.
 
 ### Added
 
+- Compare up to four disciplines with saved pairwise limits. Group related
+  contacts, approve individual or grouped pairs locally and reopen changed
+  evidence. Missing current IDs and uncertain results stay unverified.
+- Summarize browser v2 and CLI comparison JSON with `coordproof review`.
+  Its optional CI gate flags incomplete coverage even when no pair is new.
+- Benchmark five consecutive [Salon Studios revisions](benchmarks/README.md#successive-project-revisions).
+- Recheck shallow section estimates against projected triangles. The
+  Sixty5 PVC bend now measures 0.19 mm and exceeds the default cutoff.
 - See depth coverage for active pairs under Models and scope. Compare dense
   fittings and structural meshes with seams using projected triangle searches.
 - Reproduce the [independent depth check](benchmarks/README.md#independent-depth-check)

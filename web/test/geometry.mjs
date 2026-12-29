@@ -254,3 +254,47 @@ test('dense projected faces give the same depth in either order', () => {
     assert.deepEqual(hit.depth, { mm: 400, method: 'surface' });
   }
 });
+
+test('shallow curved or sloped sections get a surface check before tolerance filtering', () => {
+  // The broad flange penetrates 0.09 mm. A second tab between grid lines
+  // reaches 0.19 mm. Its sloped back keeps the grid from using planar cuts.
+  const flange = cube('a', 0.99991, 0, 0, 0.9).parts[0];
+  const tab = cube('b', 0.99981, 0.94, 0.94, 0.02).parts[0];
+  for (let i = 0; i < tab.positions.length; i += 3)
+    if (tab.positions[i] > 1) tab.positions[i] += 0.01 * (tab.positions[i + 1] - 0.94);
+  const positions = new Float32Array([...flange.positions, ...tab.positions]);
+  const indices = new Uint32Array([...flange.indices, ...tab.indices.map((i) => i + 8)]);
+  const box = new Box3().setFromArray(positions);
+  const fitting = { id: 'bend', box, parts: [{ positions, indices, box }] };
+  const hits = detect([fitting], [cube('wall', 0)]);
+  const rows = changes(new Map(), hits);
+  assert.deepEqual(rows[0].depths[1], { mm: 0.19, method: 'surface' });
+  assert.equal(classify(rows, 0.1)[0].status, 'new');
+  assert.equal(classify(rows, 0.19).length, 0);
+});
+
+test('tiny normal differences at a wall opening do not turn flush faces into a deep clash', () => {
+  // Two solids on either side of a unit opening, with a few micrometres
+  // of tessellation drift on the far face. Neither crosses the door.
+  const a = cube('left', -1).parts[0];
+  const b = cube('right', 1).parts[0];
+  b.positions[2] += 0.000006;
+  const positions = new Float32Array([...a.positions, ...b.positions]);
+  const indices = new Uint32Array([...a.indices, ...b.indices.map((i) => i + 8)]);
+  const box = new Box3().setFromArray(positions);
+  const wall = { id: 'wall', box, parts: [{ positions, indices, box }] };
+  const [hit] = detect([wall], [cube('door', 0)]).values();
+  assert.deepEqual(hit.depth, { mm: 0, method: 'section' });
+});
+
+test('a shallow axis-aligned grid above the cut limit also checks full surfaces', () => {
+  const pieces = [cube('flange', 0.99991, 0, 0, 0.9).parts[0]];
+  // Seven thin, separate tabs provide fourteen more cuts along Y.
+  for (let i = 0; i < 7; i++) pieces.push(cube('tab', 0.99981, 0.91 + i * 0.01, 0.94, 0.005).parts[0]);
+  const positions = new Float32Array(pieces.flatMap((piece) => [...piece.positions]));
+  const indices = new Uint32Array(pieces.flatMap((piece, n) => [...piece.indices].map((i) => i + n * 8)));
+  const box = new Box3().setFromArray(positions);
+  const fitting = { id: 'fitting', box, parts: [{ positions, indices, box }] };
+  const [hit] = detect([fitting], [cube('wall', 0)]).values();
+  assert.deepEqual(hit.depth, { mm: 0.19, method: 'surface' });
+});

@@ -650,6 +650,9 @@ def create_parser() -> argparse.ArgumentParser:
     compare.add_argument("current", type=Path, help="later CoordProof clash JSON")
     compare.add_argument("-o", "--output", type=Path, required=True, help="write .json or offline .html")
     compare.add_argument("--fail-on-new", action="store_true", help="exit 1 if new pairs are present")
+    review = commands.add_parser("review", help="summarize a browser or CLI revision comparison")
+    review.add_argument("report", type=Path, help="browser All JSON v2 or compare JSON")
+    review.add_argument("--fail-on-new", action="store_true", help="fail on new pairs or incomplete coverage")
     return parser
 
 
@@ -665,6 +668,20 @@ def main(
     try:
         if args.command == "clash":
             return _clash(args, output, errors)
+        if args.command == "review":
+            from .review import summarize
+
+            try:
+                summary = summarize(args.report)
+            except (ValueError, OSError) as exc:
+                print(f"coordproof review: {exc}", file=errors)
+                return 2
+            print(json.dumps(summary, sort_keys=True), file=output)
+            if args.fail_on_new:
+                if summary["partial"] or summary["unverified"]:
+                    return 2
+                return int(bool(summary["new"]))
+            return 0
         if args.command == "compare":
             from .revisions import write_comparison
 

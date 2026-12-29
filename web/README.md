@@ -26,13 +26,14 @@ IDs and relationships. Treat it like the source files.
 | Mode | Baseline | Current |
 | --- | --- | --- |
 | One model | One IFC | Its revised IFC |
-| Two disciplines | Separate IFCs for A and B | One or both revised files. Each empty slot reuses that side's baseline. |
+| Disciplines | One IFC per discipline, two to four | At least one revision. Empty slots reuse the corresponding baseline. |
 
 In each row, drop one file per slot or drop two onto **Baseline** in baseline,
 current order. Check both filenames before comparing. Use uncompressed IFC
 STEP files with a single project and stable GlobalIds. Keep the coordinate
-frame and export settings consistent. Two disciplines requires distinct
-IfcProject IDs. The app checks for matching projects and at least one common
+frame and export settings consistent. Use distinct IfcProject IDs
+across disciplines. With three or four disciplines, represented element IDs
+must also be unique across models so BCF selections remain unambiguous. The app checks for matching projects and at least one common
 represented element per side. If a selected class has no shared IDs, the worker
 checks for a shared element in the full exports. This allows a whole class
 to appear or disappear. A class empty in both revisions is rejected.
@@ -49,10 +50,16 @@ to reproduce the [browser benchmark](../benchmarks/README.md#browser-comparison)
 
 ## Coordination rules
 
+Choose **+ Discipline** for more files. **Clash matrix** enables checks
+between disciplines. Keep every loaded discipline in at least one check.
+Each enabled combination can use a fixed limit in mm. Leave it blank to
+follow the adjustable **Ignore ≤** value. Limits and work budgets apply
+across the whole federation. The default checks every combination.
+
 Set **Ignore ≤** from 0 to 10,000 mm in 0.01 mm increments. The default is
 0.1 mm. In setup, choose **Saved rules**, name the current configuration
 and save. Selecting a saved name restores the comparison mode, class filters
-and threshold. The list holds up to 50 named rules in this browser's local
+and threshold, including the matrix. The list holds up to 50 named rules in this browser's local
 storage. Delete them from the same dialog. A rule contains no files, issue
 data or model IDs. The example always opens with its own scope and 0.1 mm.
 
@@ -82,6 +89,12 @@ whole element pair into **Verify depth**.
   consecutive positive estimates agree within 0.1 mm or the grid reaches
   127 × 127. This is a convergence check. It does not bound the true error.
   Samples can miss local features or overstate oblique penetration.
+  The worker retries inconclusive axis-aligned cuts after merging gaps
+  up to 0.01 mm to reduce edge grazing. For a positive grid sample at or
+  below 0.2 mm, the worker checks the complete projected surfaces. This
+  includes axis-aligned shapes that exceed the 13-cut limit. An exhausted check leaves an
+  unknown depth. This fixed refinement range does not bound sampling error
+  around other user-selected limits.
 - **Surface ≈** estimates the shortest move past the last triangle contact
   in six axis directions. [Surface separation](../docs/app/surface.js)
   searches projected vertices and edge crossings in both triangle trees.
@@ -94,6 +107,43 @@ whole element pair into **Verify depth**.
 - **Verify depth** keeps the pair visible when a hit has no reliable
   depth, including two open sheets, ambiguous contacts and exhausted
   work limits. A dash means no hit. No clearance is inferred.
+
+## Review groups and approvals
+
+**Group pairs** collects the current matches by host, IFC class and type
+(falling back to the name), change status, depths, method and local decision.
+A six-metre grid in world coordinates separates distant overlap centres.
+The second discipline is the host. Within one model the longer element
+is the host. Groups are a review aid. Adjacent contacts can straddle a
+cell boundary, and similar contacts may require different decisions.
+
+Open a group to inspect each member in 3D. **Approve group** applies to all
+matching members across pages after confirmation. **BCF** exports the open
+group or the whole filtered list. **All JSON** always includes all pairs.
+
+**Approve pair** remembers an active current clash on HTTPS or localhost.
+Approval is separate from geometric status and BCF issue status. Matching
+the same ordered projects and pair IDs restores the decision after reload
+or on a later run. Both revisions must match the recorded meshes, placement,
+name, type, depth and method, with the same scope and rule matrix. The
+approved current pair can become the next baseline if both sides match
+that pair. Unverified evidence reopens an approval. Even retessellation can
+reopen a pair. A previous approval can match again when the exact inputs
+are restored. Use **Revoke approval** or **Models and scope → Clear saved
+approvals** to remove records for this project combination.
+
+The browser stores fingerprints, rule and depth metadata and approval times
+under this origin, up to 20,000 records per project combination or the local
+storage quota. No IFC files, project or element names or raw IDs are saved.
+These records are local preferences, not authenticated sign-offs. BCF
+decision labels communicate state without granting approval on import.
+
+**Unverified** identifies an unknown depth, an incomplete counterpart or
+a missing current ID. A genuinely new element in a readable export can
+still create a new clash. A resolved pair requires both current elements.
+Damaged inputs, missing representations, excluded elements and empty
+geometry parts make the comparison partial and disable approvals. Restore missing geometry before
+closing issues or relying on the result.
 
 ## Share issues
 
@@ -152,15 +202,15 @@ includes every pair.
    no representation and empty submeshes are counted under **Models and scope**.
    If a read window contains NUL bytes, the worker checks placement and
    representation references before meshing. **Partial comparison** identifies
-   damaged files. **All JSON** lists excluded elements with the first broken
-   STEP reference, plus counterparts that could not be verified. A missing ID
+   incomplete files. **All JSON** lists excluded elements with the first
+   broken STEP reference or the reason. A usable counterpart remains visible. A missing ID
    in the damaged file cannot establish a new or resolved clash. This cannot
    restore lost coordinates or detect every form of IFC corruption.
    When web-ifc returns an empty pipe or duct fitting, the worker can
    [rebuild a round elbow](../docs/app/elbow.js) from a degree-based
    trimmed inner arc and offset circular profile. The mesh has 24 sides,
-   capped ends and at most 6° per bend step. A represented element with
-   no usable mesh still stops comparison.
+   capped ends and at most 6° per bend step. An unmeshable element makes a comparison partial. When no usable
+   mesh remains for represented elements the comparison stops.
 2. [The detector](../docs/app/engine.js) indexes element boxes in a spatial
    tree. A cross-discipline check searches only the opposite discipline.
    It expands placements only for overlapping part bounds and builds
@@ -176,8 +226,8 @@ includes every pair.
    can split one solid into several groups and use up the two-million-probe
    budget sooner.
 3. Each within-model pair is sorted by GlobalId. Cross-model pairs retain
-   discipline order. After thresholding, set differences give new and resolved pairs, while
-   membership in both sets gives persistent pairs. A change in location,
+   discipline order. After thresholding, compare both sets and flag unverified
+   evidence before assigning a new, persistent or resolved status. A change in location,
    penetration or name can leave a pair persistent.
 4. [The WebGL viewer](../docs/app/viewer.js) shows the selected elements in
    blue and orange. The surroundings use GPU instances for repeated
@@ -186,7 +236,7 @@ includes every pair.
    the wheel or +/- to zoom. **Section** clips surroundings 0.5 m beyond
    the selected pair’s bounds. **Isolate** hides them. **Fit model** clears both.
 5. **All JSON** writes every pair regardless of filters.
-   `coordproof-browser-v1` records zero-based model indices, scope and both
+   `coordproof-browser-v2` records zero-based model indices, scope and both
    element identities, with null for a missing element. Each pair has
    `depths` in baseline/current order. A null entry means no hit. A null
    `mm` means the depth could not be determined. `changes` holds active
@@ -194,8 +244,12 @@ includes every pair.
    `toleranceMm` records the applied threshold. `geometryBytes` counts
    reserved positions, indices and transforms. Each model records element,
    placed triangle and recovered fitting counts. A present element
-   does not imply a collision. Read the pair status. The CLI accepts its own
-   clash reports and uses IfcOpenShell, so counts can differ.
+   does not imply a collision. Read the pair status and any `reason`.
+   The report contains the `matrix`, zero-based `sides` for three or more
+   disciplines and `limit` for a fixed override. A local `decision` can
+   be approved or reopened. [CLI review](../README.md#check-a-browser-review-in-ci)
+   summarizes either comparison format up to 256 MiB. The CLI clash detector
+   uses IfcOpenShell, so counts can differ.
 
 ### Review limits
 

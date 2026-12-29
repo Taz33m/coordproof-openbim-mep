@@ -58,11 +58,7 @@ def _pair_digest(template: str, pair: Pair) -> str:
     return hashlib.sha256((template % pair).encode("ascii")).hexdigest()[:32]
 
 
-def _validate_settings(report: Report) -> None:
-    _fields(
-        report, "schema_version generator configuration inputs summary limits clashes", "report"
-    )
-    _require(report["schema_version"] == "1.0", "unsupported clash report version")
+def _validate_engine(report: Report) -> None:
     engine = report["generator"]
     _fields(engine, "name backend ifcopenshell_version", "generator")
     _require(
@@ -88,6 +84,14 @@ def _validate_settings(report: Report) -> None:
             and (value >= 0 if mode == "intersection" else value > 0),
             f"invalid {mode} parameters",
         )
+
+
+def _validate_settings(report: Report) -> None:
+    _fields(
+        report, "schema_version generator configuration inputs summary limits clashes", "report"
+    )
+    _require(report["schema_version"] == "1.0", "unsupported clash report version")
+    _validate_engine(report)
     limits = report["limits"]
     _fields(
         limits,
@@ -97,7 +101,7 @@ def _validate_settings(report: Report) -> None:
     _require(all(_integer(n, 1) for n in limits.values()), "invalid report limits")
 
 
-def _validate_side(side: Report, limits: Report) -> None:
+def _validate_side(side: Report, limits: Report | None) -> None:
     _fields(
         side,
         "label sha256 size_bytes ifc_schema project_global_ids selected_classes "
@@ -127,7 +131,8 @@ def _validate_side(side: Report, limits: Report) -> None:
         ("triangle_count", "max_triangles_per_side", 0),
     ):
         _require(
-            _integer(side[field], minimum) and side[field] <= limits[limit], f"invalid {field}"
+            _integer(side[field], minimum) and (limits is None or side[field] <= limits[limit]),
+            f"invalid {field}",
         )
     _require(
         _integer(side["geometry_element_count"], 1)
@@ -185,28 +190,41 @@ def _element(obj: Any, seen: dict[str, Report]) -> Report:
 def _index(report: Report) -> dict[Pair, Report]:
     _validate_settings(report)
     inputs = report["inputs"]
+    _validate_inputs(inputs, report["limits"])
+    _validate_counts(report)
+    return _index_rows(inputs, report["configuration"]["mode"], report["clashes"])
+
+
+def _validate_inputs(inputs: list[Report], limits: Report | None = None) -> None:
     _require(isinstance(inputs, list) and len(inputs) == 2, "expected two model inputs")
     for side in inputs:
-        _validate_side(side, report["limits"])
+        _validate_side(side, limits)
     a, b = inputs
     _require(a["label"] != b["label"] and a["sha256"] != b["sha256"], "ambiguous model sides")
     _require(
         a["project_global_ids"] != b["project_global_ids"],
         "ambiguous side identity, A and B must have distinct IfcProject GlobalIds",
     )
-    _validate_counts(report)
+
+
+def _index_rows(inputs: list[Report], mode: str, rows: list[Report]) -> dict[Pair, Report]:
+    a, b = inputs
+    _require(
+        len(rows) <= min(MAX_PAIRS, a["selected_element_count"] * b["selected_element_count"]),
+        "too many clashes",
+    )
     clash_template = _JSON.encode(
         {
             "a_global_id": "%s",
             "a_sha256": a["sha256"],
             "b_global_id": "%s",
             "b_sha256": b["sha256"],
-            "mode": report["configuration"]["mode"],
+            "mode": mode,
         }
     )
     index = {}
     elements: dict[str, dict[str, Report]] = {"a": {}, "b": {}}
-    for row in report["clashes"]:
+    for row in rows:
         _fields(row, "a b clash_type clash_id distance_mm point_a_mm point_b_mm", "clash")
         _require(
             _text(row["clash_type"]) and _number(row["distance_mm"]), "invalid clash measurement"
@@ -236,7 +254,7 @@ def _index(report: Report) -> dict[Pair, Report]:
     return index
 
 
-def _read(path: Path) -> tuple[Report, str, dict[Pair, Report]]:
+def _read_bytes(path: Path, limit: int) -> bytes:
     initial = path.lstat()
     if not stat.S_ISREG(initial.st_mode):
         raise ValueError(f"expected a regular report file: {path}")
@@ -247,14 +265,20 @@ def _read(path: Path) -> tuple[Report, str, dict[Pair, Report]]:
             stat.S_ISREG(info.st_mode) and os.path.samestat(initial, info),
             "report changed during open",
         )
-        raw = handle.read(MAX_REPORT_BYTES + 1)
+        _require(info.st_size <= limit, f"{path.name} exceeds {limit} bytes")
+        raw = handle.read(info.st_size + 1)
         final = os.fstat(handle.fileno())
         _require(
             (info.st_size, info.st_mtime_ns, info.st_ctime_ns)
             == (final.st_size, final.st_mtime_ns, final.st_ctime_ns),
             "report changed during read",
         )
-    _require(len(raw) <= MAX_REPORT_BYTES, f"{path.name} exceeds {MAX_REPORT_BYTES} bytes")
+    _require(len(raw) == info.st_size, "incomplete report read")
+    return raw
+
+
+def _read(path: Path) -> tuple[Report, str, dict[Pair, Report]]:
+    raw = _read_bytes(path, MAX_REPORT_BYTES)
     try:
         data = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_keys)
         fingerprint = hashlib.sha256(raw).hexdigest()
@@ -267,8 +291,15 @@ def _read(path: Path) -> tuple[Report, str, dict[Pair, Report]]:
 
 def compare(baseline: Path, current: Path) -> Report:
     """Track ordered IFC GlobalId pairs only inside a comparable test scope."""
-    old, old_sha, before = _read(baseline)
-    new, new_sha, after = _read(current)
+    return _compare(_read(baseline), _read(current))
+
+
+def _compare(
+    baseline: tuple[Report, str, dict[Pair, Report]],
+    current: tuple[Report, str, dict[Pair, Report]],
+) -> Report:
+    old, old_sha, before = baseline
+    new, new_sha, after = current
     for field in ("generator", "configuration"):
         _require(
             old[field] == new[field], f"{field} changed, rerun both models with matching settings"
@@ -330,6 +361,34 @@ def compare(baseline: Path, current: Path) -> Report:
         "summary": summary,
         "changes": changes,
     }
+
+
+def validate_comparison(data: Report) -> None:
+    """Rebuild the canonical comparison from the two embedded clash sets."""
+    _fields(
+        data,
+        "schema_version kind generator configuration baseline current summary changes",
+        "comparison",
+    )
+    _validate_engine(data)
+    changes = data["changes"]
+    _require(isinstance(changes, list) and len(changes) <= 2 * MAX_PAIRS, "invalid changes")
+    _fields(data["summary"], "baseline_count current_count new persistent resolved", "summary")
+    _require(all(_integer(n) for n in data["summary"].values()), "invalid counts")
+
+    def snapshot(key: str) -> tuple[Report, str, dict[Pair, Report]]:
+        model = data[key]
+        _fields(model, "inputs report_sha256", key)
+        _require(SHA256.fullmatch(model["report_sha256"]), "invalid report fingerprint")
+        _validate_inputs(model["inputs"])
+        rows = [row[key] for row in changes if row[key] is not None]
+        pairs = _index_rows(model["inputs"], data["configuration"]["mode"], rows)
+        report = {field: data[field] for field in ("generator", "configuration")}
+        report["inputs"] = model["inputs"]
+        return report, model["report_sha256"], pairs
+
+    expected = _compare(snapshot("baseline"), snapshot("current"))
+    _require(data == expected, "inconsistent comparison")
 
 
 def _embedded_json(value: Any) -> str:

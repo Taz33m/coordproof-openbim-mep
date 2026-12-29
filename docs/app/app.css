@@ -143,7 +143,7 @@ header {
 }
 h1,
 h2 {
-  font: 400 clamp(35px, 3.7vw, 53px)/1.24 var(--display);
+  font: 400 clamp(35px, 3.7vw, 53px) / 1.24 var(--display);
   letter-spacing: -0.045em;
   margin: 18px 0;
 }
@@ -810,7 +810,7 @@ dialog :is(input, textarea, select) {
   overflow-wrap: anywhere;
 }
 #editIssue {
-  max-width: 45%;
+  max-width: min(240px, 54vw);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -908,4 +908,149 @@ dialog :is(input, textarea, select) {
 #issueFiles {
   font-size: 12px;
   color: var(--blue);
+}
+
+.addModels,
+.actions,
+.reviewTools,
+#groupInfo,
+#matrix label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  font-size: 12px;
+}
+#matrix {
+  margin: 12px 0;
+  font-size: 13px;
+}
+#matrix label {
+  margin: 8px 0;
+}
+#matrix label input[type='number'] {
+  width: 108px;
+  padding: 6px;
+}
+#matrix label input[type='checkbox'] {
+  width: 17px;
+  height: 17px;
+}
+#matrix label span {
+  min-width: 94px;
+}
+#federation button,
+.actions button,
+.reviewTools button,
+#groupInfo button,
+#clearApprovals {
+  font-size: 12px;
+  padding: 7px 9px;
+}
+.reviewTools,
+#groupInfo {
+  margin-top: 9px;
+  justify-content: space-between;
+}
+.reviewTools select,
+#matrix label input[type='number'] {
+  font: inherit;
+  color: var(--ink);
+  background: #101113;
+  border: 1px solid #52565c;
+  border-radius: 7px;
+  padding: 7px 8px;
+}
+.reviewTools select {
+  flex: 1;
+  width: auto;
+  min-width: 125px;
+}
+#matrix label input:disabled {
+  opacity: 0.4;
+}
+#matrix label input:invalid {
+  border-color: var(--orange);
+}
+#group[aria-pressed='true'] {
+  background: #1c334f;
+  color: var(--blue);
+}
+#groupInfo {
+  margin-top: 6px;
+}
+#matrix input[type='checkbox'] {
+  accent-color: var(--blue);
+}
+.actions {
+  min-width: 0;
+}
+@media (min-width: 801px) {
+  .summary {
+    padding: 15px 16px 11px;
+  }
+  .summary h1 {
+    margin: 6px 0 3px;
+    font-size: 23px;
+  }
+  .summary details {
+    margin: 7px 0;
+    max-height: 85px;
+  }
+  .summary .threshold {
+    margin: 7px 0;
+  }
+  .filters {
+    margin: 10px 0;
+  }
+  .filters button {
+    padding: 5px;
+  }
+  .filters button[data-status='unverified'] b {
+    display: inline;
+    margin-left: 8px;
+    font-size: 14px;
+  }
+  #partial {
+    margin-top: 4px;
+  }
+  #search {
+    padding: 8px;
+  }
+  .foot {
+    padding: 8px 12px;
+  }
+  .row {
+    padding: 12px 16px;
+  }
+}
+.unverified {
+  color: #ffce72;
+}
+#reviewNote:not(:empty) {
+  display: block;
+  margin-top: 7px;
+  color: var(--blue);
+}
+.filters {
+  flex-wrap: wrap;
+}
+.filters button {
+  min-width: fit-content;
+}
+.selection {
+  flex-wrap: wrap;
+}
+#confirmDialog form {
+  margin-top: 20px;
+}
+#confirm,
+#approve,
+#approveGroup {
+  background: #235286;
+}
+#approve:hover,
+#confirm:hover,
+#approveGroup:hover {
+  background: #2869aa;
 }

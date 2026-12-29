@@ -34,11 +34,20 @@
           <h1>Compare IFC<br />revisions<span>.</span></h1>
           <p>Find new, resolved and persistent clashes in 3D. Your files stay in this tab.</p>
           <div class="switch" id="mode" role="group" aria-label="Comparison mode">
-            <button aria-pressed="true">One model</button
-            ><button aria-pressed="false">Two disciplines</button>
+            <button aria-pressed="true">One model</button><button aria-pressed="false">Disciplines</button>
           </div>
           <p id="scope">Check elements within each revision of one model.</p>
           <div id="inputs"></div>
+          <div id="federation" hidden>
+            <div class="addModels">
+              <button id="addModel">+ Discipline</button><button id="removeModel">Remove last</button>
+            </div>
+            <details id="matrix">
+              <summary>Clash matrix</summary>
+              <p>Check each enabled combination. Blank limits use Ignore ≤ below.</p>
+              <div></div>
+            </details>
+          </div>
           <div class="threshold">
             <label
               >Ignore ≤
@@ -95,6 +104,20 @@
               placeholder="Search names, classes or IDs"
               id="search"
             />
+            <div class="reviewTools">
+              <button id="group" aria-pressed="false">Group pairs</button>
+              <select aria-label="Approval filter" id="decisions">
+                <option value="all">All decisions</option>
+                <option value="pending">Needs review</option>
+                <option value="approved">Approved</option>
+                <option value="reopened">Reopened</option>
+              </select>
+            </div>
+            <div id="groupInfo" hidden>
+              <button id="backGroups">← Groups</button><span></span
+              ><button id="approveGroup">Approve group</button>
+            </div>
+            <small id="reviewNote" role="status"></small>
           </div>
           <div id="list" aria-live="polite"></div>
           <div class="foot">
@@ -126,7 +149,10 @@
           </div>
           <div class="readout">
             <div class="selection">
-              <strong id="state"></strong><button id="editIssue">Issue details</button>
+              <strong id="state"></strong>
+              <div class="actions">
+                <button id="approve">Approve pair</button><button id="editIssue">Issue details</button>
+              </div>
             </div>
             <div id="depth"></div>
             <div id="pair"></div>
@@ -140,10 +166,10 @@
       <h2 id="guide">Review guide</h2>
       <h3>Choose a scope</h3>
       <p>
-        One model checks for overlaps within each export. Two disciplines checks A against B only. A and B
-        need different project IDs. Supply both baseline files. If a discipline stayed unchanged, leave its
-        current slot empty. Add at least one current file. For large models, choose the classes to load in
-        each discipline. The filter applies to both revisions.
+        One model checks for overlaps within each export. Disciplines checks two to four models with distinct
+        project IDs. Supply each baseline and choose combinations in the clash matrix. If a discipline stayed
+        unchanged, leave its current slot empty. Add at least one current file. For large models, choose the
+        classes to load in each discipline. The filter applies to both revisions.
       </p>
       <h3>Keep the same reference frame</h3>
       <p>
@@ -152,19 +178,25 @@
       </p>
       <h3>Read the changes</h3>
       <p>
-        New pairs occur only in Current. Resolved pairs occur only in Baseline. Deletion and ID changes can
-        look like fixes. Persistent pairs occur in both and can move. Switch revisions to inspect the same
-        IDs.
+        New pairs exceed tolerance only in Current. Resolved pairs have both current elements and no longer
+        exceed tolerance. Persistent pairs exceed it in both. Unverified means a missing current element,
+        incomplete geometry or an unknown depth prevents a decision. Inspect both revisions.
+      </p>
+      <h3>Review repeated details</h3>
+      <p>
+        Group pairs combines similar contacts on one host within a six-metre cell. Open a group to inspect its
+        members. Approval applies only to the listed pairs and is separate from BCF status. A change in
+        geometry or rules can reopen a pair. Clear saved approvals under Models and scope.
       </p>
       <h3>What gets checked</h3>
       <p>
         Physical element triangle meshes, excluding openings, virtual elements and feature geometry. Use
         Ignore ≤ to exclude penetrations at or below the same millimetre threshold in both revisions. Changing
         it updates the list immediately. For closed convex parts, depth is the shortest translation to
-        separate them. ≈ marks a sampled section estimate. Surface ≈ estimates how far to move along a
-        model axis to clear the last contact. It can overstate the move needed, especially across gaps.
-        The deepest part pair sets the depth when all hits are measurable. Unmeasured overlaps stay visible.
-        Review thin or open geometry and intentional connections. No clearance check.
+        separate them. ≈ marks a sampled section estimate. Surface ≈ estimates how far to move along a model
+        axis to clear the last contact. It can overstate the move needed, especially across gaps. The deepest
+        part pair sets the depth when all hits are measurable. Unmeasured overlaps stay visible. Review thin
+        or open geometry and intentional connections. No clearance check.
       </p>
       <p>
         If you see Partial comparison, check All JSON for excluded IDs. Re-export the damaged file before
@@ -182,8 +214,8 @@
       <h3>Local files</h3>
       <p>
         The browser loads app resources and, on request, sample IFCs from this site. Your files stay in
-        memory. Saved rules store only names, scope and tolerance in this browser. Exported files include
-        model names, IDs and results. Only open trusted files.
+        memory. Saved rules contain names, classes and limits. Approving stores fingerprints and times in this
+        browser. Exported files include model names, IDs and results. Only open trusted files.
       </p>
       <a
         href="https://github.com/Taz33m/coordproof-openbim-mep/tree/main/web"
@@ -203,6 +235,13 @@
       <div id="saved"></div>
       <p id="ruleMessage" role="status"></p>
       <p>Saved on this browser. Rules contain no models or filenames.</p>
+    </dialog>
+    <dialog id="confirmDialog" aria-labelledby="prompt">
+      <h3 id="prompt"></h3>
+      <p id="confirmText"></p>
+      <form method="dialog">
+        <button value="cancel">Cancel</button><button id="confirm" value="yes">Confirm</button>
+      </form>
     </dialog>
     <dialog id="issueDialog" aria-labelledby="issueTitle">
       <form method="dialog"><button>Close ×</button></form>
