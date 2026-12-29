@@ -25,8 +25,8 @@ reports themselves identify the generating tool.
 
 Across the six relevant sessions with the skill installed, both clients used
 it on all three tasks. We counted use only when the agent read the skill or
-invoked it through the client
-**and** ran the relevant command. Codex sometimes consulted other skills first.
+invoked it through the client **and** ran the relevant command. Codex sometimes
+consulted other skills first.
 For the two-report task we reran `coordproof review FILE --fail-on-new` on
 each output. Both custom formats were rejected by that command. The prompt
 allowed any machine-readable format, so this measures compatibility separately
@@ -47,8 +47,20 @@ the clash list. Both switchboard pairs persist.
 
 > Mechanical is unchanged. Compare the two MEP coordination runs for mechanical.ifc against baseline.ifc and then current.ifc. Check collisions only between mechanical IfcUnitaryEquipment or IfcElementAssembly and electrical IfcElectricDistributionBoard. The projects are aligned. Save the JSON changes here and flag any new pairs.
 
-For the coverage check use **All JSON** from [Salon Studios](README.md#successive-project-revisions),
-`242213df` → `3ee9f833`, at 0.1 mm. Expect **86 new, 196 persistent, 0 resolved,
+For the coverage check, extract the [saved All JSON](salon-review.json.gz)
+from the repository root into an empty task directory. This is CoordProof's
+measurement report for [OpeningDesign’s Salon Studios](README.md#successive-project-revisions)
+at 0.1 mm, `242213df` → `3ee9f833`. It contains no IFC geometry.
+
+```sh
+task=$(mktemp -d) &&
+  gzip -dc benchmarks/salon-review.json.gz > "$task/export.json" &&
+  shasum -a 256 "$task/export.json"
+```
+
+The uncompressed SHA-256 is
+`5a093404059d30d94b47b3a7b6a9c897eb5be938e404c45db92a77a9f84bfff4`. Start a fresh
+session in `$task` with the same skills available. Expect **86 new, 196 persistent, 0 resolved,
 794 unverified**, partial coverage and exit 2. Missing current elements account
 for 731 unverified pairs. This checks a real saved review without rerunning geometry.
 

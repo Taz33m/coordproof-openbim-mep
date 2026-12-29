@@ -131,7 +131,8 @@ or the [plain-text documentation index](https://taz33m.github.io/coordproof-open
 ## Agent skill
 
 Install [ifc-clash-review](skills/ifc-clash-review/SKILL.md) in a project for
-Codex or Claude Code. Pick the agent you use and start a fresh session.
+Codex or Claude Code. The installer needs Node.js 22.20 or newer with npm.
+Pick the agent you use and start a fresh session.
 
 ```sh
 npx skills add Taz33m/coordproof-openbim-mep --skill ifc-clash-review
