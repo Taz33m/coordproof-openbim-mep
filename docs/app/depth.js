@@ -2,9 +2,13 @@
 // intersection or containment test. Never substitute a bounding-box depth.
 import { DoubleSide, Ray, Vector3 } from './vendor/geometry.js';
 
+import { surfaceDepth } from './surface.js';
 const precision = 0.000005; // 0.005 mm, half a displayed unit
 const profiles = new Map();
-const sampleLimit = 500000; // Each revision gets separate allowances for initial and refined sections.
+// Leave room for an initial 7x7 pass along each axis at the 20,000 pair limit.
+// Refinements get their own, much smaller budget per revision.
+const sampleLimit = 4000000,
+  retryLimit = 500000;
 
 function direction(list, v) {
   if (v.lengthSq() < 1e-22) return;
@@ -16,17 +20,19 @@ function direction(list, v) {
 // for the closed-edge test without changing display or BVH indices.
 function profile(part) {
   const { indices, positions } = part;
-  if (indices.length > 3 * 1024) return null;
+
   const points = [],
     vertices = new Map(),
     edges = new Map(),
     normals = [],
     directions = [];
+  const welded = new Int32Array(positions.length / 3).fill(-1);
   function vertex(index) {
+    if (welded[index] !== -1) return welded[index];
     const p = new Vector3().fromArray(positions, index * 3);
     const key = p.toArray().join(',');
     if (!vertices.has(key)) vertices.set(key, points.push(p) - 1);
-    return vertices.get(key);
+    return (welded[index] = vertices.get(key));
   }
   for (let i = 0; i < indices.length; i += 3) {
     const a = vertex(indices[i]),
@@ -38,7 +44,7 @@ function profile(part) {
       [b, c],
       [c, a],
     ]) {
-      const key = j < k ? j + '/' + k : k + '/' + j;
+      const key = Math.min(j, k) * indices.length + Math.max(j, k);
       edges.set(key, (edges.get(key) ?? 0) + 1);
       if (directions.length <= 64) direction(directions, points[j].clone().sub(points[k]));
     }
@@ -67,12 +73,15 @@ function profile(part) {
   };
 }
 function shape(part) {
+  if (part.indices.length > 3 * 2048) return null;
   // Move hits to the end of the map so a frequently tested beam stays
   // resident even when it crosses more than 256 different parts.
-  const entry = profiles.has(part) ? profiles.get(part) : profile(part);
-  profiles.delete(part);
+  // Avoid retaining the placed mesh or its tree after the world cache evicts it.
+  const key = (part.profileKey ??= {});
+  const entry = profiles.has(key) ? profiles.get(key) : profile(part);
+  profiles.delete(key);
   if (profiles.size >= 256) profiles.delete(profiles.keys().next().value);
-  profiles.set(part, entry);
+  profiles.set(key, entry);
   return entry;
 }
 function project(points, axis) {
@@ -181,7 +190,7 @@ function sectionDepth(left, right, a, b, budget) {
   const retries = (budget.retries ??= { rays: 0 });
   let previous = null;
   for (const resolution of [15, 31, 63, 127]) {
-    if (retries.rays + 3 * resolution * resolution > sampleLimit) return null;
+    if (retries.rays + 3 * resolution * resolution > retryLimit) return null;
     const next = sections(left, right, a, b, retries, resolution);
     if (next > 0 && previous > 0 && Math.abs(next - previous) <= 0.0001) return next;
     previous = next;
@@ -192,8 +201,7 @@ function sectionDepth(left, right, a, b, budget) {
 export function measure(left, right, budget) {
   const a = shape(left),
     b = shape(right);
-  if (!a || !b) return { mm: null, method: 'unmeasured' };
-  const convex = a.convex && b.convex;
+  const convex = a?.convex && b?.convex;
   if (convex) {
     budget.projections +=
       (a.normals.length + b.normals.length + a.directions.length * b.directions.length) *
@@ -201,7 +209,15 @@ export function measure(left, right, budget) {
     if (budget.projections > 100000000)
       throw Error('Too much geometry for depth calculations. Choose a narrower scope.');
   }
-  const depth = convex ? convexDepth(a, b) : sectionDepth(left, right, a, b, budget);
+  let method = convex ? 'sat' : 'section';
+  let depth = convex ? convexDepth(a, b) : a && b ? sectionDepth(left, right, a, b, budget) : null;
+  // Use surface separation for unresolved closed sections, or explicit
+  // IFC face sets against a closed partner. Never substitute it for a skipped initial pass.
+  const canSeparate = a && b ? budget.rays <= sampleLimit : (a && right.surface) || (b && left.surface);
+  if (depth === null && canSeparate) {
+    depth = surfaceDepth(left, right, budget);
+    method = 'surface';
+  }
   if (depth === null) return { mm: null, method: 'unmeasured' };
-  return { mm: Math.round(depth * 100000) / 100, method: convex ? 'sat' : 'section' };
+  return { mm: Math.round(depth * 100000) / 100, method };
 }

@@ -47,12 +47,6 @@ async function revision(file) {
   return revised;
 }
 
-// Only these pinned inputs have known meshing failures. A different failure,
-// a different file, or an unexpected success requires reviewing the benchmark.
-const limits = {
-  sixty5: 'Geometry budget exceeded.',
-  west_riverside_hospital: '1649 represented elements could not be meshed, including IfcDuctFitting.',
-};
 // Closed solids missed by the original coarse section grid. These are
 // estimates in the common browser frame, not exact separating distances.
 const hospital = [
@@ -61,14 +55,30 @@ const hospital = [
   ['1I13TIA1f1sxjHt01dLJZx', '3W4UPvPfv6vOSdYhV7_Pmt', 55.76],
   ['1VdPTSg7P7VfeWKM6ZpCOr', '3W4UPvPfv6vOSdYhV7_Pmt', 56.13],
 ];
-const expected = {
-  mep: all
-    ? [[0, 0, 719], '7be693d1e70dbb99b8b36e47a5253140aaa9dc2d98ac5dcd9bc6773775d4da18']
-    : [[0, 0, 103], 'f222b9a71a1b4c465bb9a49e2fce0b16f1cf32ca8d3a577ee98c1097e6f4b616'],
-  ventilation: [[1, 1, 3], '4e58b504048e6d400de438e0eb6e98adf6766f8ff818a5f15e5c6bd8dd7dbc70'],
-  electrical: [[0, 0, 20], 'd44a7c8eeb86a4617bd6092e9ddcbf2407dd1c106adc5b3faebbcc7b9f22575c'],
-  mech_ifc4: [[0, 0, 31], '3b5aedd0afa3ac42ccd5ea8825d5394a82604f52de0cf24f2ac0ff470fff1e04'],
-};
+// Active counts, baseline pair digest, count at 10 mm, unknown depths.
+const expected = all
+  ? {
+      ventilation: [
+        [1, 1, 3212],
+        'bc0a216fa5a6306dc6e77b28df66570d1a8e94823fa6e623dd3c3febeacd1f37',
+        3205,
+        1104,
+      ],
+      electrical: [
+        [0, 0, 10330],
+        'ae9b24476dbc9fb156ca9feb8dd057fdcd49808977385678971be6d846a6b31b',
+        9320,
+        983,
+      ],
+      mech_ifc4: [[0, 0, 81], 'c988ce55d4e475806a6a2441038b8160fec9ac64fe78e2bd9c16f4fa673c124e', 72, 0],
+      mep: [[0, 0, 719], '7be693d1e70dbb99b8b36e47a5253140aaa9dc2d98ac5dcd9bc6773775d4da18', 683, 0],
+    }
+  : {
+      mep: [[0, 0, 103], 'f222b9a71a1b4c465bb9a49e2fce0b16f1cf32ca8d3a577ee98c1097e6f4b616', 89, 0],
+      ventilation: [[1, 1, 3], '4e58b504048e6d400de438e0eb6e98adf6766f8ff818a5f15e5c6bd8dd7dbc70', 3, 0],
+      electrical: [[0, 0, 20], 'd44a7c8eeb86a4617bd6092e9ddcbf2407dd1c106adc5b3faebbcc7b9f22575c', 18, 0],
+      mech_ifc4: [[0, 0, 31], '3b5aedd0afa3ac42ccd5ea8825d5394a82604f52de0cf24f2ac0ff470fff1e04', 26, 0],
+    };
 
 const server = spawn('python3', [
   '-u',
@@ -113,15 +123,6 @@ try {
         await page.click('#run');
         await page.waitForSelector('#view canvas, #notice:not(:empty)', { timeout: 130000 });
         const error = await page.innerText('#notice');
-        const limit = all ? limits[project] : null;
-        if (limit) {
-          assert.ok(
-            error.startsWith(discipline + '.ifc — ' + limit),
-            error || 'Unexpected success for ' + discipline,
-          );
-          console.log({ project, discipline, expectedLimit: error });
-          break;
-        }
         if (error) throw Error(error);
         await page.evaluate(
           () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
@@ -129,21 +130,43 @@ try {
         const seconds = +((performance.now() - start) / 1000).toFixed(3);
         const event = page.waitForEvent('download');
         await page.click('#save');
-        const { changes, ignored, toleranceMm, models, partial } = JSON.parse(
+        const { changes, ignored, toleranceMm, models, partial, geometryBytes } = JSON.parse(
           await readFile(await (await event).path()),
         );
         assert.equal(toleranceMm, 0.1);
         if (discipline === 'electrical') {
-          assert.equal(ignored.length, 1);
-          assert.deepEqual(ignored[0].ids, ['2vM2qjVqT7t9C60xauaSSe', '3BkEVBCnD0AgU7rjkPHeOO']);
+          assert.equal(ignored.length, all ? 8 : 1);
+          const contact = ignored.find((r) => r.ids[0] === '2vM2qjVqT7t9C60xauaSSe');
+          assert.deepEqual(contact.ids, ['2vM2qjVqT7t9C60xauaSSe', '3BkEVBCnD0AgU7rjkPHeOO']);
           assert.deepEqual(
-            ignored[0].depths.map((d) => d.mm),
+            contact.depths.map((d) => d.mm),
             [0, 0],
           );
         }
         const unmeasured = changes.filter((c) => c.depths.some((d) => d?.mm === null)).length;
         const dental = project === 'dental_clinic';
-        assert.equal(unmeasured, all && dental ? 32 : 0);
+        const [expectedCounts, expectedHash, thresholdCount, unknown] = expected[discipline];
+        assert.equal(unmeasured, unknown);
+        const recovered = models.reduce((total, m) => total + m.recovered, 0);
+        assert.equal(recovered, all && discipline === 'mech_ifc4' ? 1649 : 0);
+        if (all) {
+          assert.equal(
+            models[0].elements,
+            { ventilation: 12034, electrical: 19875, mech_ifc4: 19670, mep: 10352 }[discipline],
+          );
+          // Count retained mesh buffers and transforms, not browser process RSS.
+          assert.ok(geometryBytes > 0 && geometryBytes < 40 * 1024 * 1024);
+          if (dental) {
+            const surfaces = changes.filter((c) =>
+              c.depths.every((d) => d?.method === 'surface' && d.mm > 0),
+            );
+            assert.equal(surfaces.length, 32);
+            assert.equal(
+              hash(JSON.stringify(surfaces.map((c) => c.ids).sort())),
+              '339155f31dd109edf1a1864ef82771691bc5842d4069c630b8477ed89bb611b1',
+            );
+          }
+        }
         assert.equal(partial, dental);
         assert.equal(await page.isVisible('#partial'), dental);
         const excluded = models.flatMap((m) => m.excluded);
@@ -172,7 +195,6 @@ try {
         const fingerprint = hash(JSON.stringify(changes.map((c) => [c.ids, c.status, c.depths]).sort()));
         reference ??= fingerprint;
         assert.equal(fingerprint, reference, 'Pair set changed between runs');
-        const [expectedCounts, expectedHash] = expected[discipline];
         assert.deepEqual(counts, expectedCounts);
         const digest = hash(JSON.stringify(baseline));
         assert.equal(digest, expectedHash);
@@ -185,20 +207,26 @@ try {
         // Threshold changes and issue exchange are outside the timed interval.
         await page.fill('#limit', '10');
         const at10 = Number(await page.textContent('#total'));
-        assert.equal(
-          at10,
-          { ventilation: 3, electrical: 18, mech_ifc4: 26, mep: all ? 684 : 89 }[discipline],
-        );
+        assert.equal(at10, thresholdCount);
         await page.fill('#limit', '0.1');
-        // Larger sets fit in disjoint batches by structural class.
-        const filters = changes.length > 500 ? new Set(changes.map((row) => row.baseline[1].type)) : [''];
+        // Dental splits cleanly by class. The largest Sixty5 models exceed
+        // the in-tab BCF resource cap. Exercise their busiest structural ID.
+        const sample = all && project === 'sixty5';
+        const groups = new Map();
+        for (const row of changes) {
+          const structure = row.current[1] ?? row.baseline[1];
+          const filter = sample ? structure.id : changes.length > 500 ? structure.type : '';
+          groups.set(filter, (groups.get(filter) ?? 0) + 1);
+        }
+        const batches = sample ? [[...groups].sort((a, b) => b[1] - a[1])[0]] : [...groups];
         let linked = 0;
-        for (const type of filters) {
-          await page.fill('#search', type);
-          const count = type ? changes.filter((row) => row.baseline[1].type === type).length : changes.length;
+        for (const [filter, count] of batches) {
+          await page.fill('#search', filter);
+          assert.ok(count <= 500);
+          assert.equal(await page.textContent('#bcf'), 'BCF · ' + count + ' ↓');
           const download = page.waitForEvent('download');
           await page.click('#bcf');
-          const file = join(dir, discipline + type + '.bcf');
+          const file = join(dir, discipline + linked + '.bcf');
           await (await download).saveAs(file);
           await page.setInputFiles('#bcfFile', file);
           await page.waitForFunction(
@@ -207,12 +235,14 @@ try {
           );
           linked += count;
         }
-        assert.equal(linked, changes.length);
+        assert.equal(linked, sample ? (discipline === 'electrical' ? 484 : 265) : changes.length);
         console.log(
           JSON.stringify({
             project,
             discipline,
             run,
+            geometryBytes,
+            recovered,
             seconds,
             meshes,
             counts,

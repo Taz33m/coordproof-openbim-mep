@@ -5,15 +5,14 @@ import {
   BufferAttribute,
   BufferGeometry,
   DoubleSide,
-  Matrix4,
   MeshBVH,
   Ray,
   Vector3,
 } from './vendor/geometry.js';
 
+import { placementCache } from './placement.js';
 import { measure } from './depth.js';
 const epsilon = 0.000005; // Half a 0.01 mm measurement unit
-const identity = new Matrix4();
 const axes = ['x', 'y', 'z'];
 const directions = [
   [1, 0.317, 0.159],
@@ -78,19 +77,36 @@ function overlap(a, b) {
   return axes.every((k) => Math.min(a.max[k], b.max[k]) - Math.max(a.min[k], b.min[k]) > epsilon);
 }
 
+// A slab triangle can span the boxes of thousands of small fittings.
+// Reject it against the whole fitting before descending its BVH, then
+// test only the triangles in leaves crossed by the actual slab face.
+function crosses(a, b) {
+  const box = a.geometry.boundingBox;
+  let face;
+  const inner = {
+    intersectsBounds: (bounds) => bounds.intersectsTriangle(face),
+    intersectsTriangle: (tri) => face.intersectsTriangle(tri),
+  };
+  return b.shapecast({
+    intersectsBounds: (bounds) => bounds.intersectsBox(box),
+    intersectsTriangle: (tri) => {
+      if (!box.intersectsTriangle(tri)) return false;
+      face = tri;
+      return a.shapecast(inner);
+    },
+  });
+}
 function penetration(a, b, budget) {
   let deepest;
-  for (const part of a.parts)
-    for (const other of b.parts) {
+  for (const first of a.parts)
+    for (const second of b.parts) {
       if (++budget.checks > 1000000) throw Error('Too many candidate meshes. Use a smaller area.');
-      if (!overlap(part.box, other.box)) continue;
+      if (!overlap(first.box, second.box)) continue;
+      const part = budget.world(first),
+        other = budget.world(second);
       const left = bvh(part),
         right = bvh(other);
-      if (
-        left.intersectsGeometry(right.geometry, identity) ||
-        inside(part, other, budget) ||
-        inside(other, part, budget)
-      ) {
+      if (crosses(left, right) || inside(part, other, budget) || inside(other, part, budget)) {
         const depth = measure(part, other, budget);
         if (depth.mm === null) return depth;
         if (!deepest || depth.mm > deepest.mm) deepest = depth;
@@ -129,7 +145,7 @@ function spatialIndex(items) {
 export function detect(a, b, baseline) {
   const index = spatialIndex([...(b ?? a)]);
   const pairs = new Map(),
-    budget = { checks: 0, probes: 0, rays: 0, projections: 0 };
+    budget = { world: placementCache(), checks: 0, probes: 0, rays: 0, projections: 0 };
   let scanned = 0;
   function visit(left, node) {
     if (!overlap(left.box, node.box)) return;

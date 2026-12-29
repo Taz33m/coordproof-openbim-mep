@@ -72,10 +72,15 @@ remains resolved. Reset to **0.1 mm** to see all four pairs again.
 > [!IMPORTANT]
 > Use aligned IFC STEP exports with stable project and element GlobalIds.
 > The browser accepts up to 150 MiB per file and 320 MiB total. Detailed
-> models can hit the 192 MiB mesh limit sooner. Class filters limit both
+> models can hit the 192 MiB geometry limit sooner. Class filters limit both
 > detection and visible geometry. **≈** marks a depth estimate. **Verify depth**
 > stays visible at any threshold. Intentional connections can appear,
 > and thin or incomplete geometry can be missed. [See limits and scope](web/README.md#review-limits).
+
+[See the real-project benchmarks](benchmarks/README.md#browser-comparison).
+With all supported classes selected, Sixty5 ventilation and electrical
+used 31.9 and 27.9 MiB of retained mesh data and placements. The browser
+also needs memory to parse, test and draw the models.
 
 ## Self-host
 

@@ -327,6 +327,19 @@ function review(data) {
     data.bytes < MiB ? Math.ceil(data.bytes / 1024) + ' KiB' : (data.bytes / MiB).toFixed(1) + ' MiB';
   const count = data.models.reduce((sum, m) => sum + m.items.length, 0);
   scope.append(node('p', count.toLocaleString() + ' elements · ' + size + ' mesh buffers'));
+  for (const model of data.models)
+    if (model.recovered)
+      scope.append(
+        node(
+          'p',
+          model.name +
+            ' · ' +
+            model.recovered.toLocaleString() +
+            ' round fitting' +
+            (model.recovered === 1 ? '' : 's') +
+            ' rebuilt from IFC sweeps.',
+        ),
+      );
   const skipped = data.models.reduce((sum, m) => sum + m.unrepresented, 0);
   const empty = data.models.reduce((sum, m) => sum + m.emptyParts, 0);
   if (empty) {
@@ -395,7 +408,7 @@ function formatDepth(d) {
   if (!d) return '—';
   if (d.mm === null) return 'Verify depth';
   if (d.mm === 0) return 'Contact';
-  return (d.method === 'section' ? '≈ ' : '') + d.mm + ' mm';
+  return (d.method === 'surface' ? 'Surface ≈ ' : d.method === 'section' ? '≈ ' : '') + d.mm + ' mm';
 }
 const issueOf = (row) => result.issues.get(row.ids.join('/'));
 function apply(retain) {
@@ -590,18 +603,24 @@ $('#save').onclick = () => {
     engine: 'web-ifc 0.0.81 / mesh overlap',
     toleranceMm: result.toleranceMm,
     partial: result.partial,
+    geometryBytes: result.bytes,
     ignored: result.candidates
       .filter((row) => row.depths.every((d) => !d || (d.mm !== null && d.mm <= result.toleranceMm)))
       .map((row) => ({ ...row, issue: issueOf(row) })),
     scope,
-    models: models.map(({ name, project, unrepresented, emptyParts, damaged, excluded }) => ({
-      damaged,
-      excluded,
-      name,
-      project,
-      unrepresented,
-      emptyParts,
-    })),
+    models: models.map(
+      ({ name, project, unrepresented, emptyParts, damaged, excluded, recovered, triangles, items }) => ({
+        recovered,
+        triangles,
+        elements: items.length,
+        damaged,
+        excluded,
+        name,
+        project,
+        unrepresented,
+        emptyParts,
+      }),
+    ),
     baseline: layout[0],
     current: layout[1],
     changes,

@@ -7,6 +7,13 @@ and uses semantic versioning for source and evidence-contract releases.
 
 ### Added
 
+- Compare all supported classes on both Sixty5 models within the existing
+  geometry limit. Share repeated meshes across placements and use GPU
+  instancing for the surrounding model.
+- Rebuild round pipe and duct elbows from supported IFC sweeps when
+  the mesher returns no triangles. Show recovered counts under Models and scope.
+- Show conservative surface separation estimates for eligible face sets
+  and inconclusive solid sections in the viewer, JSON and BCF.
 - Review penetration depths in millimetres, adjust the threshold across both
   revisions and save named coordination rules in the browser.
 - Link imported BCF 3.0 issues to clash pairs, update status, assignment

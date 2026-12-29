@@ -78,9 +78,15 @@ whole element pair into **Verify depth**.
   consecutive positive estimates agree within 0.1 mm or the grid reaches
   127 × 127. This is a convergence check. It does not bound the true error.
   Samples can miss local features or overstate oblique penetration.
+- **Surface ≈** estimates the shortest move past the last triangle contact
+  in six axis directions. [Surface separation](../docs/app/surface.js)
+  uses projected vertices and edge crossings. It applies to a connected
+  face set against a closed solid or two closed parts with inconclusive
+  sections. It gives no volume for an open sheet and can overstate the
+  move needed to clear a gap. Confirm it before acting on a threshold.
 - **Verify depth** keeps the pair visible whenever a part cannot be measured,
-  including open edges, more than 1,024 triangles per part and ambiguous
-  sections. Missing hits are shown as a dash. No clearance is inferred.
+  including unsupported open geometry, parts above 2,048 triangles and
+  ambiguous contacts. A dash means no hit. No clearance is inferred.
 
 ## Share issues
 
@@ -132,9 +138,9 @@ includes every pair.
 ## How comparison works
 
 1. [The worker](../docs/app/compute.js) reads STEP data on demand in 4 MiB
-   windows with web-ifc, expands
-   placed triangles into metres and subtracts a single shared origin before
-   storing float buffers. There is no map conversion or automatic registration.
+   windows with web-ifc. [Mesh definitions](../docs/app/placement.js)
+   retain local vertices and indices. Each placement has a transform
+   in metres relative to a common origin. There is no map conversion or automatic registration.
    Openings, virtual elements and feature geometry are excluded. Elements with
    no representation and empty submeshes are counted under **Models and scope**.
    If a read window contains NUL bytes, the worker checks placement and
@@ -142,13 +148,18 @@ includes every pair.
    damaged files. **All JSON** lists excluded elements with the first broken
    STEP reference, plus counterparts that could not be verified. A missing ID
    in the damaged file cannot establish a new or resolved clash. This cannot
-   restore lost coordinates or detect every form of IFC corruption. Other
-   meshing failures still stop comparison.
-   The two revisions share mesh buffers only for matching IDs, positions
-   and indices in that common frame. Small meshes use 16-bit indices.
+   restore lost coordinates or detect every form of IFC corruption.
+   When web-ifc returns an empty pipe or duct fitting, the worker can
+   [rebuild a round elbow](../docs/app/elbow.js) from a degree-based
+   trimmed inner arc and offset circular profile. The mesh has 24 sides,
+   capped ends and at most 6° per bend step. A represented element with
+   no usable mesh still stops comparison.
 2. [The detector](../docs/app/engine.js) indexes element boxes in a spatial
    tree. A cross-discipline check searches only the opposite discipline.
-   It reuses a baseline decision only when both meshes are unchanged.
+   It expands placements only for overlapping part bounds and builds
+   acceleration trees with private index buffers. Reusing a baseline
+   decision requires matching element IDs, vertices, indices, geometry
+   kind and placement transforms on both sides.
    It rejects pairs with at most 0.005 mm of bounding overlap on any axis.
    Triangle intersections are tested with bounding volume hierarchies.
    For containment, the detector groups triangles by shared vertex indices.
@@ -162,8 +173,9 @@ includes every pair.
    membership in both sets gives persistent pairs. A change in location,
    penetration or name can leave a pair persistent.
 4. [The WebGL viewer](../docs/app/viewer.js) shows the selected elements in
-   blue and orange. Switch revisions to see the same IDs, including when the
-   collision is absent. Orbit with the pointer or arrow keys. Pinch or use
+   blue and orange. The surroundings use GPU instances for repeated
+   meshes and a single batch for unique placements. Switch revisions to see the same IDs,
+   including when the collision is absent. Orbit with the pointer or arrow keys. Pinch or use
    the wheel or +/- to zoom. **Section** clips surroundings 0.5 m beyond
    the selected pair’s bounds. **Isolate** hides them. **Fit model** clears both.
 5. **All JSON** writes every pair regardless of filters.
@@ -172,7 +184,9 @@ includes every pair.
    `depths` in baseline/current order. A null entry means no hit. A null
    `mm` means the depth could not be determined. `changes` holds active
    results, `ignored` holds pairs suppressed in both revisions and
-   `toleranceMm` records the applied threshold. A present element
+   `toleranceMm` records the applied threshold. `geometryBytes` counts
+   reserved positions, indices and transforms. Each model records element,
+   placed triangle and recovered fitting counts. A present element
    does not imply a collision. Read the pair status. The CLI accepts its own
    clash reports and uses IfcOpenShell, so counts can differ.
 
@@ -187,16 +201,21 @@ use the [CLI](../README.md#installable-cli).
 
 The app stops at 150 MiB per file, 320 MiB total, 30,000 entities returned
 for the selected class per file (including subtypes, before exclusions),
-60,000 placed meshes and 192 MiB of positions and indices per comparison.
+20 million placed triangles per file, 125,000 placed meshes per comparison
+and 192 MiB for retained positions, indices and placement matrices.
+A separate 32 MiB cache retains transformed candidate buffers per pass.
+Larger candidates are processed without caching. Temporary meshes, parsing,
+trees and rendering use extra memory.
 If a class has no shared IDs, the fallback identity scan applies the same
 30,000-entity limit to all IfcElement records per file before scanning.
 Per revision it stops above 25 million candidate element visits, one million mesh
 candidates, two million component probes, 100 million projected vertices
-or 20,000 candidate clashes. Initial and refined section tests each have
-500,000 samples per revision. A pair that exhausts the sample allowance
-stays in the review list with **Verify depth**. The worker times
-out after two minutes. Browsers can run out of memory sooner. Split large
-projects into aligned zones.
+or 20,000 candidate clashes. Initial sections have four million samples
+per revision and refinements have another 500,000. Surface tests allow
+300,000 projected triangle pairs per part pair per axis and 150 million
+per revision. Unmeasured hits stay in the list with **Verify depth**.
+The worker times out after two minutes. Browsers can run out of memory sooner.
+Split large projects into aligned zones.
 Only open trusted files. These budgets do not sandbox a hostile parser input.
 
 ## Development

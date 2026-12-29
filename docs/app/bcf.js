@@ -207,7 +207,9 @@ export async function archive({ models, layout, scope, origin, toleranceMm, part
         ? 'absent'
         : d.mm === null
           ? 'unmeasured'
-          : (d.method === 'section' ? 'approx. ' : '') + d.mm + ' mm';
+          : (d.method === 'surface' ? 'surface approx. ' : d.method === 'section' ? 'approx. ' : '') +
+            d.mm +
+            ' mm';
     const previous =
       issue.author === author
         ? issue.description?.replace(

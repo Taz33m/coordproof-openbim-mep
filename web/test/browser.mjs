@@ -4,6 +4,8 @@ import { readFile } from 'node:fs/promises';
 import { once } from 'node:events';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright-core';
+import { IfcAPI } from 'web-ifc';
+import { elbow, roundBend } from '../../docs/app/elbow.js';
 
 import { unzipSync, zipSync, strToU8 } from 'fflate';
 
@@ -15,6 +17,52 @@ const input = async (name) => ({
   name: name + '.ifc',
   mimeType: 'application/octet-stream',
   buffer: sample(name),
+});
+
+function fittingModel(z) {
+  // Replace one extrusion with the trimmed inner arc used by mapped Revit elbows.
+  return sample('mechanical')
+    .toString()
+    .replace('#1206=IFCDUCTSEGMENT(', '#1206=IFCDUCTFITTING(')
+    .replace('IFCUNITASSIGNMENT((#1,#2,#3))', 'IFCUNITASSIGNMENT((#1,#2,#3,#89014))')
+    .replace(
+      /#1203=IFCEXTRUDEDAREASOLID[^;]+;/,
+      `#89000=IFCCARTESIANPOINT((0.,5.));
+#89001=IFCAXIS2PLACEMENT2D(#89000,$);
+#89002=IFCCIRCLEPROFILEDEF(.AREA.,$,#89001,5.);
+#89003=IFCCARTESIANPOINT((-10.,0.));
+#89004=IFCDIRECTION((0.707106781186553,0.707106781186553));
+#89005=IFCAXIS2PLACEMENT2D(#89003,#89004);
+#89006=IFCCIRCLE(#89005,10.);
+#89007=IFCTRIMMEDCURVE(#89006,(IFCPARAMETERVALUE(315.)),(IFCPARAMETERVALUE(0.)),.T.,.PARAMETER.);
+#89008=IFCARBITRARYOPENPROFILEDEF(.CURVE.,$,#89007);
+#89009=IFCDIRECTION((0.,0.,-1.));
+#89010=IFCSURFACEOFLINEAREXTRUSION(#89008,#89016,#89009,1.);
+#89011=IFCSIUNIT(*,.PLANEANGLEUNIT.,$,.RADIAN.);
+#89012=IFCDIMENSIONALEXPONENTS(0,0,0,0,0,0,0);
+#89013=IFCMEASUREWITHUNIT(IFCRATIOMEASURE(0.0174532925199433),#89011);
+#89014=IFCCONVERSIONBASEDUNIT(#89012,.PLANEANGLEUNIT.,'DEGREE',#89013);
+#89015=IFCCARTESIANPOINT((0.,0.,${z}));
+#89016=IFCAXIS2PLACEMENT3D(#89015,$,$);
+#1203=IFCSURFACECURVESWEPTAREASOLID(#89002,#1201,#89007,0.,45.,#89010);`,
+    )
+    .replace("'SweptSolid',(#1203)", "'AdvancedSweptSolid',(#1203)");
+}
+
+test('an axial reference surface offset leaves the solid and both port centres in place', async () => {
+  const api = new IfcAPI();
+  await api.Init();
+  const expected = roundBend(10, 5, Math.PI / 4);
+  for (const z of ['0.', '-304.8']) {
+    const model = api.OpenModel(Buffer.from(fittingModel(z)));
+    try {
+      const bend = elbow(api, model, 1203);
+      assert.deepEqual(bend.indices, expected.indices);
+      assert.deepEqual(bend.vertices, expected.vertices);
+    } finally {
+      api.CloseModel(model);
+    }
+  }
 });
 
 test('local IFC comparison in Chrome', { timeout: 90000 }, async (t) => {
@@ -308,6 +356,19 @@ test('local IFC comparison in Chrome', { timeout: 90000 }, async (t) => {
   await page.waitForSelector('#view canvas');
   assert.match(await page.textContent('#models div'), /IfcFlowSegment/);
   assert.match(await page.textContent('#models div'), /18 elements/);
+  const fitting = await input('mechanical');
+  const sweep = fittingModel('-304.8');
+  for (const validOffset of [true, false]) {
+    await visit();
+    fitting.buffer = Buffer.from(validOffset ? sweep : sweep.replace('((0.,5.))', '((0.,4.))'));
+    for (const side of [0, 1]) await page.setInputFiles('#slot' + side + ' input', fitting);
+    await page.click('#run');
+    await page.waitForSelector('#view canvas, #notice:not(:empty)');
+    if (validOffset) {
+      assert.equal(await page.textContent('#notice'), '');
+      assert.match(await page.textContent('#models div'), /1 round fitting rebuilt/);
+    } else assert.match(await page.textContent('#notice'), /could not be meshed/);
+  }
   // Simulate lost STEP records inside a nested shape. Neither direction
   // may turn missing geometry into a change.
   const damaged = await input('mechanical');

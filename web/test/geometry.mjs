@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Box3 } from '../../docs/app/vendor/geometry.js';
 import { classify, changes, detect, validate } from '../../docs/app/engine.js';
+import { surfaceDepth } from '../../docs/app/surface.js';
 
 function cube(id, x, y = 0, z = 0, width = 1) {
   const positions = new Float32Array(
@@ -160,4 +161,51 @@ test('a finer section grid recovers thin features between coarse samples', () =>
   const pair = { id: 'tabs', box, parts: [{ positions, indices, box }] };
   const hit = [...detect([pair], [cube('shell', 0)]).values()][0];
   assert.deepEqual(hit.depth, { mm: 940, method: 'section' });
+});
+
+test('a face set within a solid uses surface separation without closing the sheet', () => {
+  const positions = new Float32Array([0.2, 0.2, 0.2, 0.8, 0.2, 0.4, 0.2, 0.8, 0.4]);
+  const box = new Box3().setFromArray(positions);
+  const sheet = {
+    id: 'sheet',
+    box,
+    parts: [{ positions, box, indices: new Uint16Array([0, 1, 2]), surface: true }],
+  };
+  const wall = cube('wall', 0);
+  for (const [left, right] of [
+    [sheet, wall],
+    [wall, sheet],
+  ]) {
+    const [hit] = detect([left], [right]).values();
+    assert.deepEqual(hit.depth, { mm: 400, method: 'surface' });
+  }
+  const rows = changes(new Map(), detect([sheet], [wall]));
+  assert.equal(classify(rows, 399).length, 1);
+  assert.equal(classify(rows, 400).length, 0);
+});
+
+test('surface separation includes projected edge crossings with no enclosed corner', () => {
+  const positions = new Float32Array([-1, 0.2, -0.5, 2, 0.8, 1, -1, 0.2, 2]);
+  const box = new Box3().setFromArray(positions);
+  const sheet = {
+    id: 'sheet',
+    box,
+    parts: [{ positions, box, indices: new Uint16Array([0, 1, 2]), surface: true }],
+  };
+  const [hit] = detect([sheet], [cube('wall', 0)]).values();
+  assert.deepEqual(hit.depth, { mm: 600, method: 'surface' });
+});
+
+test('surface estimates require a closed partner and stay within work limits', () => {
+  const sheet = cube('sheet', 0.2);
+  const other = cube('other', 0);
+  for (const part of [sheet.parts[0], other.parts[0]]) {
+    part.surface = true;
+    part.indices = part.indices.slice(3);
+  }
+  const [hit] = detect([sheet], [other]).values();
+  assert.deepEqual(hit.depth, { mm: null, method: 'unmeasured' });
+  const solid = cube('solid', 0).parts[0];
+  assert.equal(surfaceDepth(sheet.parts[0], solid, { facePairs: 150000000 }), null);
+  assert.equal(surfaceDepth({ ...sheet.parts[0], indices: new Uint16Array(2049 * 3) }, solid, {}), null);
 });
