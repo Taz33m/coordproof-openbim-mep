@@ -132,55 +132,71 @@ skips pagination and download checks for the older format.
 
 ## Browser comparison
 
+All four comparisons finish with all supported classes selected. The
+second table limits both revisions to flow segments against beams. Counts use a 0.1 mm
+threshold unless marked otherwise. Unmeasured pairs stay visible at both
+thresholds.
+
+**All supported classes**
+
+| Comparison | Input MiB | Median | Mesh MiB | New / resolved / persistent | At 10 mm | Unmeasured |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Sixty5 ventilation | 226.2 | 13.04 s | 31.9 | 1 / 1 / 3,212 | 3,205 | 1,104 |
+| Sixty5 electrical | 106.7 | 22.94 s | 27.9 | 0 / 0 / 10,330 | 9,320 | 983 |
+| West Riverside Hospital | 82.0 | 2.34 s | 28.9 | 0 / 0 / 81 | 72 | 0 |
+| Dental Clinic (partial) | 156.9 | 4.96 s | 23.2 | 0 / 0 / 719 | 683 | 0 |
+
+**IfcFlowSegment × IfcBeam**
+
+| Comparison | Input MiB | Median | Mesh MiB | New / resolved / persistent | At 10 mm | Unmeasured |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Sixty5 ventilation | 226.2 | 1.84 s | 13.3 | 1 / 1 / 3 | 3 | 0 |
+| Sixty5 electrical | 106.7 | 1.37 s | 12.4 | 0 / 0 / 20 | 18 | 0 |
+| West Riverside Hospital | 82.0 | 1.50 s | 20.6 | 0 / 0 / 31 | 26 | 0 |
+| Dental Clinic (partial) | 156.9 | 3.89 s | 17.8 | 0 / 0 / 103 | 89 | 0 |
+
 Headless Chrome 159 on an Apple M5 Pro, macOS arm64, using SwiftShader.
 Each median covers three fresh pages with the engine ready and network
 disabled. Timing starts at Compare and ends two animation frames after
-the canvas appears. Mesh bytes count retained position and index buffers.
-Browser, WASM and GPU allocations are additional.
+the canvas appears. Mesh MiB counts local positions, indices and 16 doubles
+per retained placement. It excludes parsing, temporary world meshes, trees,
+JavaScript overhead and GPU memory. The comparison limit remains 192 MiB.
 
-| Flow segments × beams | Input MiB | Median | Mesh MiB | New / resolved / persistent at 0.1 mm | Pairs at 10 mm |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Sixty5 ventilation, controlled edit | 226.2 | 1.84 s | 12.6 | 1 / 1 / 3 | 3 |
-| Sixty5 electrical, replay | 106.7 | 1.32 s | 11.4 | 0 / 0 / 20 | 18 |
-| West Riverside Hospital mechanical, replay | 82.0 | 1.34 s | 19.3 | 0 / 0 / 31 | 26 |
-| Dental Clinic MEP, partial replay | 156.9 | 3.37 s | 18.9 | 0 / 0 / 103 | 89 |
+Input size includes both revisions. Ventilation reuses the structural model
+and swaps the same two placement and representation references as the CLI
+test. The other three cases reuse MEP and supply identical structural files
+twice to check stability. None are field-issued revision pairs.
 
-Input size includes both revisions. The ventilation case reuses the
-structural model and swaps the same two placement and representation
-references as the CLI test. Its baseline matches all four CLI pairs.
-In the replay cases the structure is supplied twice and MEP is reused to
-check stability. None of these are field-issued revision pairs.
+**Sixty5.** Both comparisons previously exceeded the geometry limit.
+The scoped results retain the four ventilation baseline pairs and all 20
+electrical CLI pairs. Cable tray `2vM2qjVqT7t9C60xauaSSe` × beam
+`3BkEVBCnD0AgU7rjkPHeOO` stays in the JSON report under `ignored` at 0 mm.
+With all classes, 1,104 ventilation and 983 electrical pairs need manual
+depth review. Their presence in the list cannot establish penetration.
 
-The browser now matches the 20 Sixty5 electrical CLI pairs. Cable tray
-`2vM2qjVqT7t9C60xauaSSe` × beam `3BkEVBCnD0AgU7rjkPHeOO` previously
-appeared as a 21st pair. Section depth was 0 mm in both revisions,
-consistent with the independent Open CASCADE check of zero distance
-and zero shared volume. The JSON report retains it in `ignored`.
+**West Riverside Hospital.** The worker recovered 1,644 pipe fittings and
+five duct fittings from 41 round elbow definitions. In a separate check,
+each of 3,294 available port positions from IfcOpenShell was within 0.001 mm
+of a reconstructed end centre. This checks placement. The curved surface
+is tessellated. All 81 active pairs have depths. The runner also checks
+the four scoped section estimates of 104.39, 492.30, 55.76 and 56.13 mm.
 
-The runner checks baseline pair digests, stable depths across runs and
-results at 10 mm. Every run exported and re-imported all 159 active BCF
-topics across the four scoped cases. Threshold changes and issue exchange
-are untimed.
+**Dental Clinic.** A 640 KiB block of NUL bytes interrupts the MEP coordinate
+records. Polyloop #1641100 references missing points #76504 and #78337.
+The worker excluded 5,660 elements across all classes or 814 of 5,952 flow
+segments in the scoped test. Both results remain partial. The 32 previously
+unmeasured pairs now have surface estimates between 7.53 and 156.07 mm.
+One falls below the 10 mm threshold. These estimates use the last contact
+along a model axis and can overstate the movement needed to clear a gap.
+They cannot restore missing geometry or establish the full clash count.
 
-**Hospital depth.** All 31 pairs have a depth. On four pairs the coarse
-grid missed thin beam features. Denser sections estimated 104.39, 492.30,
-55.76 and 56.13 mm. The [runner](../web/benchmark.mjs) checks the IDs and
-both revisions. These are sampled axial distances. Verify them against the
-source geometry before using them for design changes.
-
-**Dental Clinic recovery.** A 640 KiB block of NUL bytes interrupts the
-MEP coordinate records. For example, polyloop #1641100 references missing
-points #76504 and #78337. The worker excluded 814 of 5,952 flow segments.
-The 103 remaining clashes all had depth estimates. The same damaged MEP
-model was reused in both revisions, so these results measure consistency
-on the surviving elements. They cannot establish the full clash count.
-
-**All supported classes.** Dental Clinic completed in 5.36 s with 51.6 MiB
-of mesh buffers and 5,660 excluded elements. It returned 719 persistent
-pairs at 0.1 mm and 684 at 10 mm. The 32 unmeasured fitting pairs stayed
-visible. Five BCF batches by structural class linked all 719 pairs. Both
-Sixty5 cases still exceeded the geometry budget. West Riverside stopped
-on 1,649 represented elements without usable meshes, including duct fittings.
+**Regression checks.** The [runner](../web/benchmark.mjs) verifies baseline
+pair digests, the controlled change, stable depths across runs and results
+at 10 mm. It also exports and re-imports all 159 scoped BCF topics, all 81
+hospital topics and all 719 Dental Clinic topics in five class batches.
+For each all-class Sixty5 case it exercises the busiest structural element
+within the issue limits, linking 265 ventilation and 484 electrical topics.
+Threshold changes and BCF exchange are untimed.
 
 ### Reproduce in Chrome
 

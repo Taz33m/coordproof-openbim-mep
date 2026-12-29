@@ -7,6 +7,8 @@ import {
   DoubleSide,
   EdgesGeometry,
   HemisphereLight,
+  InstancedMesh,
+  Matrix4,
   LineBasicMaterial,
   LineSegments,
   Mesh,
@@ -19,15 +21,18 @@ import {
   WebGLRenderer,
 } from './vendor/geometry.js';
 
+import { writePositions } from './placement.js';
+
 // Batch the surroundings and record index ranges for selected-element cutouts.
 // Keep original geometry on the CPU so switching revisions is reversible.
-function merge(items, ranges) {
+function merge(items, ranges, instances) {
   let vertices = 0,
     faces = 0;
   for (const item of items)
     for (const part of item.parts) {
-      vertices += part.positions.length;
-      faces += part.indices.length;
+      if (instances?.has(part.geometry)) continue;
+      vertices += part.geometry.positions.length;
+      faces += part.geometry.indices.length;
     }
   const positions = new Float32Array(vertices),
     indices = new Uint32Array(faces);
@@ -36,9 +41,10 @@ function merge(items, ranges) {
   for (const item of items) {
     const start = f;
     for (const part of item.parts) {
-      positions.set(part.positions, v);
-      for (const index of part.indices) indices[f++] = index + v / 3;
-      v += part.positions.length;
+      if (instances?.has(part.geometry)) continue;
+      writePositions(part, positions, v);
+      for (const index of part.geometry.indices) indices[f++] = index + v / 3;
+      v += part.geometry.positions.length;
     }
     ranges?.set(item, { start, end: f });
   }
@@ -110,6 +116,11 @@ export function createViewer(host, setAvailable) {
   let context;
   function releaseContext() {
     if (!context) return;
+    for (const mesh of context.instances.values()) {
+      scene.remove(mesh);
+      mesh.dispose();
+      mesh.geometry.dispose();
+    }
     scene.remove(context.mesh);
     context.mesh.geometry.dispose();
     for (const material of context.mesh.material) material.dispose();
@@ -119,19 +130,69 @@ export function createViewer(host, setAvailable) {
     if (context?.items !== items) {
       releaseContext();
       const ranges = new Map();
-      const geometry = merge(items, ranges);
+      // Repeated fittings stay instanced on the GPU as well. Keep single
+      // placements in one batch so thousands of unique runs cost one draw.
+      const counts = new Map(),
+        instances = new Map(),
+        slots = new Map();
+      for (const item of items)
+        for (const { geometry } of item.parts) counts.set(geometry, (counts.get(geometry) ?? 0) + 1);
+      for (const [definition, count] of counts) if (count > 1) instances.set(definition, count);
+      const geometry = merge(items, ranges, instances);
       const common = { color: 0x97abbf, side: DoubleSide, flatShading: true, roughness: 0.74 };
       const mesh = new Mesh(geometry, [
         new MeshStandardMaterial(common),
         new MeshStandardMaterial({ ...common, transparent: true, opacity: 0.12, depthWrite: false }),
       ]);
-      context = { items, ranges, mesh };
+      const bounds = geometry.boundingBox.clone(),
+        matrix = new Matrix4();
+      for (const [definition, count] of instances) {
+        const buffer = new BufferGeometry();
+        buffer.setAttribute('position', new BufferAttribute(definition.positions, 3));
+        buffer.setIndex(new BufferAttribute(definition.indices, 1));
+        const batch = new InstancedMesh(buffer, mesh.material[0], count);
+        batch.count = 0;
+        instances.set(definition, batch);
+        scene.add(batch);
+      }
+      for (const item of items)
+        for (const part of item.parts) {
+          const batch = instances.get(part.geometry);
+          if (!batch) continue;
+          slots.set(part, batch.count);
+          batch.setMatrixAt(batch.count++, matrix.fromArray(part.matrix));
+        }
+      for (const batch of instances.values()) {
+        batch.computeBoundingBox();
+        bounds.union(batch.boundingBox);
+        batch.computeBoundingSphere();
+      }
+      context = { items, ranges, mesh, instances, slots, bounds, hidden: [] };
       scene.add(mesh);
     }
     const { mesh, ranges } = context;
     const geometry = mesh.geometry;
     mesh.visible = !isolated || !selected.length;
+    for (const batch of context.instances.values()) {
+      batch.visible = mesh.visible;
+      batch.material = mesh.material[selected.length ? 1 : 0];
+    }
     if (!mesh.visible) return;
+    // Only touch matrices for the old and new selection. The instance
+    // bounds stay at their full extent even while an item is highlighted.
+    const matrix = new Matrix4();
+    function update(part, hide) {
+      const batch = context.instances.get(part.geometry);
+      if (!batch) return;
+      batch.setMatrixAt(
+        context.slots.get(part),
+        hide ? matrix.makeScale(0, 0, 0) : matrix.fromArray(part.matrix),
+      );
+      batch.instanceMatrix.needsUpdate = true;
+    }
+    for (const part of context.hidden) update(part, false);
+    context.hidden = selected.flatMap((item) => item.parts);
+    for (const part of context.hidden) update(part, true);
     geometry.clearGroups();
     let cursor = 0;
     const skip = selected.map((item) => ranges.get(item)).sort((a, b) => a.start - b.start);
@@ -141,7 +202,7 @@ export function createViewer(host, setAvailable) {
     }
     if (cursor < geometry.index.count)
       geometry.addGroup(cursor, geometry.index.count - cursor, skip.length ? 1 : 0);
-    all.union(geometry.boundingBox);
+    all.union(context.bounds);
   }
   function highlight(item, color) {
     const geometry = merge([item]);

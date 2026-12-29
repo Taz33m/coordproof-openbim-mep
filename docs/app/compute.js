@@ -1,6 +1,9 @@
-import { IfcAPI, LogLevel, IFCELEMENT, IFCPROJECT, REF } from './vendor/ifc.js';
-import { Box3, Matrix4, Vector3 } from './vendor/geometry.js';
+import { IfcAPI, LogLevel, IFCELEMENT, IFCPROJECT, REF, IFCCONNECTEDFACESET } from './vendor/ifc.js';
+import { Box3 } from './vendor/geometry.js';
 import { changes, detect, validate } from './engine.js';
+
+import { definition, place } from './placement.js';
+import { elbow, usesDegrees } from './elbow.js';
 
 const api = new IfcAPI();
 const windowBytes = 4 * 1024 * 1024;
@@ -27,41 +30,28 @@ function equal(a, b) {
   return true;
 }
 
-function partFrom(model, placed, limits, previous) {
-  const g = api.GetGeometry(model, placed.geometryExpressID);
+function partFrom(model, placed, limits, previous, cache, type) {
+  const id = placed.geometryExpressID,
+    g = api.GetGeometry(model, id);
   try {
-    const vertices = api.GetVertexArray(g.GetVertexData(), g.GetVertexDataSize());
-    const raw = api.GetIndexArray(g.GetIndexData(), g.GetIndexDataSize());
-    const n = vertices.length / 6;
-    if (!raw.length) return null;
-    if (!n || !Number.isInteger(n) || raw.length % 3) throw Error('An element has incomplete geometry.');
-    const Index = n <= 65535 ? Uint16Array : Uint32Array;
-    const bytes = n * 12 + raw.length * Index.BYTES_PER_ELEMENT;
-    const compatible = previous && previous.positions.length === n * 3 && equal(raw, previous.indices);
-    const overBudget = limits.bytes + bytes > 192 * 1024 * 1024;
-    if ((overBudget && !compatible) || ++limits.parts > 60000)
-      throw Error('Geometry budget exceeded. Choose a narrower IFC class or a smaller zone.');
-    const transform = new Matrix4().fromArray(placed.flatTransformation);
-    // Rebase once in double precision, before casting to GPU buffers. Moving
-    // each file to a separate origin would invalidate the comparison.
-    limits.origin ??= new Vector3().setFromMatrixPosition(transform);
-    const v = new Vector3(),
-      positions = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) {
-      v.fromArray(vertices, i * 6)
-        .applyMatrix4(transform)
-        .sub(limits.origin)
-        .toArray(positions, i * 3);
+    let raw = api.GetIndexArray(g.GetIndexData(), g.GetIndexDataSize());
+    let vertices = api.GetVertexArray(g.GetVertexData(), g.GetVertexDataSize());
+    const known = cache.meshes.get(id),
+      recovered = !raw.length;
+    if (recovered) {
+      if (type !== 'IfcDuctFitting' && type !== 'IfcPipeFitting') return null;
+      if (known?.recovered) return place(limits, known, placed.flatTransformation, previous);
+      cache.degrees ??= usesDegrees(api, model, cache.projectLine);
+      if (!cache.degrees) return null;
+      const bend = elbow(api, model, id);
+      if (!bend) return null;
+      vertices = bend.vertices;
+      raw = bend.indices;
     }
-    // Compare only in the common float frame consumed by collision and display.
-    // Matching IDs alone say nothing about movement or a changed shape.
-    if (compatible && equal(positions, previous.positions)) return previous;
-    if (overBudget) throw Error('Geometry budget exceeded. Choose a narrower IFC class or a smaller zone.');
-    limits.bytes += bytes;
-    const box = new Box3().setFromArray(positions);
-    if (!positions.every(Number.isFinite) || raw.some((i) => i >= n))
-      throw Error('Invalid triangle data in the IFC.');
-    return { positions, indices: new Index(raw), box };
+    const surface = api.GetLineType(model, id) === IFCCONNECTEDFACESET;
+    const mesh = definition(limits, vertices, raw, surface, known, previous?.geometry, recovered);
+    cache.meshes.set(id, mesh);
+    return place(limits, mesh, placed.flatTransformation, previous);
   } finally {
     g.delete();
   }
@@ -173,7 +163,8 @@ function read(file, limits, filter, baseline) {
   try {
     const projects = lineIds(model, IFCPROJECT);
     if (projects.length !== 1) throw Error('Each file needs one IfcProject.');
-    const project = idOf(api.GetLine(model, projects[0]));
+    const projectLine = api.GetLine(model, projects[0]);
+    const project = idOf(projectLine);
     const missing = integrity.damaged ? integrityCheck(model) : null;
     if (missing) status(file.name + ' · Checking damaged geometry references');
     const previous = new Map(baseline?.items.map((item) => [item.id, item]));
@@ -204,7 +195,10 @@ function read(file, limits, filter, baseline) {
       expected.set(index, { type, id, name: value(line.Name) || type, parts: [], box: new Box3() });
     }
     const items = [];
-    let emptyParts = 0;
+    const cache = { meshes: new Map(), projectLine };
+    let emptyParts = 0,
+      recovered = 0,
+      triangles = 0;
     const selected = [...expected.keys()];
     for (let i = 0; i < selected.length; i += 500) {
       status(file.name + ' · Meshing ' + i.toLocaleString() + ' / ' + selected.length.toLocaleString());
@@ -215,16 +209,20 @@ function read(file, limits, filter, baseline) {
         for (let i = 0; i < mesh.geometries.size(); i++) {
           const placed = mesh.geometries.get(i);
           if (placed.geomType !== 0) continue;
-          const part = partFrom(model, placed, limits, old?.parts[item.parts.length]);
+          const part = partFrom(model, placed, limits, old?.parts[item.parts.length], cache, item.type);
           if (!part) {
             emptyParts++;
             continue;
           }
+          triangles += part.geometry.indices.length / 3;
+          if (++limits.parts > 125000 || triangles > 20000000)
+            throw Error('Too many placed meshes or triangles. Choose a narrower scope.');
           item.parts.push(part);
           item.box.union(part.box);
         }
         if (item.parts.length) {
           if (old && equal(item.parts, old.parts)) item.parts = old.parts;
+          if (item.parts.some((p) => p.geometry.recovered)) recovered++;
           items.push(item);
           expected.delete(mesh.expressID);
         }
@@ -241,7 +239,7 @@ function read(file, limits, filter, baseline) {
       throw Error('No verifiable geometry remains. Re-export the damaged IFC.');
     if (!items.length && !filter)
       throw Error('No physical elements with triangle geometry in this scope. Check the IFC class.');
-    return { project, items, unrepresented, emptyParts, ...integrity };
+    return { project, items, unrepresented, emptyParts, recovered, triangles, ...integrity };
   } finally {
     api.CloseModel(model);
   }
@@ -305,7 +303,7 @@ async function compare({ files, layout, sample, filters = [] }) {
   }
   status('Checking baseline geometry');
   const before = check(layout[0]);
-  // Release acceleration data used only in the baseline. Current elements
+  // The baseline acceleration cache leaves scope after detect. Current elements
   // with exactly the same placed parts can reuse both hits and misses.
   const unchanged = new Set();
   for (const [side, i] of layout[0].entries()) {
@@ -313,11 +311,6 @@ async function compare({ files, layout, sample, filters = [] }) {
     const parts = new Set(current.items.map((item) => item.parts));
     for (const item of models[i].items) {
       if (parts.has(item.parts)) unchanged.add(item.parts);
-      else
-        for (const part of item.parts) {
-          delete part.tree;
-          delete part.probes;
-        }
     }
   }
   status('Checking current geometry');
@@ -329,10 +322,8 @@ async function compare({ files, layout, sample, filters = [] }) {
       item.bounds = [...item.box.min.toArray(), ...item.box.max.toArray()];
       delete item.box;
       for (const part of item.parts) {
-        delete part.tree;
-        delete part.probes;
         delete part.box;
-        buffers.add(part.positions.buffer).add(part.indices.buffer);
+        buffers.add(part.geometry.positions.buffer).add(part.geometry.indices.buffer);
       }
     }
   const scope = sample
