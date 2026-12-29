@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Box3 } from '../../docs/app/vendor/geometry.js';
-import { changes, detect, validate } from '../../docs/app/engine.js';
+import { classify, changes, detect, validate } from '../../docs/app/engine.js';
 
 function cube(id, x, y = 0, z = 0, width = 1) {
   const positions = new Float32Array(
@@ -36,9 +36,15 @@ test('self checks canonicalize identities while cross checks preserve sides', ()
   const a = cube('z', 0),
     b = cube('b', 0.5),
     c = cube('c', 0.7);
-  assert.deepEqual([...detect([a, b]).values()], [['b', 'z']]);
-  assert.deepEqual([...detect([a], [b]).values()], [['z', 'b']]);
-  const rows = changes(detect([a, b, c]), detect([b, c, cube('z', 5), cube('x', 1.6)]));
+  assert.deepEqual(
+    [...detect([a, b]).values()].map((hit) => hit.ids),
+    [['b', 'z']],
+  );
+  assert.deepEqual(
+    [...detect([a], [b]).values()].map((hit) => hit.ids),
+    [['z', 'b']],
+  );
+  const rows = classify(changes(detect([a, b, c]), detect([b, c, cube('z', 5), cube('x', 1.6)])), 0.1);
   assert.deepEqual(
     rows.map((r) => r.status),
     ['new', 'resolved', 'resolved', 'persistent'],
@@ -102,4 +108,41 @@ test('10,000 disjoint runs sharing the longest axis fit the candidate budget', (
     return { id: String(i), box, parts: [] };
   });
   assert.equal(detect(parts).size, 0);
+});
+
+test('depth measures separating translation for contained and rotated cubes', () => {
+  const a = cube('a', 0);
+  const depth = (a, b) => [...detect([a], [b]).values()][0].depth;
+  assert.deepEqual(depth(cube('outer', 0), cube('inner', 0.25, 0.25, 0.25, 0.5)), { mm: 750, method: 'sat' });
+  function rotate(box) {
+    const p = box.parts[0].positions;
+    for (let i = 0; i < p.length; i += 3) {
+      const x = p[i],
+        y = p[i + 1];
+      p[i] = (x + y) * Math.SQRT1_2;
+      p[i + 1] = (x - y) * Math.SQRT1_2;
+    }
+    box.box.setFromArray(p);
+    return box;
+  }
+  const b = rotate(cube('b', 0.993));
+  assert.deepEqual(depth(rotate(a), b), { mm: 7, method: 'sat' });
+  assert.deepEqual(depth(b, a), { mm: 7, method: 'sat' });
+});
+
+test('each revision is thresholded independently and inconclusive depths stay visible', () => {
+  const pairs = (x) => detect([cube('a', 0)], [cube('b', x)]);
+  const rows = changes(pairs(0.995), pairs(0.99));
+  assert.deepEqual(
+    rows[0].depths.map((d) => d.mm),
+    [5, 10],
+  );
+  assert.equal(classify(rows, 0)[0].status, 'persistent');
+  assert.equal(classify(rows, 5)[0].status, 'new');
+  assert.equal(classify(changes(pairs(0.99), pairs(0.995)), 5)[0].status, 'resolved');
+  assert.deepEqual(classify(rows, 10), []);
+  const open = cube('x', 0.1);
+  open.parts[0].indices = open.parts[0].indices.slice(3);
+  const review = classify(changes(new Map(), detect([cube('y', 0)], [open])), 10000);
+  assert.equal(review[0].depths[1].mm, null);
 });

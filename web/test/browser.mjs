@@ -5,7 +5,7 @@ import { once } from 'node:events';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright-core';
 
-import { unzipSync } from 'fflate';
+import { unzipSync, zipSync, strToU8 } from 'fflate';
 
 const fixtures = unzipSync(await readFile(new URL('../../docs/app/sample.zip', import.meta.url)));
 const sample = (name) => Buffer.from(fixtures[name + '.ifc']);
@@ -70,6 +70,14 @@ test('local IFC comparison in Chrome', { timeout: 90000 }, async (t) => {
   assert.equal(await page.getAttribute('#section', 'aria-pressed'), 'true');
   await page.click('#all');
   assert.equal(await page.getAttribute('#section', 'aria-pressed'), 'false');
+  assert.match(await page.textContent('#depth'), /Current 300 mm/);
+  await page.fill('#limit', '300');
+  assert.equal(await page.textContent('#total'), '3');
+  assert.equal(await page.textContent('#ignored'), '1 ignored');
+  await page.fill('#limit', '550');
+  assert.equal(await page.textContent('#total'), '0');
+  await page.fill('#limit', '0.1');
+  assert.equal(await page.textContent('#total'), '4');
   const extension = await page
     .locator('#view canvas')
     .evaluateHandle((canvas) => canvas.getContext('webgl2').getExtension('WEBGL_lose_context'));
@@ -108,6 +116,59 @@ test('local IFC comparison in Chrome', { timeout: 90000 }, async (t) => {
       .map((c) => c.ids);
     assert.deepEqual(actual.sort(), expected.sort());
   }
+  await page.fill('#search', '');
+  await page.click('[data-status=new]');
+  const newKey = markups.find((key) => bcf[key].includes('<Label>New</Label>'));
+  const issueGuid = newKey.split('/')[0];
+  function packed(files) {
+    return {
+      name: 'review.bcfzip',
+      mimeType: 'application/zip',
+      buffer: Buffer.from(
+        zipSync(Object.fromEntries(Object.entries(files).map(([name, text]) => [name, strToU8(text)]))),
+      ),
+    };
+  }
+  async function loadBCF(files, expected) {
+    await page.setInputFiles('#bcfFile', packed(files));
+    await page.waitForFunction(
+      (prefix) =>
+        document.querySelector('#importNote').textContent.startsWith(prefix) &&
+        !document.querySelector('#import').disabled,
+      expected,
+    );
+  }
+  const viewKey = issueGuid + '/viewpoint.bcfv';
+  const one = { 'bcf.version': bcf['bcf.version'], [newKey]: bcf[newKey], [viewKey]: bcf[viewKey] };
+  await loadBCF({ ...one, [newKey]: '<!DOCTYPE Markup><Markup/>' }, 'Import failed');
+  await loadBCF(
+    { ...one, [viewKey]: one[viewKey].replace(/IfcGuid="[^"]+"/, 'IfcGuid="0H5fkjlFb099o634A$8ILX"') },
+    '0 linked',
+  );
+  await page.context().setOffline(true);
+  const edited = {
+    ...bcf,
+    [newKey]: bcf[newKey]
+      .replace('TopicStatus="Open"', 'TopicStatus="In progress"')
+      .replace('<Description>', '<AssignedTo>Sam &amp; Lee</AssignedTo><Description>')
+      .replace('</Description>', '\nKeep this external note.</Description>'),
+  };
+  await loadBCF(edited, '4 linked');
+  await page.click('#editIssue');
+  assert.equal(await page.inputValue('#assignee'), 'Sam & Lee');
+  assert.equal(await page.inputValue('#issueStatus'), 'In progress');
+  await page.fill('#comment', 'Shift <tray> & confirm');
+  await page.selectOption('#issueStatus', 'Closed');
+  await page.click('#updateIssue');
+  await loadBCF(bcf, '0 linked');
+  const updated = await exportBCF();
+  assert.match(updated[newKey], /TopicStatus="Closed"/);
+  assert.ok(updated[newKey].includes('Shift &lt;tray&gt; &amp; confirm'));
+  assert.ok(updated[newKey].includes('Keep this external note.'));
+  assert.equal(updated[newKey].match(/CoordProof depth/g).length, 1);
+  assert.match(updated[newKey], /<AssignedTo>Sam &amp; Lee<\/AssignedTo>/);
+  assert.ok(updated[newKey].includes('Current') && updated[newKey].includes('300 mm'));
+  await page.context().setOffline(false);
   await page.click('#reset');
   await page.waitForSelector('body[data-ready]');
   await page.setViewportSize({ width: 375, height: 812 });
@@ -215,5 +276,22 @@ test('local IFC comparison in Chrome', { timeout: 90000 }, async (t) => {
     await page.click(added ? '#revision button:first-child' : '#revision button:last-child');
     assert.match(await page.textContent('#pair'), /No match in this revision/);
   }
+  await visit();
+  await page.click('#mode button:last-child');
+  await page.selectOption('#inputs .group:first-child select', 'IfcFlowSegment');
+  await page.selectOption('#inputs .group:last-child select', 'IfcBeam');
+  await page.fill('#tolerance', '2.5');
+  await page.click('#rules');
+  await page.fill('#ruleName', 'MEP vs structure');
+  await page.click('#saveRule');
+  await visit();
+  await page.click('#rules');
+  await page.click('.savedRule button:first-child');
+  assert.equal(await page.inputValue('#tolerance'), '2.5');
+  assert.equal(await page.inputValue('#inputs .group:last-child select'), 'IfcBeam');
+  assert.equal(await page.inputValue('#inputs .group:first-child select'), 'IfcFlowSegment');
+  await page.click('#rules');
+  await page.click('.savedRule button:last-child');
+  assert.equal(await page.locator('.savedRule').count(), 0);
   assert.deepEqual(errors, []);
 });

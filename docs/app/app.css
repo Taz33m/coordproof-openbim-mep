@@ -458,8 +458,8 @@ summary {
   font-size: 12px;
   display: block;
   margin-bottom: 6px;
-  text-transform: uppercase;
-  letter-spacing: 1px;
+  letter-spacing: 0.5px;
+  overflow-wrap: anywhere;
 }
 .new {
   color: var(--orange);
@@ -762,5 +762,140 @@ dialog a {
   * {
     animation: none !important;
     transition: none !important;
+  }
+}
+.threshold,
+.fields,
+.savedRule {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+.threshold {
+  margin: 12px 0;
+  font-size: 12px;
+}
+.threshold label {
+  white-space: nowrap;
+}
+.threshold button,
+#editIssue {
+  font-size: 12px;
+  padding: 7px 10px;
+}
+.threshold input,
+dialog :is(input, textarea, select) {
+  padding: 7px 9px;
+  background: #101113;
+  border: 1px solid #52565c;
+  border-radius: 7px;
+  color: var(--ink);
+  font: inherit;
+}
+.threshold input {
+  width: 80px;
+}
+.threshold input:invalid {
+  border-color: #ffa15a;
+}
+#ignored {
+  color: var(--soft);
+  text-align: right;
+}
+#depth {
+  font-size: 13px;
+  color: var(--blue);
+  margin: 0 0 10px;
+  overflow-wrap: anywhere;
+}
+#editIssue {
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#ruleNote,
+#importNote,
+#ruleMessage {
+  color: var(--blue);
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+#importNote:empty {
+  display: none;
+}
+#ruleNote:not(:empty) {
+  margin-bottom: 9px;
+}
+#issueDialog,
+#ruleDialog {
+  width: 540px;
+  overflow-wrap: anywhere;
+}
+dialog label {
+  display: block;
+  font-size: 13px;
+  flex: 1;
+  min-width: 0;
+}
+dialog :is(input, textarea, select) {
+  display: block;
+  width: 100%;
+  margin: 7px 0;
+}
+.fields,
+.savedRule {
+  margin: 14px 0;
+}
+.fields {
+  align-items: end;
+}
+.fields button {
+  margin-bottom: 7px;
+}
+.savedRule button:first-child {
+  flex: 1;
+  text-align: left;
+}
+.savedRule small {
+  display: block;
+  color: var(--soft);
+}
+#issueDescription,
+#history {
+  white-space: pre-wrap;
+  max-height: 150px;
+  overflow: auto;
+  font-size: 12px;
+}
+#history p {
+  padding: 6px 0 10px;
+  border-top: 1px solid var(--line);
+}
+#saveRule,
+#updateIssue {
+  background: #235286;
+}
+#saveRule:hover,
+#updateIssue:hover {
+  background: #2869aa;
+}
+.foot {
+  gap: 6px;
+}
+.foot button {
+  padding: 7px;
+  font-size: 12px;
+}
+#review aside {
+  overflow: auto;
+}
+@media (max-width: 500px) {
+  .fields {
+    display: block;
+  }
+  .fields button {
+    width: 100%;
   }
 }

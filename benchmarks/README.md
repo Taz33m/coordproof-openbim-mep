@@ -138,24 +138,30 @@ disabled. Timing starts at Compare and ends two animation frames after
 the canvas appears. Mesh bytes count retained position and index buffers.
 Browser, WASM and GPU allocations are additional.
 
-| Flow segments × beams | Input MiB | Median | Mesh MiB | New | Resolved | Persistent |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Sixty5 ventilation, controlled edit | 226.2 | 1.82 s | 12.6 | 1 | 1 | 3 |
-| Sixty5 electrical, replay | 106.7 | 1.32 s | 11.4 | 0 | 0 | 21 |
-| West Riverside Hospital mechanical, replay | 82.0 | 1.34 s | 19.3 | 0 | 0 | 31 |
+| Flow segments × beams | Input MiB | Median | Mesh MiB | New / resolved / persistent at 0.1 mm | Pairs at 10 mm |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Sixty5 ventilation, controlled edit | 226.2 | 1.84 s | 12.6 | 1 / 1 / 3 | 3 |
+| Sixty5 electrical, replay | 106.7 | 1.32 s | 11.4 | 0 / 0 / 20 | 18 |
+| West Riverside Hospital mechanical, replay | 82.0 | 1.35 s | 19.3 | 0 / 0 / 31 | 26 |
 
 Input size includes both revisions. The ventilation case reuses the
 structural model and swaps the same two placement and representation
 references as the CLI test. Its baseline matches all four CLI pairs.
-Sharing identical geometry reduced its retained buffers from 23.0 to
-12.6 MiB. In the replay cases the structure is supplied twice and MEP is
-reused to check stability. None of these are field-issued revision pairs.
+In the replay cases the structure is supplied twice and MEP is reused to
+check stability. None of these are field-issued revision pairs.
 
-The electrical run includes all 20 CLI pairs plus cable tray
-`2vM2qjVqT7t9C60xauaSSe` × beam `3BkEVBCnD0AgU7rjkPHeOO`.
-The browser counts intersecting triangle surfaces. An independent Open
-CASCADE check of the two IfcOpenShell solids found zero distance and
-zero shared volume. This indicates contact without penetration.
+The browser now matches the 20 Sixty5 electrical CLI pairs. Cable tray
+`2vM2qjVqT7t9C60xauaSSe` × beam `3BkEVBCnD0AgU7rjkPHeOO` previously
+appeared as a 21st pair. Section depth was 0 mm in both revisions,
+consistent with the independent Open CASCADE check of zero distance
+and zero shared volume. The JSON report retains it in `ignored`.
+
+The runner checks the baseline pair digests, stable depths across runs
+and the expected results at 10 mm. Four hospital pairs had inconclusive
+depths and stayed in the list at both settings. Each run also exported
+and re-imported every active BCF topic at 0.1 mm. All 56 pairs across
+the three cases linked. Threshold changes and BCF exchange are untimed.
+Use these results for regression checks. Confirm depths in the source models.
 
 **Limits observed.** All three MEP files exceeded the former 50 MiB input
 limit. With all classes enabled, both Sixty5 cases hit the geometry budget.
