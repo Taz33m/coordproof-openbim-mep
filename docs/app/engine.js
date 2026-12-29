@@ -94,39 +94,59 @@ function intersects(a, b, budget) {
   return false;
 }
 
-export function validate(oldModel, newModel) {
+export function validate(oldModel, newModel, checkFullModels) {
   if (oldModel.project !== newModel.project)
     throw Error('Project IDs changed between revisions. Use two exports of the same project in each row.');
   const ids = new Set(oldModel.items.map((item) => item.id));
-  if (!newModel.items.some((item) => ids.has(item.id)))
+  if (!newModel.items.some((item) => ids.has(item.id)) && !checkFullModels?.())
     throw Error('No common element GlobalIds. Check the model order and preserve IDs on export.');
 }
 
-export function detect(a, b) {
-  const items = b ? [...a, ...b] : [...a];
-  const first = new Set(a);
-  const bounds = new Box3();
-  items.forEach((item) => bounds.union(item.box));
-  const size = bounds.getSize(new Vector3());
+// Index only the candidate side. Split by centre spread, so that long ducts
+// or a stack of identical floor plans cannot force a scan of an entire axis.
+function spatialIndex(items) {
+  const box = new Box3(),
+    centres = new Box3(),
+    point = new Vector3();
+  for (const item of items) {
+    box.union(item.box);
+    centres.expandByPoint(item.box.getCenter(point));
+  }
+  if (items.length <= 8) return { box, items };
+  const size = centres.getSize(point);
   const axis = axes.reduce((x, y) => (size[x] > size[y] ? x : y));
-  items.sort((l, r) => l.box.min[axis] - r.box.min[axis]);
+  const centre = ({ box }) => box.min[axis] + box.max[axis];
+  items.sort((a, b) => centre(a) - centre(b));
+  const mid = items.length >> 1;
+  return { box, left: spatialIndex(items.slice(0, mid)), right: spatialIndex(items.slice(mid)) };
+}
+
+export function detect(a, b, baseline) {
+  const index = spatialIndex([...(b ?? a)]);
   const pairs = new Map(),
     budget = { checks: 0, probes: 0 };
   let scanned = 0;
-  for (let i = 0; i < items.length; i++) {
-    const left = items[i];
-    for (let j = i + 1; j < items.length && items[j].box.min[axis] < left.box.max[axis] - epsilon; j++) {
+  function visit(left, node) {
+    if (!overlap(left.box, node.box)) return;
+    if (!node.items) {
+      visit(left, node.left);
+      visit(left, node.right);
+      return;
+    }
+    for (const right of node.items) {
       if (++scanned > 25000000)
         throw Error('Too many neighbouring elements. Split this model into smaller zones.');
-      const right = items[j];
-      if (b && first.has(left) === first.has(right)) continue;
-      if (!overlap(left.box, right.box) || !intersects(left, right, budget)) continue;
-      const order = b ? first.has(left) : left.id < right.id;
-      const ids = order ? [left.id, right.id] : [right.id, left.id];
-      pairs.set(ids.join('/'), ids);
+      if (!b && left.id >= right.id) continue;
+      if (!overlap(left.box, right.box)) continue;
+      const ids = [left.id, right.id],
+        key = ids.join('/');
+      const reuse = baseline && baseline.unchanged.has(left.parts) && baseline.unchanged.has(right.parts);
+      if (reuse ? !baseline.before.has(key) : !intersects(left, right, budget)) continue;
+      pairs.set(key, ids);
       if (pairs.size > 20000) throw Error('More than 20,000 clashes. Compare a smaller area.');
     }
   }
+  for (const item of a) visit(item, index);
   return pairs;
 }
 

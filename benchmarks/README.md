@@ -129,3 +129,59 @@ NODE_PATH="$PWD/build/browser/node_modules" node benchmarks/review_browser.cjs b
 To repeat the baseline, run the same scripts in an environment with the
 v1.1.0 wheel installed and a separate output directory. The browser check
 skips pagination and download checks for the older format.
+
+## Browser comparison
+
+Headless Chrome 159 on an Apple M5 Pro, macOS arm64, using SwiftShader.
+Each median covers three fresh pages with the engine ready and network
+disabled. Timing starts at Compare and ends two animation frames after
+the canvas appears. Mesh bytes count retained position and index buffers.
+Browser, WASM and GPU allocations are additional.
+
+| Flow segments × beams | Input MiB | Median | Mesh MiB | New | Resolved | Persistent |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Sixty5 ventilation, controlled edit | 226.2 | 1.82 s | 12.6 | 1 | 1 | 3 |
+| Sixty5 electrical, replay | 106.7 | 1.32 s | 11.4 | 0 | 0 | 21 |
+| West Riverside Hospital mechanical, replay | 82.0 | 1.34 s | 19.3 | 0 | 0 | 31 |
+
+Input size includes both revisions. The ventilation case reuses the
+structural model and swaps the same two placement and representation
+references as the CLI test. Its baseline matches all four CLI pairs.
+Sharing identical geometry reduced its retained buffers from 23.0 to
+12.6 MiB. In the replay cases the structure is supplied twice and MEP is
+reused to check stability. None of these are field-issued revision pairs.
+
+The electrical run includes all 20 CLI pairs plus cable tray
+`2vM2qjVqT7t9C60xauaSSe` × beam `3BkEVBCnD0AgU7rjkPHeOO`.
+The browser counts intersecting triangle surfaces. An independent Open
+CASCADE check of the two IfcOpenShell solids found zero distance and
+zero shared volume. This indicates contact without penetration.
+
+**Limits observed.** All three MEP files exceeded the former 50 MiB input
+limit. With all classes enabled, both Sixty5 cases hit the geometry budget.
+West Riverside had 1,649 fittings without a usable mesh. The Dental Clinic
+MEP file stopped even with class filters. Polyloop #1641100 references
+missing points #76504 and #78337 in a flex duct. No partial result was
+reported for failed comparisons.
+
+### Reproduce in Chrome
+
+Use Node 24, Chrome and Python 3. Download the seven files listed in
+[the runner](../web/benchmark.mjs) from the [pinned IFC-Bench projects](https://huggingface.co/datasets/ifc-bench/ifc-bench/tree/2cf7ed638dda9e2e5ab8ffbf235d66c938ad6bc1/projects)
+under `build/projects/`, preserving the three project subdirectories.
+The runner verifies SHA-256 before opening any model. From the repo root run
+
+```sh
+npm ci --prefix web --ignore-scripts
+cd web
+node benchmark.mjs ../build/projects 3
+node benchmark.mjs ../build/projects 1 --all
+```
+
+Sixty5 attribution appears [above](#model-attribution).
+[West Riverside Hospital](https://huggingface.co/datasets/ifc-bench/ifc-bench/blob/2cf7ed638dda9e2e5ab8ffbf235d66c938ad6bc1/projects/west_riverside_hospital/model_card.md)
+is by W. Solihin, OpenIFC Model Repository, University of Auckland
+([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)).
+[Dental Clinic](https://huggingface.co/datasets/ifc-bench/ifc-bench/blob/2cf7ed638dda9e2e5ab8ffbf235d66c938ad6bc1/projects/dental_clinic/model_card.md)
+is from BSI Medical-Dental Test Files, 2020
+([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).

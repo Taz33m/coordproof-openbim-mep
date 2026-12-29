@@ -3,6 +3,7 @@ import { Box3, Matrix4, Vector3 } from './vendor/geometry.js';
 import { changes, detect, validate } from './engine.js';
 
 const api = new IfcAPI();
+const windowBytes = 4 * 1024 * 1024;
 const excluded = new Set([
   'IfcOpeningElement',
   'IfcOpeningStandardCase',
@@ -20,7 +21,13 @@ function idOf(line) {
   return id;
 }
 
-function partFrom(model, placed, limits) {
+function equal(a, b) {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+
+function partFrom(model, placed, limits, previous) {
   const g = api.GetGeometry(model, placed.geometryExpressID);
   try {
     const vertices = api.GetVertexArray(g.GetVertexData(), g.GetVertexDataSize());
@@ -28,9 +35,12 @@ function partFrom(model, placed, limits) {
     const n = vertices.length / 6;
     if (!raw.length) return null;
     if (!n || !Number.isInteger(n) || raw.length % 3) throw Error('An element has incomplete geometry.');
-    limits.bytes += n * 12 + raw.byteLength;
-    if (limits.bytes > 96 * 1024 * 1024 || ++limits.parts > 50000)
-      throw Error('Geometry budget exceeded. Split the models into smaller zones.');
+    const Index = n <= 65535 ? Uint16Array : Uint32Array;
+    const bytes = n * 12 + raw.length * Index.BYTES_PER_ELEMENT;
+    const compatible = previous && previous.positions.length === n * 3 && equal(raw, previous.indices);
+    const overBudget = limits.bytes + bytes > 192 * 1024 * 1024;
+    if ((overBudget && !compatible) || ++limits.parts > 60000)
+      throw Error('Geometry budget exceeded. Choose a narrower IFC class or a smaller zone.');
     const transform = new Matrix4().fromArray(placed.flatTransformation);
     // Rebase once in double precision, before casting to GPU buffers. Moving
     // each file to a separate origin would invalidate the comparison.
@@ -43,10 +53,15 @@ function partFrom(model, placed, limits) {
         .sub(limits.origin)
         .toArray(positions, i * 3);
     }
+    // Compare only in the common float frame consumed by collision and display.
+    // Matching IDs alone say nothing about movement or a changed shape.
+    if (compatible && equal(positions, previous.positions)) return previous;
+    if (overBudget) throw Error('Geometry budget exceeded. Choose a narrower IFC class or a smaller zone.');
+    limits.bytes += bytes;
     const box = new Box3().setFromArray(positions);
     if (!positions.every(Number.isFinite) || raw.some((i) => i >= n))
       throw Error('Invalid triangle data in the IFC.');
-    return { positions, indices: raw.slice(), box };
+    return { positions, indices: new Index(raw), box };
   } finally {
     g.delete();
   }
@@ -62,18 +77,71 @@ function lineIds(model, type, includeInherited = false) {
   }
 }
 
-function read(bytes, limits) {
-  const model = api.OpenModel(bytes, {
+// web-ifc seeks in the STEP file. Keep one read-ahead window in JS instead
+// of allocating a second, file-sized buffer alongside the WASM heap.
+function fileSource(file) {
+  const reader = new FileReaderSync();
+  let start = 0,
+    bytes = new Uint8Array();
+  return (offset, size) => {
+    const end = Math.min(file.size, offset + size);
+    if (offset >= end) return new Uint8Array();
+    if (offset < start || end > start + bytes.length) {
+      start = offset;
+      const chunk = file.slice(start, Math.max(end, start + windowBytes));
+      bytes = new Uint8Array(reader.readAsArrayBuffer(chunk));
+    }
+    return bytes.subarray(offset - start, end - start);
+  };
+}
+
+function openModel(file) {
+  const source = fileSource(file);
+  if (!new TextDecoder().decode(source(0, 128)).trimStart().startsWith('ISO-10303-21;'))
+    throw Error('Expected an IFC STEP file. Unzip compressed models first.');
+  const model = api.OpenModelFromCallback(source, {
     COORDINATE_TO_ORIGIN: false,
     ALLOW_INCOMPATIBLE_SCHEMA_ALIASES: false,
+    TAPE_SIZE: windowBytes,
     MEMORY_LIMIT: 512 * 1024 * 1024,
   });
   if (model < 0) throw Error('Cannot open this IFC. Use an uncompressed IFC STEP export.');
+  return model;
+}
+
+// A filtered class may be entirely new, removed or replaced. Only in that
+// case, scan element IDs outside the mesh scope, one file at a time.
+function shareElement(before, after) {
+  status('Checking element IDs across the full models');
+  const seen = new Set();
+  for (const [revision, file] of [before, after].entries()) {
+    const model = openModel(file);
+    try {
+      for (const index of lineIds(model, IFCELEMENT, true)) {
+        const type = api.GetNameFromTypeCode(api.GetLineType(model, index));
+        if (excluded.has(type) || type.startsWith('IfcOpening')) continue;
+        const line = api.GetLine(model, index);
+        if (!line.Representation) continue;
+        const id = idOf(line);
+        if (!revision) seen.add(id);
+        else if (seen.has(id)) return true;
+      }
+    } finally {
+      api.CloseModel(model);
+    }
+  }
+  return false;
+}
+
+function read(file, limits, filter, baseline) {
+  const model = openModel(file);
   try {
     const projects = lineIds(model, IFCPROJECT);
     if (projects.length !== 1) throw Error('Each file needs one IfcProject.');
     const project = idOf(api.GetLine(model, projects[0]));
-    const all = lineIds(model, IFCELEMENT, true);
+    const previous = new Map(baseline?.items.map((item) => [item.id, item]));
+    const typeCode = filter ? api.GetTypeCodeFromName(filter.toUpperCase()) : IFCELEMENT;
+    const all = lineIds(model, typeCode, true);
     const expected = new Map(),
       ids = new Set();
     let unrepresented = 0;
@@ -92,28 +160,40 @@ function read(bytes, limits) {
     }
     const items = [];
     let emptyParts = 0;
-    api.StreamMeshes(model, [...expected.keys()], (mesh) => {
-      const item = expected.get(mesh.expressID);
-      if (!item) return;
-      for (let i = 0; i < mesh.geometries.size(); i++) {
-        const placed = mesh.geometries.get(i);
-        if (placed.geomType !== 0) continue;
-        const part = partFrom(model, placed, limits);
-        if (!part) {
-          emptyParts++;
-          continue;
+    const selected = [...expected.keys()];
+    for (let i = 0; i < selected.length; i += 500) {
+      status(file.name + ' · Meshing ' + i.toLocaleString() + ' / ' + selected.length.toLocaleString());
+      api.StreamMeshes(model, selected.slice(i, i + 500), (mesh) => {
+        const item = expected.get(mesh.expressID);
+        if (!item) return;
+        const old = previous.get(item.id);
+        for (let i = 0; i < mesh.geometries.size(); i++) {
+          const placed = mesh.geometries.get(i);
+          if (placed.geomType !== 0) continue;
+          const part = partFrom(model, placed, limits, old?.parts[item.parts.length]);
+          if (!part) {
+            emptyParts++;
+            continue;
+          }
+          item.parts.push(part);
+          item.box.union(part.box);
         }
-        item.parts.push(part);
-        item.box.union(part.box);
-      }
-      if (item.parts.length) {
-        items.push(item);
-        expected.delete(mesh.expressID);
-      }
-    });
+        if (item.parts.length) {
+          if (old && equal(item.parts, old.parts)) item.parts = old.parts;
+          items.push(item);
+          expected.delete(mesh.expressID);
+        }
+      });
+    }
     if (expected.size)
-      throw Error(expected.size + ' represented elements could not be meshed. Check the IFC body geometry.');
-    if (!items.length) throw Error('No physical elements with triangle geometry were found.');
+      throw Error(
+        expected.size +
+          ' represented elements could not be meshed, including ' +
+          expected.values().next().value.type +
+          '. Check body geometry or narrow the class.',
+      );
+    if (!items.length && !filter)
+      throw Error('No physical elements with triangle geometry in this scope. Check the IFC class.');
     return { project, items, unrepresented, emptyParts };
   } finally {
     api.CloseModel(model);
@@ -121,21 +201,32 @@ function read(bytes, limits) {
 }
 
 const sampleTypes = [['IfcUnitaryEquipment', 'IfcElementAssembly'], ['IfcElectricDistributionBoard']];
-async function compare({ files, layout, sample }) {
+async function compare({ files, layout, sample, filters = [] }) {
   const models = [],
     limits = { parts: 0, bytes: 0 };
-  for (const file of files) {
+  for (const [index, file] of files.entries()) {
     status('Reading ' + file.name);
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    if (!new TextDecoder().decode(bytes.subarray(0, 128)).trimStart().startsWith('ISO-10303-21;'))
-      throw Error('Expected an IFC STEP file. Unzip compressed models first.');
+    const side = layout.find((row) => row.includes(index)).indexOf(index);
     try {
-      models.push({ ...read(bytes, limits), name: file.name });
+      models.push({ ...read(file, limits, filters[side], models[layout[0][side]]), name: file.name });
     } catch (error) {
-      throw Error(file.name + ' — ' + (error instanceof Error ? error.message : 'Failed to read geometry.'));
+      const message =
+        (WebAssembly.Exception && error instanceof WebAssembly.Exception) || !(error instanceof Error)
+          ? 'IFC engine could not mesh this scope. Check for missing geometry references or re-export a smaller zone.'
+          : error.message;
+      throw Error(file.name + ' — ' + message);
     }
   }
-  layout[0].forEach((idx, side) => validate(models[idx], models[layout[1][side]]));
+  layout[0].forEach((idx, side) => {
+    const next = layout[1][side];
+    if (!models[idx].items.length && !models[next].items.length)
+      throw Error('No triangle geometry for ' + filters[side] + ' in either revision. Choose another class.');
+    validate(
+      models[idx],
+      models[next],
+      filters[side] ? () => shareElement(files[idx], files[next]) : undefined,
+    );
+  });
   for (const indices of layout) {
     if (indices.length === 2 && models[indices[0]].project === models[indices[1]].project) {
       throw Error(
@@ -143,29 +234,53 @@ async function compare({ files, layout, sample }) {
       );
     }
   }
-  function check(indices) {
+  function check(indices, baseline) {
     const sets = indices.map((idx, side) =>
       models[idx].items.filter((item) => !sample || sampleTypes[side].includes(item.type)),
     );
-    return detect(...sets);
+    return detect(sets[0], sets[1], baseline);
   }
   status('Checking baseline geometry');
   const before = check(layout[0]);
+  // Release acceleration data used only in the baseline. Current elements
+  // with exactly the same placed parts can reuse both hits and misses.
+  const unchanged = new Set();
+  for (const [side, i] of layout[0].entries()) {
+    const current = models[layout[1][side]];
+    const parts = new Set(current.items.map((item) => item.parts));
+    for (const item of models[i].items) {
+      if (parts.has(item.parts)) unchanged.add(item.parts);
+      else
+        for (const part of item.parts) {
+          delete part.tree;
+          delete part.probes;
+        }
+    }
+  }
   status('Checking current geometry');
-  const after = check(layout[1]);
+  const after = check(layout[1], sample ? null : { unchanged, before });
   const rows = changes(before, after);
-  const buffers = [];
+  const buffers = new Set();
   for (const model of models)
     for (const item of model.items) {
+      item.bounds = [...item.box.min.toArray(), ...item.box.max.toArray()];
       delete item.box;
       for (const part of item.parts) {
         delete part.tree;
         delete part.probes;
         delete part.box;
-        buffers.push(part.positions.buffer, part.indices.buffer);
+        buffers.add(part.positions.buffer).add(part.indices.buffer);
       }
     }
-  postMessage({ result: { models, layout, rows, sample, scope: sample ? sampleTypes : null } }, buffers);
+  const scope = sample
+    ? sampleTypes
+    : filters.some(Boolean)
+      ? filters.map((type) => [type || 'All supported'])
+      : null;
+  postMessage(
+    { result: { models, layout, rows, sample, scope, bytes: limits.bytes, origin: limits.origin.toArray() } },
+    [...buffers],
+  );
 }
 
 api

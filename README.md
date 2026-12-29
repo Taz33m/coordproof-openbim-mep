@@ -34,8 +34,15 @@ shareable offline reports and can fail a build on new clashes.
 2. Drop the earlier exports into **Baseline** and the revised files into
    **Current**. In two-discipline mode you can leave one current slot empty
    to reuse its baseline.
-3. Select **Compare in 3D**. Pick a pair, isolate it, then switch between
-   revisions to see what moved. **Export all JSON** saves the complete list.
+3. For large projects, narrow the scope in both revisions. **One model** has
+   a single class filter. In **Two disciplines**, try **Flow segments** on A
+   and **Beams** on B. Choose **Compare in 3D**.
+4. Pick a pair. **Section** cuts away distant geometry. Switch revisions to see
+   what moved. Filter by status or search, then choose **BCF** to share matching
+   issues with 3D viewpoints. **All JSON** saves every pair.
+
+[Browser benchmarks](benchmarks/README.md#browser-comparison) ·
+[BCF 3.0 export](web/README.md#share-issues)
 
 ### What changed?
 
@@ -53,9 +60,9 @@ air handler and creates a new conflict at the pump skid.
 
 > [!IMPORTANT]
 > Use aligned IFC STEP exports with stable project and element GlobalIds.
-> The browser preview checks physical meshes and has a 50 MiB per-file limit.
-> The sample focuses on three equipment classes. Your own files use all
-> supported physical elements. Touches and intentional connections can appear,
+> The browser accepts up to 150 MiB per file and 320 MiB total. Detailed
+> models can hit the 192 MiB mesh limit sooner. Class filters limit both
+> detection and visible geometry. Touches and intentional connections can appear,
 > and thin or incomplete geometry can be missed. [See limits and scope](web/README.md#review-limits).
 
 ## Self-host

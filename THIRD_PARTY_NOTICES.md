@@ -51,6 +51,7 @@ The launch film was composed in [Remotion](https://www.remotion.dev/).
 ## Browser app
 
 The static distribution in [docs/app/vendor](docs/app/vendor) includes
+[fflate](https://github.com/101arrowz/fflate) ([MIT](docs/app/vendor/fflate.txt)),
 [Three.js](https://github.com/mrdoob/three.js) and OrbitControls
 ([MIT](docs/app/vendor/three.txt)), [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh)
 ([MIT](docs/app/vendor/three-mesh-bvh.txt)) and the single-threaded WebAssembly
