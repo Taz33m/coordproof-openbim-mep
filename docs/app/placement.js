@@ -1,5 +1,41 @@
 import { Box3, Matrix4, Vector3 } from './vendor/geometry.js';
 
+// In web-ifc 0.0.81 a circle profile includes the closing point. Twelve
+// distinct vertices retain the four cardinal points in local profile space.
+export const circleSegments = 13;
+
+// IFC2X3 through IFC4X3 solid models, CSG primitives and boolean results.
+// Face sets, shell models, unbounded half spaces and arbitrary tessellations
+// cannot establish a finite solid by type alone. They still get a mesh test.
+const solids = new Set([
+  'IfcAdvancedBrep',
+  'IfcAdvancedBrepWithVoids',
+  'IfcBlock',
+  'IfcBooleanClippingResult',
+  'IfcBooleanResult',
+  'IfcCsgSolid',
+  'IfcDirectrixCurveSweptAreaSolid',
+  'IfcDirectrixDerivedReferenceSweptAreaSolid',
+  'IfcExtrudedAreaSolid',
+  'IfcExtrudedAreaSolidTapered',
+  'IfcFacetedBrep',
+  'IfcFacetedBrepWithVoids',
+  'IfcFixedReferenceSweptAreaSolid',
+  'IfcRectangularPyramid',
+  'IfcRevolvedAreaSolid',
+  'IfcRevolvedAreaSolidTapered',
+  'IfcRightCircularCone',
+  'IfcRightCircularCylinder',
+  'IfcSectionedSolidHorizontal',
+  'IfcSphere',
+  'IfcSurfaceCurveSweptAreaSolid',
+  'IfcSweptDiskSolid',
+  'IfcSweptDiskSolidPolygonal',
+]);
+export function isSolidType(name) {
+  return solids.has(name);
+}
+
 // Keep one local mesh per distinct definition. Express IDs identify candidates
 // within a file, but geometry can differ after opening subtraction or re-export.
 function same(mesh, vertices, indices) {

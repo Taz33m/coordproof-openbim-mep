@@ -120,7 +120,17 @@ def enclosed(point, mesh):
         return True
     x, y, z = (vectors / radii[:, :, None]).transpose(1, 0, 2)
     angle = 2 * np.arctan2((x * np.cross(y, z)).sum(1), 1 + (x * y + y * z + z * x).sum(1)).sum()
-    return math.isclose(abs(angle), 4 * math.pi, abs_tol=1e-6)
+    # Seams and duplicated edges perturb the sum on the structural slabs.
+    # Classify by the generalized winding number, with either orientation.
+    return abs(angle) > 2 * math.pi
+
+
+def any_enclosed(mesh, other, low, high):
+    # An IFC item can contain disconnected shells. After testing surface
+    # crossings, only vertices within the other part's bounds need a probe.
+    points = mesh.reshape(-1, 3)
+    within = ((points >= low) & (points <= high)).all(axis=1)
+    return any(enclosed(point, other) for point in np.unique(points[within], axis=0))
 
 
 def touches(a, b, amin, amax, bmin, bmax):
@@ -135,7 +145,9 @@ def touches(a, b, amin, amax, bmin, bmax):
             _, low, high = projections(batch, np.broadcast_to(triangle, batch.shape))
             if ((low <= 0) & (high >= 0)).all(axis=1).any():
                 return True
-    return False
+    return any_enclosed(a, b, bmin.min(0), bmax.max(0)) or any_enclosed(
+        b, a, amin.min(0), amax.max(0)
+    )
 
 
 def axial(a, b):

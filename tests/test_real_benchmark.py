@@ -117,7 +117,7 @@ def test_depth_audit_requires_the_original_pair_and_two_finite_depths(tmp_path, 
 def test_depth_reference_finds_edge_contacts_and_rejects_disjoint_coplanar_triangles():
     import numpy as np
 
-    from benchmarks.sixty5_depth import axial, intervals
+    from benchmarks.sixty5_depth import axial, enclosed, intervals
 
     # A sloping triangle crosses the cube sides away from its vertices.
     sheet = np.array([[[-1, 0.2, -0.5], [2, 0.8, 1], [-1, 0.2, 2]]], dtype=float)
@@ -134,8 +134,19 @@ def test_depth_reference_finds_edge_contacts_and_rejects_disjoint_coplanar_trian
     assert axial(sheet, cube) == pytest.approx(600)
     assert axial(cube, sheet) == pytest.approx(600)
     assert axial(cube * 0.5 + 0.25, cube) == pytest.approx(750)
+    seam = cube.copy()
+    seam[0, 0, 0] += 1e-5
+    assert enclosed(np.full(3, 0.5), seam)
+    assert enclosed(np.full(3, 0.5), seam[:, ::-1])
+    assert not enclosed(np.full(3, 1.5), seam)
     # Contacts in every sweep direction, but none at the original placement.
-    separated = np.concatenate([cube + offset for offset in np.vstack([np.eye(3), -np.eye(3)]) * 1.5])
+    separated = np.concatenate(
+        [cube + offset for offset in np.vstack([np.eye(3), -np.eye(3)]) * 1.5]
+    )
     assert axial(separated, cube) == 0
+    # Only the second connected shell is enclosed, with no triangle crossing.
+    multi = np.concatenate([cube + 2, cube * 0.5 + 0.25])
+    assert axial(multi, cube) == pytest.approx(750)
+    assert axial(cube, multi) == pytest.approx(750)
     triangle = np.array([[[0, 0, 0], [1, 0, 0], [0, 1, 0]]], dtype=float)
     assert np.isneginf(intervals(triangle, triangle + [0.6, 0.6, 0], 2)).all()

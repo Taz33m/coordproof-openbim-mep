@@ -5,6 +5,7 @@ import { once } from 'node:events';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright-core';
 import { IfcAPI } from 'web-ifc';
+import { circleSegments, isSolidType } from '../../docs/app/placement.js';
 import { elbow, roundBend } from '../../docs/app/elbow.js';
 
 import { unzipSync, zipSync, strToU8 } from 'fflate';
@@ -17,6 +18,45 @@ const input = async (name) => ({
   name: name + '.ifc',
   mimeType: 'application/octet-stream',
   buffer: sample(name),
+});
+
+test('web-ifc preserves all four cardinal points on the circular duct profile', async () => {
+  const api = new IfcAPI();
+  await api.Init();
+  const text = sample('mechanical')
+    .toString()
+    .replace(/#1197=IFCRECTANGLEPROFILEDEF[^;]+;/, '#1197=IFCCIRCLEPROFILEDEF(.AREA.,$,$,100.);');
+  const model = api.OpenModel(Buffer.from(text), { CIRCLE_SEGMENTS: circleSegments });
+  try {
+    const { geometries } = api.GetFlatMesh(model, 1206);
+    const g = api.GetGeometry(model, geometries.get(0).geometryExpressID);
+    try {
+      const vertices = api.GetVertexArray(g.GetVertexData(), g.GetVertexDataSize());
+      const xy = new Set();
+      for (let i = 0; i < vertices.length; i += 6)
+        xy.add([Math.round(vertices[i] * 1000), Math.round(vertices[i + 1] * 1000)].join(','));
+      assert.equal(xy.size, 12);
+      for (const end of ['100000,0', '-100000,0', '0,100000', '0,-100000']) assert.ok(xy.has(end));
+    } finally {
+      g.delete();
+      geometries.delete();
+    }
+  } finally {
+    api.CloseModel(model);
+  }
+});
+
+test('solid representation types exclude unbounded and unclassified geometry', () => {
+  for (const type of [
+    'IfcRevolvedAreaSolid',
+    'IfcBooleanResult',
+    'IfcCsgSolid',
+    'IfcBlock',
+    'IfcAdvancedBrep',
+  ])
+    assert.equal(isSolidType(type), true, type);
+  for (const type of ['IfcConnectedFaceSet', 'IfcHalfSpaceSolid', 'IfcTriangulatedFaceSet', 'IfcUnknown'])
+    assert.equal(isSolidType(type), false, type);
 });
 
 function fittingModel(z) {

@@ -87,8 +87,8 @@ whole element pair into **Verify depth**.
   searches projected vertices and edge crossings in both triangle trees.
   It can measure a connected face set against a solid, two closed parts
   with inconclusive sections, or an IFC solid with tessellation seams.
-  Eligible representations include extrusions, faceted boundary models
-  and clipping results. An open sheet has no volume. Moving past the
+  [Eligible representations](../docs/app/placement.js) include swept solids,
+  boundary models, CSG primitives and boolean results. An open sheet has no volume. Moving past the
   last contact can overstate the move needed to clear a gap.
 - **Verify depth** keeps the pair visible when a hit has no reliable
   depth, including two open sheets, ambiguous contacts and exhausted
