@@ -398,7 +398,7 @@ function draw(reframe) {
     const card = node('div', null, 'names');
     card.append(
       node('small', (i ? 'B · ' : 'A · ') + (item?.type || 'Missing')),
-      node('strong', item?.name || (result.scope ? 'Absent from this scope' : 'Absent in this revision')),
+      node('strong', item?.name || 'No match in this revision'),
       node('code', selected.ids[i]),
     );
     card.title = item?.name || '';

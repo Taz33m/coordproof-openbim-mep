@@ -112,6 +112,8 @@ use the [CLI](../README.md#installable-cli).
 The app stops at 150 MiB per file, 320 MiB total, 30,000 entities returned
 for the selected class per file (including subtypes, before exclusions),
 60,000 placed meshes and 192 MiB of positions and indices per comparison.
+If a class has no shared IDs, the fallback identity scan applies the same
+30,000-entity limit to all IfcElement records per file before scanning.
 Per revision it stops above 25 million candidate element visits, one million mesh
 candidates, two million component probes or 20,000 pairs. The worker times
 out after two minutes. Browsers can run out of memory sooner. Split large

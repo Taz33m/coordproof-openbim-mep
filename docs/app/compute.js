@@ -117,19 +117,14 @@ function shareElement(before, after) {
   for (const [revision, file] of [before, after].entries()) {
     const model = openModel(file);
     try {
-      const elements = api.GetLineIDsWithType(model, IFCELEMENT, true);
-      try {
-        for (const index of elements) {
-          const type = api.GetNameFromTypeCode(api.GetLineType(model, index));
-          if (excluded.has(type) || type.startsWith('IfcOpening')) continue;
-          const line = api.GetLine(model, index);
-          if (!line.Representation) continue;
-          const id = idOf(line);
-          if (!revision) seen.add(id);
-          else if (seen.has(id)) return true;
-        }
-      } finally {
-        elements.delete();
+      for (const index of lineIds(model, IFCELEMENT, true)) {
+        const type = api.GetNameFromTypeCode(api.GetLineType(model, index));
+        if (excluded.has(type) || type.startsWith('IfcOpening')) continue;
+        const line = api.GetLine(model, index);
+        if (!line.Representation) continue;
+        const id = idOf(line);
+        if (!revision) seen.add(id);
+        else if (seen.has(id)) return true;
       }
     } finally {
       api.CloseModel(model);

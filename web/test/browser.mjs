@@ -212,6 +212,8 @@ test('local IFC comparison in Chrome', { timeout: 90000 }, async (t) => {
     assert.ok((await page.locator('.row').count()) > 0);
     assert.equal(await page.locator(added ? '.row:not(:has(.new))' : '.row:not(:has(.resolved))').count(), 0);
     assert.match(await page.textContent('#models div'), /empty scope/);
+    await page.click(added ? '#revision button:first-child' : '#revision button:last-child');
+    assert.match(await page.textContent('#pair'), /No match in this revision/);
   }
   assert.deepEqual(errors, []);
 });
