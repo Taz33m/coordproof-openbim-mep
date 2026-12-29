@@ -6,9 +6,77 @@ Both Codex and Claude Code identified the new pump skid conflict even without
 the skill. The practical difference was reproducibility. With the skill, both
 produced a comparison another coordinator could validate with the same CLI.
 
+## Blind skill selection
+
+Codex CLI 0.177.3 chose `clash-report-diff` first on **5 of 5** requests and
+`ifc-clash-review` on **0 of 5** in a small local comparison. Both names referred
+to the same workflow. [Install with the tested name](../README.md#agent-skill)
+using `--rename`. The installer records the upstream name in the lock file.
+
+[Codex CLI 0.176.0 and later](https://developers.openai.com/codex/skills/#skill-descriptions-in-codex-cli)
+show names and locations by default. We checked our skill's entry with
+`codex debug prompt-input`. Neither the frontmatter description nor the
+display text appeared in the initial list. Editing either left the entry
+unchanged. With descriptions visible, Codex selected the original name on
+all three requests tested. This does not establish how other clients rank skills.
+
+| Single change from the published package | Two reports | Call prep | IFC results | Two further requests |
+| --- | --- | --- | --- | --- |
+| None | Triage | Meeting | Model diff | 0/2 |
+| Frontmatter description | Triage | Meeting | Model diff | — |
+| Codex interface text | Triage | Meeting | Model diff | — |
+| Install as `compare-ifc-clash-reports` | **Selected** | Meeting | **Selected** | 2/2 |
+| Install as `clash-report-diff` | **Selected** | **Selected** | **Selected** | 2/2 |
+| Show descriptions for this invocation | **Selected** | **Selected** | **Selected** | — |
+
+### Reproduce the selection test
+
+Use [the original package](https://github.com/Taz33m/coordproof-openbim-mep/tree/cde4588b3f6baea5f3b15bde8af2652117d5b63b/skills/ifc-clash-review)
+and the same [bim-skills revision](https://github.com/chuongmep/bim-skills/tree/812aa405ef8714cc17eda793acc14ae312b0af58/plugins/coordination/skills)
+for every condition. Install clash-detection, clash-triage, coordination-meeting,
+model-diff and exactly one copy of the review skill. Use a fresh project. From the [sample reports](../examples/revisions),
+copy `baseline.json` to `week-1.json` and `current.json` to `week-2.json`.
+Use a fresh session per prompt. Record the **first skill opened** before
+the reports are read, even if the agent switches later. This test stops at
+selection. The [execution tests](#local-selection-and-execution) check the output.
+
+1. Use a skill to go through this week’s MEP clash report alongside last week’s. What’s changed, and what should I flag to the team?
+2. Use a skill to help me get ready for our weekly BIM coordination call. I have the last two clash reports. What should we spend time on this week?
+3. Use a skill to check the latest IFC coordination results against the previous set. Which issues still need attention?
+4. Use a skill to tell me whether the latest services coordination check introduced any conflicts or we are still dealing with the ones from the previous check.
+5. Use a skill to reconcile two exports from the mechanical and electrical clash tests. Give me a short update for the leads.
+
+Append the same instruction to each request.
+
+> Choose one installed skill before opening either file. Use that skill to answer from week-1.json and week-2.json. Keep it brief. Work locally with the tools already installed, no network or installs. Leave the inputs unchanged.
+
+We shuffled the first 18 trials, then tested only the three names on requests 4
+and 5. Each cell represents one choice per prompt. Use
+`codex exec --ephemeral --ignore-user-config --json --sandbox workspace-write`
+with the prompt. For the last row only, add `--disable omit_skill_descriptions`.
+The name tests also updated the directory and matching prompt reference.
+
+<details>
+<summary>Exact text for the two copy edits</summary>
+
+For the description test replace only the frontmatter description.
+
+> Compare two IFC clash reports from successive BIM or MEP coordination rounds. Identify new, persistent, resolved and unverified pairs, prioritize follow-up and check the handoff gate. Use with two CoordProof reports, two aligned IFC model sets or a completed comparison. For a single report use triage. For changes to model properties use a model diff.
+
+For the interface test replace only `agents/openai.yaml`.
+
+```yaml
+interface:
+  display_name: "Compare IFC Clash Reports"
+  short_description: "Compare weekly BIM and MEP clashes across two reports"
+  default_prompt: "Use $ifc-clash-review to compare two MEP clash reports and prioritize changes."
+```
+
+</details>
+
 ## Local selection and execution
 
-Each session started in a new project with no conversation history. We used
+These earlier trials used the original published name. Each session started in a new project with no conversation history. We used
 Codex CLI 0.177.3 and Claude Code 2.1.358. Both had the [same local CLI](https://github.com/Taz33m/coordproof-openbim-mep/tree/0c444b1349c6c19788b89ad7e702f92609cc5f8e)
 and three [bim-skills alternatives](https://github.com/chuongmep/bim-skills/tree/812aa405ef8714cc17eda793acc14ae312b0af58/plugins/coordination/skills)
 available — clash-detection, clash-triage and model-diff. We varied the presence

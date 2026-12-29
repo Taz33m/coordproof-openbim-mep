@@ -130,13 +130,21 @@ or the [plain-text documentation index](https://taz33m.github.io/coordproof-open
 
 ## Agent skill
 
-Install [ifc-clash-review](skills/ifc-clash-review/SKILL.md) in a project for
-Codex or Claude Code. The installer needs Node.js 22.20 or newer with npm.
-Pick the agent you use and start a fresh session.
+Give Codex or Claude Code two weeks of clash reports and ask what changed.
+Install the [published skill](skills/ifc-clash-review/SKILL.md) in your project
+with Node.js 22.20 or newer and npm.
 
 ```sh
-npx skills add Taz33m/coordproof-openbim-mep --skill ifc-clash-review
+npx skills@1.13.0 add Taz33m/coordproof-openbim-mep --skill ifc-clash-review --rename clash-report-diff
 ```
+
+Choose your agent and start a fresh session. The package stays published as
+`ifc-clash-review`. The local name `clash-report-diff` helps Codex select it
+when several BIM skills are installed. [See the blind comparison](benchmarks/agent-skill.md#blind-skill-selection).
+
+Already installed? Your existing copy still works. To switch names, check
+for local edits and remove the old project copy with
+`npx skills@1.13.0 remove ifc-clash-review` before installing above.
 
 Try this from a checkout with Python 3.11 or 3.12.
 
