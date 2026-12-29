@@ -5,7 +5,7 @@ import { once } from 'node:events';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright-core';
 import { IfcAPI } from 'web-ifc';
-import { circleSegments, isSolidType } from '../../docs/app/placement.js';
+import { axisPolylines, circleSegments, isSolidType } from '../../docs/app/placement.js';
 import { elbow, roundBend } from '../../docs/app/elbow.js';
 
 import { unzipSync, zipSync, strToU8 } from 'fflate';
@@ -32,11 +32,12 @@ test('web-ifc preserves all four cardinal points on the circular duct profile', 
     const g = api.GetGeometry(model, geometries.get(0).geometryExpressID);
     try {
       const vertices = api.GetVertexArray(g.GetVertexData(), g.GetVertexDataSize());
+      // Local profile coordinates are millimetres, before the placement transform.
+      const mm = (v) => Number(v.toFixed(3));
       const xy = new Set();
-      for (let i = 0; i < vertices.length; i += 6)
-        xy.add([Math.round(vertices[i] * 1000), Math.round(vertices[i + 1] * 1000)].join(','));
+      for (let i = 0; i < vertices.length; i += 6) xy.add([mm(vertices[i]), mm(vertices[i + 1])].join(','));
       assert.equal(xy.size, 12);
-      for (const end of ['100000,0', '-100000,0', '0,100000', '0,-100000']) assert.ok(xy.has(end));
+      for (const end of ['100,0', '-100,0', '0,100', '0,-100']) assert.ok(xy.has(end));
     } finally {
       g.delete();
       geometries.delete();
@@ -57,6 +58,31 @@ test('solid representation types exclude unbounded and unclassified geometry', (
     assert.equal(isSolidType(type), true, type);
   for (const type of ['IfcConnectedFaceSet', 'IfcHalfSpaceSolid', 'IfcTriangulatedFaceSet', 'IfcUnknown'])
     assert.equal(isSolidType(type), false, type);
+});
+
+test('only polylines used exclusively as axes are exempt from empty body warnings', async () => {
+  const api = new IfcAPI();
+  await api.Init();
+  for (const role of ['Axis', 'Body', 'both']) {
+    const refs = role === 'both' ? '#86003,#86004' : role === 'Axis' ? '#86003' : '#86004';
+    const text = sample('mechanical')
+      .toString()
+      .replace(
+        '#1205=IFCPRODUCTDEFINITIONSHAPE($,$,(#1204));',
+        `#86000=IFCCARTESIANPOINT((0.,0.));
+#86001=IFCCARTESIANPOINT((3600.,0.));
+#86002=IFCPOLYLINE((#86000,#86001));
+#86003=IFCSHAPEREPRESENTATION(#9,'Axis','Curve2D',(#86002));
+#86004=IFCSHAPEREPRESENTATION(#9,'Body','Curve2D',(#86002));
+#1205=IFCPRODUCTDEFINITIONSHAPE($,$,(${refs},#1204));`,
+      );
+    const model = api.OpenModel(Buffer.from(text));
+    try {
+      assert.deepEqual([...axisPolylines(api, model, 1206)], role === 'Axis' ? [86002] : []);
+    } finally {
+      api.CloseModel(model);
+    }
+  }
 });
 
 function fittingModel(z) {

@@ -2,7 +2,7 @@ import { IfcAPI, LogLevel, IFCELEMENT, IFCPROJECT, REF, IFCCONNECTEDFACESET } fr
 import { Box3 } from './vendor/geometry.js';
 import { changes, detect, validate } from './engine.js';
 
-import { circleSegments, definition, isSolidType, place } from './placement.js';
+import { axisPolylines, circleSegments, definition, isSolidType, place } from './placement.js';
 import { elbow, usesDegrees } from './elbow.js';
 
 const api = new IfcAPI();
@@ -215,12 +215,14 @@ function read(file, limits, filter, baseline) {
         const item = expected.get(mesh.expressID);
         if (!item) return;
         const old = previous.get(item.id);
+        let axes;
         for (let i = 0; i < mesh.geometries.size(); i++) {
           const placed = mesh.geometries.get(i);
           if (placed.geomType !== 0) continue;
           const part = partFrom(model, placed, limits, old?.parts[item.parts.length], cache, item.type);
           if (!part) {
-            emptyParts++;
+            axes ??= axisPolylines(api, model, mesh.expressID);
+            if (!axes.has(placed.geometryExpressID)) emptyParts++;
             continue;
           }
           triangles += part.geometry.indices.length / 3;

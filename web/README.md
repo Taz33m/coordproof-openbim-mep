@@ -88,8 +88,9 @@ whole element pair into **Verify depth**.
   It can measure a connected face set against a solid, two closed parts
   with inconclusive sections, or an IFC solid with tessellation seams.
   [Eligible representations](../docs/app/placement.js) include swept solids,
-  boundary models, CSG primitives and boolean results. An open sheet has no volume. Moving past the
-  last contact can overstate the move needed to clear a gap.
+  faceted and advanced BReps, CSG primitives and boolean results. An open
+  sheet has no volume. Moving past the last contact can overstate the move
+  needed to clear a gap.
 - **Verify depth** keeps the pair visible when a hit has no reliable
   depth, including two open sheets, ambiguous contacts and exhausted
   work limits. A dash means no hit. No clearance is inferred.

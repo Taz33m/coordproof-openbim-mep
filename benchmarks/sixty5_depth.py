@@ -56,11 +56,12 @@ def reports(folder, name):
     return matched
 
 
-def rebuild(model, ids, tree):
+def rebuild(model, ids, tree, *, reorient=False):
     """Use the Open CASCADE iterator. Keep mapped geometry local until placement."""
     elements = [model.by_guid(guid) for guid in sorted(ids)]
     settings = geom.settings()
     settings.set("mesher-linear-deflection", 0.00005)
+    settings.set("reorient-shells", reorient)
     iterator = geom.iterator(settings, model, 4, include=elements, geometry_library="opencascade")
     meshes = {}
     if iterator.initialize():
@@ -112,6 +113,15 @@ def intervals(a, b, axis):
     return np.array([-lower[possible].min(initial=np.inf), upper[possible].max(initial=-np.inf)])
 
 
+def closed_boundary(mesh):
+    """Require every oriented edge to cancel, including shared edges."""
+    _, indices = np.unique(mesh.reshape(-1, 3), axis=0, return_inverse=True)
+    heads = indices.reshape(-1).astype(np.int64)
+    tails = np.roll(heads.reshape(-1, 3), 1, axis=1).ravel()
+    size = len(heads)
+    return np.array_equal(np.sort(heads * size + tails), np.sort(tails * size + heads))
+
+
 def enclosed(point, mesh):
     """An oriented closed surface subtends a solid angle of ±4π inside."""
     vectors = mesh - point
@@ -120,9 +130,8 @@ def enclosed(point, mesh):
         return True
     x, y, z = (vectors / radii[:, :, None]).transpose(1, 0, 2)
     angle = 2 * np.arctan2((x * np.cross(y, z)).sum(1), 1 + (x * y + y * z + z * x).sum(1)).sum()
-    # Seams and duplicated edges perturb the sum on the structural slabs.
-    # Classify by the generalized winding number, with either orientation.
-    return abs(angle) > 2 * math.pi
+    # A winding number alone can assign an interior to an open sheet.
+    return abs(angle) > 2 * math.pi and closed_boundary(mesh)
 
 
 def any_enclosed(mesh, other, low, high):
@@ -194,7 +203,7 @@ def audit(folder, name, measurements):
     tree = geom.tree()
     models = [ifcopenshell.open(str(folder / f"{file}.ifc")) for file in (name, "str")]
     left, a = rebuild(models[0], {i for i, _ in measurements}, tree)
-    right, b = rebuild(models[1], {j for _, j in measurements}, tree)
+    right, b = rebuild(models[1], {j for _, j in measurements}, tree, reorient=True)
     hits = tree.clash_intersection_many(left, right, tolerance=0.000005, check_all=False)
     confirmed = {frozenset([hit.a.get_argument(0), hit.b.get_argument(0)]) for hit in hits}
     rows = []

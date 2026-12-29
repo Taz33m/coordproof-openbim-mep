@@ -36,6 +36,29 @@ export function isSolidType(name) {
   return solids.has(name);
 }
 
+// A wall axis is a layout reference. web-ifc may return its polyline as
+// a mesh with no triangles after cutting openings. Only exempt direct
+// Axis items and retain the warning if a body also uses the same item.
+export function axisPolylines(api, model, element) {
+  const representation = api.GetLine(model, element)?.Representation;
+  const shapes = representation && api.GetLine(model, representation.value);
+  const axes = new Set(),
+    other = new Set();
+  for (const ref of shapes?.Representations ?? []) {
+    const shape = ref && api.GetLine(model, ref.value);
+    if (!shape?.Items) return new Set();
+    const axis = shape.RepresentationIdentifier?.value === 'Axis';
+    for (const item of shape.Items) {
+      if (!item?.value) return new Set();
+      const { value } = item;
+      if (!axis) other.add(value);
+      else if (api.GetNameFromTypeCode(api.GetLineType(model, value)) === 'IfcPolyline') axes.add(value);
+    }
+  }
+  for (const id of other) axes.delete(id);
+  return axes;
+}
+
 // Keep one local mesh per distinct definition. Express IDs identify candidates
 // within a file, but geometry can differ after opening subtraction or re-export.
 function same(mesh, vertices, indices) {

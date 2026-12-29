@@ -141,19 +141,19 @@ thresholds.
 
 | Comparison | Input MiB | Median | Mesh MiB | New / resolved / persistent | At 10 mm | Unmeasured |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Sixty5 ventilation | 226.2 | 13.44 s | 33.0 | 1 / 1 / 3,212 | 3,205 | 0 |
-| Sixty5 electrical | 106.7 | 14.42 s | 29.0 | 0 / 0 / 10,330 | 9,191 | 0 |
-| West Riverside Hospital | 82.0 | 2.92 s | 30.0 | 0 / 0 / 82 | 72 | 0 |
-| Dental Clinic (partial) | 156.9 | 5.42 s | 23.4 | 0 / 0 / 719 | 683 | 0 |
+| Sixty5 ventilation | 226.2 | 11.36 s | 33.0 | 1 / 1 / 3,212 | 3,205 | 0 |
+| Sixty5 electrical | 106.7 | 11.86 s | 29.0 | 0 / 0 / 10,330 | 9,191 | 0 |
+| West Riverside Hospital | 82.0 | 2.34 s | 30.0 | 0 / 0 / 82 | 72 | 0 |
+| Dental Clinic (partial) | 156.9 | 4.84 s | 23.4 | 0 / 0 / 719 | 683 | 0 |
 
 **IfcFlowSegment × IfcBeam**
 
 | Comparison | Input MiB | Median | Mesh MiB | New / resolved / persistent | At 10 mm | Unmeasured |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Sixty5 ventilation | 226.2 | 2.39 s | 14.2 | 1 / 1 / 3 | 3 | 0 |
-| Sixty5 electrical | 106.7 | 1.42 s | 13.3 | 0 / 0 / 20 | 18 | 0 |
-| West Riverside Hospital | 82.0 | 2.08 s | 21.4 | 0 / 0 / 32 | 26 | 0 |
-| Dental Clinic (partial) | 156.9 | 3.95 s | 18.0 | 0 / 0 / 103 | 89 | 0 |
+| Sixty5 ventilation | 226.2 | 2.32 s | 14.2 | 1 / 1 / 3 | 3 | 0 |
+| Sixty5 electrical | 106.7 | 1.35 s | 13.3 | 0 / 0 / 20 | 18 | 0 |
+| West Riverside Hospital | 82.0 | 1.40 s | 21.4 | 0 / 0 / 32 | 26 | 0 |
+| Dental Clinic (partial) | 156.9 | 3.84 s | 18.0 | 0 / 0 / 103 | 89 | 0 |
 
 Headless Chrome 159 on an Apple M5 Pro, macOS arm64, using SwiftShader.
 Each median covers three fresh pages with the engine ready and network
@@ -173,6 +173,9 @@ electrical CLI pairs. Cable tray `2vM2qjVqT7t9C60xauaSSe` × beam
 `3BkEVBCnD0AgU7rjkPHeOO` stays in the JSON report under `ignored` at 0 mm.
 The all-class runs retain the same active pair IDs at 0.1 mm. At 10 mm,
 129 formerly unmeasured electrical pairs now fall within tolerance.
+The structural file contains 251 wall axis polylines alongside the wall
+bodies. The worker skips those reference lines when counting empty parts.
+Every represented wall still needs a mesh.
 
 **West Riverside Hospital.** The worker recovered 1,644 pipe fittings and
 five duct fittings from 41 round elbow definitions. In a separate check,
@@ -207,14 +210,15 @@ The [audit](sixty5_depth.py) pins the GlobalId pairs that lacked a depth in
 [a8ccd88](https://github.com/Taz33m/coordproof-openbim-mep/commit/a8ccd88043714d9c029417c6b0dff18b26a1e73d).
 It requires every pair to persist with the same positive depth in both
 revisions. IfcOpenShell 0.8.5 rebuilds geometry from the original IFC files
-with Open CASCADE at 0.05 mm linear deflection. Its clash tree independently
-checks intersection at 0.005 mm tolerance.
+with Open CASCADE at 0.05 mm linear deflection and reorients the structural
+shells. Its clash tree checks intersection at 0.005 mm tolerance.
 
 For a second depth calculation, the audit sweeps triangles along the three
 world axes using the continuous separating axis theorem. It takes the
 shortest move past the last contact in six directions for each part pair,
 then the largest part result. Only part pairs with a triangle contact or
-a vertex inside the other part qualify. No browser vertices enter that
+a vertex inside the other part qualify. Containment requires a closed
+boundary with matching opposite edges. No browser vertices enter the
 calculation.
 
 | Sixty5 | Intersections confirmed | Largest absolute difference | Same decision at both 0.1 and 10 mm |

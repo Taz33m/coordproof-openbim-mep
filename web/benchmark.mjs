@@ -161,6 +161,8 @@ try {
           continue;
         }
         assert.equal(unmeasured, unknown);
+        // The 251 structural wall axes are reference curves with no body triangles.
+        if (project === 'sixty5') assert.ok(models.every((m) => m.emptyParts === 0));
         const recovered = models.reduce((total, m) => total + m.recovered, 0);
         assert.equal(recovered, all && discipline === 'mech_ifc4' ? 1649 : 0);
         if (all) {

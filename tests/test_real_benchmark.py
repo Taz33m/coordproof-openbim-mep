@@ -136,9 +136,10 @@ def test_depth_reference_finds_edge_contacts_and_rejects_disjoint_coplanar_trian
     assert axial(cube * 0.5 + 0.25, cube) == pytest.approx(750)
     seam = cube.copy()
     seam[0, 0, 0] += 1e-5
-    assert enclosed(np.full(3, 0.5), seam)
-    assert enclosed(np.full(3, 0.5), seam[:, ::-1])
-    assert not enclosed(np.full(3, 1.5), seam)
+    assert not enclosed(np.full(3, 0.5), seam)
+    assert not enclosed(np.full(3, 0.5), cube[1:])
+    assert enclosed(np.full(3, 0.5), cube[:, ::-1])
+    assert not enclosed(np.full(3, 1.5), cube)
     # Contacts in every sweep direction, but none at the original placement.
     separated = np.concatenate(
         [cube + offset for offset in np.vstack([np.eye(3), -np.eye(3)]) * 1.5]
