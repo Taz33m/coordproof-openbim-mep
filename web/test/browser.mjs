@@ -175,7 +175,13 @@ test('local IFC comparison in Chrome', { timeout: 90000 }, async (t) => {
   }
   await visit();
   await page.selectOption('#inputs select', 'IfcFlowSegment');
-  for (const i of [0, 1]) await page.setInputFiles('#slot' + i + ' input', await input('mechanical'));
+  // Push STEP entities past the first read window without storing large test data.
+  const padded = await input('mechanical');
+  padded.buffer = Buffer.from(
+    padded.buffer.toString().replace('DATA;', 'DATA;\n' + '/* padding */\n'.repeat(310000)),
+  );
+  await page.setInputFiles('#slot0 input', await input('mechanical'));
+  await page.setInputFiles('#slot1 input', padded);
   await page.click('#run');
   await page.waitForSelector('#view canvas');
   assert.match(await page.textContent('#models div'), /IfcFlowSegment/);

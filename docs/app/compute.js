@@ -3,6 +3,7 @@ import { Box3, Matrix4, Vector3 } from './vendor/geometry.js';
 import { changes, detect, validate } from './engine.js';
 
 const api = new IfcAPI();
+const windowBytes = 4 * 1024 * 1024;
 const excluded = new Set([
   'IfcOpeningElement',
   'IfcOpeningStandardCase',
@@ -87,7 +88,7 @@ function fileSource(file) {
     if (offset >= end) return new Uint8Array();
     if (offset < start || end > start + bytes.length) {
       start = offset;
-      const chunk = file.slice(start, Math.max(end, start + 4 * 1024 * 1024));
+      const chunk = file.slice(start, Math.max(end, start + windowBytes));
       bytes = new Uint8Array(reader.readAsArrayBuffer(chunk));
     }
     return bytes.subarray(offset - start, end - start);
@@ -101,6 +102,7 @@ function read(file, limits, filter, baseline) {
   const model = api.OpenModelFromCallback(source, {
     COORDINATE_TO_ORIGIN: false,
     ALLOW_INCOMPATIBLE_SCHEMA_ALIASES: false,
+    TAPE_SIZE: windowBytes,
     MEMORY_LIMIT: 512 * 1024 * 1024,
   });
   if (model < 0) throw Error('Cannot open this IFC. Use an uncompressed IFC STEP export.');

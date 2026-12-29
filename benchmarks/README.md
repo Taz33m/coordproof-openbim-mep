@@ -140,7 +140,7 @@ Browser, WASM and GPU allocations are additional.
 
 | Flow segments × beams | Input MiB | Median | Mesh MiB | New | Resolved | Persistent |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Sixty5 ventilation, controlled edit | 226.2 | 1.84 s | 12.6 | 1 | 1 | 3 |
+| Sixty5 ventilation, controlled edit | 226.2 | 1.82 s | 12.6 | 1 | 1 | 3 |
 | Sixty5 electrical, replay | 106.7 | 1.32 s | 11.4 | 0 | 0 | 21 |
 | West Riverside Hospital mechanical, replay | 82.0 | 1.34 s | 19.3 | 0 | 0 | 31 |
 
@@ -153,8 +153,9 @@ reused to check stability. None of these are field-issued revision pairs.
 
 The electrical run includes all 20 CLI pairs plus cable tray
 `2vM2qjVqT7t9C60xauaSSe` × beam `3BkEVBCnD0AgU7rjkPHeOO`.
-The browser tests triangle overlap and containment. Check this extra
-candidate against the source before assigning it.
+The browser counts intersecting triangle surfaces. An independent Open
+CASCADE check of the two IfcOpenShell solids found zero distance and
+zero shared volume. This indicates contact without penetration.
 
 **Limits observed.** All three MEP files exceeded the former 50 MiB input
 limit. With all classes enabled, both Sixty5 cases hit the geometry budget.

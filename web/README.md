@@ -62,7 +62,8 @@ includes every pair.
 
 ## How comparison works
 
-1. [The worker](../docs/app/compute.js) reads STEP data on demand with web-ifc, expands
+1. [The worker](../docs/app/compute.js) reads STEP data on demand in 4 MiB
+   windows with web-ifc, expands
    placed triangles into metres and subtracts a single shared origin before
    storing float buffers. There is no map conversion or automatic registration.
    Openings, virtual elements and feature geometry are excluded. Elements with
