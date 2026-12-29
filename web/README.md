@@ -60,6 +60,9 @@ In review, changing the threshold reclassifies both revisions immediately
 using the measured depths. A pair going from 4 to 8 mm is **New** at 5 mm
 and **Persistent** at 2 mm. A change to **Resolved** can mean a remaining
 overlap now falls within tolerance. Both measurements remain visible.
+Open **Models and scope** to see how many active pairs have a depth
+at the current threshold. This includes estimates and counts all active
+pairs before search or status filters.
 
 [Depth calculation](../docs/app/depth.js) uses the shared metre frame and
 rounds to 0.01 mm before thresholding. It measures separation of colliding
@@ -71,7 +74,8 @@ whole element pair into **Verify depth**.
   and edge cross products for closed convex triangle meshes. Containment
   uses the distance to exit the enclosing solid.
 - **≈** indicates a section estimate. For non-convex parts, the worker casts
-  rays along each world axis, merges forbidden translation intervals across
+  rays along each world axis. It projects each triangle once per grid,
+  tests sample points inside its footprint, merges translation intervals across
   the sampled sections and takes the shortest axis exit. It uses cell
   midpoints for small axis-aligned grids. Otherwise a 7 × 7 grid gets
   denser only if the first pass is inconclusive. Refinement stops when two
@@ -80,13 +84,16 @@ whole element pair into **Verify depth**.
   Samples can miss local features or overstate oblique penetration.
 - **Surface ≈** estimates the shortest move past the last triangle contact
   in six axis directions. [Surface separation](../docs/app/surface.js)
-  uses projected vertices and edge crossings. It applies to a connected
-  face set against a closed solid or two closed parts with inconclusive
-  sections. It gives no volume for an open sheet and can overstate the
-  move needed to clear a gap. Confirm it before acting on a threshold.
-- **Verify depth** keeps the pair visible whenever a part cannot be measured,
-  including unsupported open geometry, parts above 2,048 triangles and
-  ambiguous contacts. A dash means no hit. No clearance is inferred.
+  searches projected vertices and edge crossings in both triangle trees.
+  It can measure a connected face set against a solid, two closed parts
+  with inconclusive sections, or an IFC solid with tessellation seams.
+  [Eligible representations](../docs/app/placement.js) include swept solids,
+  faceted and advanced BReps, CSG primitives and boolean results. An open
+  sheet has no volume. Moving past the last contact can overstate the move
+  needed to clear a gap.
+- **Verify depth** keeps the pair visible when a hit has no reliable
+  depth, including two open sheets, ambiguous contacts and exhausted
+  work limits. A dash means no hit. No clearance is inferred.
 
 ## Share issues
 
@@ -211,9 +218,12 @@ If a class has no shared IDs, the fallback identity scan applies the same
 Per revision it stops above 25 million candidate element visits, one million mesh
 candidates, two million component probes, 100 million projected vertices
 or 20,000 candidate clashes. Initial sections have four million samples
-per revision and refinements have another 500,000. Surface tests allow
-300,000 projected triangle pairs per part pair per axis and 150 million
-per revision. Unmeasured hits stay in the list with **Verify depth**.
+per revision and refinements have another 500,000. Each part can supply
+up to 131,072 intersections per axis per grid. Parts over 2,048
+triangles skip solid profiling and can use the surface estimate if the
+source representation qualifies. Surface traversal allows 300,000 node
+and triangle visits per part pair per axis and 150 million per revision.
+An interrupted search discards its partial estimate.
 The worker times out after two minutes. Browsers can run out of memory sooner.
 Split large projects into aligned zones.
 Only open trusted files. These budgets do not sandbox a hostile parser input.

@@ -5,6 +5,7 @@ import { once } from 'node:events';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright-core';
 import { IfcAPI } from 'web-ifc';
+import { axisPolylines, circleSegments, isSolidType } from '../../docs/app/placement.js';
 import { elbow, roundBend } from '../../docs/app/elbow.js';
 
 import { unzipSync, zipSync, strToU8 } from 'fflate';
@@ -17,6 +18,71 @@ const input = async (name) => ({
   name: name + '.ifc',
   mimeType: 'application/octet-stream',
   buffer: sample(name),
+});
+
+test('web-ifc preserves all four cardinal points on the circular duct profile', async () => {
+  const api = new IfcAPI();
+  await api.Init();
+  const text = sample('mechanical')
+    .toString()
+    .replace(/#1197=IFCRECTANGLEPROFILEDEF[^;]+;/, '#1197=IFCCIRCLEPROFILEDEF(.AREA.,$,$,100.);');
+  const model = api.OpenModel(Buffer.from(text), { CIRCLE_SEGMENTS: circleSegments });
+  try {
+    const { geometries } = api.GetFlatMesh(model, 1206);
+    const g = api.GetGeometry(model, geometries.get(0).geometryExpressID);
+    try {
+      const vertices = api.GetVertexArray(g.GetVertexData(), g.GetVertexDataSize());
+      // Local profile coordinates are millimetres, before the placement transform.
+      const mm = (v) => Number(v.toFixed(3));
+      const xy = new Set();
+      for (let i = 0; i < vertices.length; i += 6) xy.add([mm(vertices[i]), mm(vertices[i + 1])].join(','));
+      assert.equal(xy.size, 12);
+      for (const end of ['100,0', '-100,0', '0,100', '0,-100']) assert.ok(xy.has(end));
+    } finally {
+      g.delete();
+      geometries.delete();
+    }
+  } finally {
+    api.CloseModel(model);
+  }
+});
+
+test('solid representation types exclude unbounded and unclassified geometry', () => {
+  for (const type of [
+    'IfcRevolvedAreaSolid',
+    'IfcBooleanResult',
+    'IfcCsgSolid',
+    'IfcBlock',
+    'IfcAdvancedBrep',
+  ])
+    assert.equal(isSolidType(type), true, type);
+  for (const type of ['IfcConnectedFaceSet', 'IfcHalfSpaceSolid', 'IfcTriangulatedFaceSet', 'IfcUnknown'])
+    assert.equal(isSolidType(type), false, type);
+});
+
+test('only polylines used exclusively as axes are exempt from empty body warnings', async () => {
+  const api = new IfcAPI();
+  await api.Init();
+  for (const role of ['Axis', 'Body', 'both']) {
+    const refs = role === 'both' ? '#86003,#86004' : role === 'Axis' ? '#86003' : '#86004';
+    const text = sample('mechanical')
+      .toString()
+      .replace(
+        '#1205=IFCPRODUCTDEFINITIONSHAPE($,$,(#1204));',
+        `#86000=IFCCARTESIANPOINT((0.,0.));
+#86001=IFCCARTESIANPOINT((3600.,0.));
+#86002=IFCPOLYLINE((#86000,#86001));
+#86003=IFCSHAPEREPRESENTATION(#9,'Axis','Curve2D',(#86002));
+#86004=IFCSHAPEREPRESENTATION(#9,'Body','Curve2D',(#86002));
+#1205=IFCPRODUCTDEFINITIONSHAPE($,$,(${refs},#1204));`,
+      );
+    const model = api.OpenModel(Buffer.from(text));
+    try {
+      assert.deepEqual([...axisPolylines(api, model, 1206)], role === 'Axis' ? [86002] : []);
+    } finally {
+      api.CloseModel(model);
+    }
+  }
 });
 
 function fittingModel(z) {
@@ -125,8 +191,10 @@ test('local IFC comparison in Chrome', { timeout: 90000 }, async (t) => {
   await page.fill('#limit', '300');
   assert.equal(await page.textContent('#total'), '3');
   assert.equal(await page.textContent('#ignored'), '1 ignored');
+  assert.equal(await page.textContent('#coverage'), 'Depth available for 3 of 3 active pairs');
   await page.fill('#limit', '550');
   assert.equal(await page.textContent('#total'), '0');
+  assert.equal(await page.textContent('#coverage'), '');
   await page.fill('#limit', '0.1');
   assert.equal(await page.textContent('#total'), '4');
   const extension = await page

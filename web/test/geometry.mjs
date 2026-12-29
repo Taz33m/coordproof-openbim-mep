@@ -66,7 +66,9 @@ test('enclosed component counts even when a sibling is outside, in either triang
     const indices = new Uint32Array([...a.indices, ...b.indices.map((i) => i + a.positions.length / 3)]);
     const box = new Box3().setFromArray(positions);
     const compound = { id: 'multi', box, parts: [{ positions, indices, box }] };
-    assert.equal(detect([compound], [cube('shell', 0)]).size, 1);
+    const [hit] = detect([compound], [cube('shell', 0)]).values();
+    // A sample on a shared triangle diagonal must count the crossing once.
+    assert.deepEqual(hit.depth, { mm: 300, method: 'section' });
   }
 });
 
@@ -169,7 +171,7 @@ test('a face set within a solid uses surface separation without closing the shee
   const sheet = {
     id: 'sheet',
     box,
-    parts: [{ positions, box, indices: new Uint16Array([0, 1, 2]), surface: true }],
+    parts: [{ positions, box, indices: new Uint16Array([0, 1, 2]), kind: 'sheet' }],
   };
   const wall = cube('wall', 0);
   for (const [left, right] of [
@@ -190,22 +192,65 @@ test('surface separation includes projected edge crossings with no enclosed corn
   const sheet = {
     id: 'sheet',
     box,
-    parts: [{ positions, box, indices: new Uint16Array([0, 1, 2]), surface: true }],
+    parts: [{ positions, box, indices: new Uint16Array([0, 1, 2]), kind: 'sheet' }],
   };
   const [hit] = detect([sheet], [cube('wall', 0)]).values();
   assert.deepEqual(hit.depth, { mm: 600, method: 'surface' });
 });
 
-test('surface estimates require a closed partner and stay within work limits', () => {
+test('two open face sets stay unmeasured', () => {
   const sheet = cube('sheet', 0.2);
   const other = cube('other', 0);
   for (const part of [sheet.parts[0], other.parts[0]]) {
-    part.surface = true;
+    part.kind = 'sheet';
     part.indices = part.indices.slice(3);
   }
   const [hit] = detect([sheet], [other]).values();
   assert.deepEqual(hit.depth, { mm: null, method: 'unmeasured' });
-  const solid = cube('solid', 0).parts[0];
-  assert.equal(surfaceDepth(sheet.parts[0], solid, { facePairs: 150000000 }), null);
-  assert.equal(surfaceDepth({ ...sheet.parts[0], indices: new Uint16Array(2049 * 3) }, solid, {}), null);
+});
+
+test('a declared solid with an open seam can use the projected surface estimate', () => {
+  const part = cube('part', 0.75);
+  const wall = cube('wall', 0);
+  part.parts[0].kind = 'solid';
+  part.parts[0].indices = part.parts[0].indices.slice(3);
+  const [hit] = detect([part], [wall]).values();
+  assert.deepEqual(hit.depth, { mm: 250, method: 'surface' });
+  // The traversal must discard any partial result when its allowance runs out.
+  const budget = { surfaceVisits: 149999999 };
+  assert.equal(surfaceDepth(part.parts[0], wall.parts[0], budget), null);
+  assert.equal(budget.surfaceVisits, 150000000);
+  assert.equal(surfaceDepth(part.parts[0], wall.parts[0], budget), null);
+});
+
+test('dense projected faces give the same depth in either order', () => {
+  // A grid on the sloped plane z = x / 2 inside a unit cube.
+  const vertices = [],
+    faces = [];
+  const n = 36;
+  for (let i = 0; i <= n; i++) {
+    for (let j = 0; j <= n; j++) {
+      const x = 0.2 + (0.6 * i) / n;
+      vertices.push(x, 0.2 + (0.6 * j) / n, x / 2);
+      if (i && j) {
+        const k = i * (n + 1) + j;
+        faces.push(k - n - 2, k - n - 1, k, k - n - 2, k, k - 1);
+      }
+    }
+  }
+  const positions = new Float32Array(vertices);
+  const box = new Box3().setFromArray(positions);
+  const sheet = {
+    id: 'dense',
+    box,
+    parts: [{ positions, box, indices: new Uint16Array(faces), kind: 'sheet' }],
+  };
+  const wall = cube('wall', 0);
+  for (const [a, b] of [
+    [sheet, wall],
+    [wall, sheet],
+  ]) {
+    const [hit] = detect([a], [b]).values();
+    assert.deepEqual(hit.depth, { mm: 400, method: 'surface' });
+  }
 });

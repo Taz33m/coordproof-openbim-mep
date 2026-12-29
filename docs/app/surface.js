@@ -1,41 +1,42 @@
+import { Box3 } from './vendor/geometry.js';
+
 // A face set can be an open sheet: parity cannot tell us its interior.
 // For each of the six axial translations, find the last contact between
 // actual triangles. Report the shortest such move as a conservative estimate.
 // The last contact can exceed the first exit through a gap in a concave part.
-function triangles(part, other, u, v, w) {
-  const minU = other.box.min.getComponent(u),
-    maxU = other.box.max.getComponent(u);
-  const minV = other.box.min.getComponent(v),
-    maxV = other.box.max.getComponent(v);
-  const { positions: p, indices } = part,
-    faces = [];
-  for (let i = 0; i < indices.length; i += 3) {
-    const i0 = indices[i] * 3,
-      i1 = indices[i + 1] * 3,
-      i2 = indices[i + 2] * 3;
-    const minX = Math.min(p[i0 + u], p[i1 + u], p[i2 + u]),
-      maxX = Math.max(p[i0 + u], p[i1 + u], p[i2 + u]);
-    if (minX > maxU || maxX < minU) continue;
-    const minY = Math.min(p[i0 + v], p[i1 + v], p[i2 + v]),
-      maxY = Math.max(p[i0 + v], p[i1 + v], p[i2 + v]);
-    if (minY > maxV || maxY < minV) continue;
-    const points = [i0, i1, i2].map((k) => ({ x: p[k + u], y: p[k + v], z: p[k + w] }));
-    faces.push({ points, minX, maxX, minY, maxY });
-  }
-  return faces;
-}
+const axes = ['x', 'y', 'z'];
+const maxVisits = 150000000;
 
-function extent(left, right, k, budget) {
-  const a = triangles(left, right, (k + 1) % 3, (k + 2) % 3, k);
-  const b = triangles(right, left, (k + 1) % 3, (k + 2) % 3, k);
-  const pairs = a.length * b.length;
-  if (pairs > 300000 || pairs + budget.facePairs > 150000000) return null;
-  budget.facePairs += pairs;
+function extent(left, right, k, best, budget) {
+  const u = axes[(k + 1) % 3],
+    v = axes[(k + 2) % 3],
+    w = axes[k];
   let low = Infinity,
     high = -Infinity;
+  let remaining = Math.min(300000, maxVisits - budget.surfaceVisits);
+  const initial = remaining;
+  // A stopped traversal must never return its partial extrema as a depth.
+  function exhausted() {
+    return --remaining < 0;
+  }
   function include(d) {
     low = Math.min(low, d);
     high = Math.max(high, d);
+  }
+  function onEdge(points, start, end, sign) {
+    const dx = end.x - start.x,
+      dy = end.y - start.y;
+    for (const a of points) {
+      const x = a.x - start.x,
+        y = a.y - start.y;
+      if (x * dy !== y * dx) continue;
+      if (!dx && !dy) {
+        if (!x && !y) include(sign * (a.z - start.z));
+        continue;
+      }
+      const t = Math.abs(dx) > Math.abs(dy) ? x / dx : y / dy;
+      if (t >= 0 && t <= 1) include(sign * (a.z - start.z - t * (end.z - start.z)));
+    }
   }
   // Height difference is linear over a projected triangle intersection.
   // Its extrema are at projected vertices or crossings of projected edges.
@@ -45,7 +46,14 @@ function extent(left, right, k, budget) {
       vx = r.x - p.x,
       vy = r.y - p.y;
     const det = ux * vy - uy * vx;
-    if (!det) return;
+    if (!det) {
+      // Both projected faces may collapse to collinear edges. Endpoints
+      // on the opposite edge still contribute to the height extrema.
+      onEdge(points, p, q, sign);
+      onEdge(points, q, r, sign);
+      onEdge(points, r, p, sign);
+      return;
+    }
     for (const v of points) {
       const x = v.x - p.x,
         y = v.y - p.y;
@@ -54,19 +62,69 @@ function extent(left, right, k, budget) {
       if (s >= 0 && t >= 0 && s + t <= 1) include(sign * (v.z - p.z - s * (q.z - p.z) - t * (r.z - p.z)));
     }
   }
-  for (const p of a)
-    for (const q of b) {
-      if (p.minX > q.maxX || p.maxX < q.minX || p.minY > q.maxY || p.maxY < q.minY) continue;
-      vertices(p.points, q.points, 1);
-      vertices(q.points, p.points, -1);
+
+  // Descend the two existing BVHs in projection. A node cannot change
+  // either extreme if its entire height range lies inside the known one.
+  const p = [{}, {}, {}],
+    q = [{}, {}, {}];
+  const a = new Box3(),
+    b = new Box3();
+  function bounds(box, tri) {
+    return box.makeEmpty().expandByPoint(tri.a).expandByPoint(tri.b).expandByPoint(tri.c);
+  }
+  function project(points, tri) {
+    projectPoint(points[0], tri.a);
+    projectPoint(points[1], tri.b);
+    projectPoint(points[2], tri.c);
+  }
+  function projectPoint(point, vertex) {
+    point.x = vertex[u];
+    point.y = vertex[v];
+    point.z = vertex[w];
+  }
+  function needed(l, r) {
+    return (
+      l.min[u] <= r.max[u] &&
+      r.min[u] <= l.max[u] &&
+      l.min[v] <= r.max[v] &&
+      r.min[v] <= l.max[v] &&
+      ((low > -best && l.min[w] - r.max[w] < low) || (high < best && l.max[w] - r.min[w] > high))
+    );
+  }
+  // A long diagonal slab triangle can cover the whole fitting in its
+  // bounding box. Test the projected edge normals before descending.
+  function overlaps(box) {
+    for (let i = 0; i < 3; i++) {
+      const start = p[i],
+        end = p[(i + 1) % 3],
+        third = p[(i + 2) % 3];
+      const nx = end.y - start.y,
+        ny = start.x - end.x;
+      const side = nx * (third.x - start.x) + ny * (third.y - start.y);
+      const lo =
+        nx * ((nx < 0 ? box.max : box.min)[u] - start.x) + ny * ((ny < 0 ? box.max : box.min)[v] - start.y);
+      const hi =
+        nx * ((nx < 0 ? box.min : box.max)[u] - start.x) + ny * ((ny < 0 ? box.min : box.max)[v] - start.y);
+      if ((side <= 0 && lo > 1e-12) || (side >= 0 && hi < -1e-12)) return false;
+    }
+    return true;
+  }
+  const inner = {
+    intersectsBounds: (box) => !exhausted() && needed(a, box) && overlaps(box),
+    intersectsTriangle(tri) {
+      if (exhausted()) return true;
+      if (!needed(a, bounds(b, tri))) return false;
+      project(q, tri);
+      vertices(p, q, 1);
+      vertices(q, p, -1);
       for (let i = 0; i < 3; i++) {
-        const start = p.points[i],
-          end = p.points[(i + 1) % 3];
+        const start = p[i],
+          end = p[(i + 1) % 3];
         const ux = end.x - start.x,
           uy = end.y - start.y;
         for (let j = 0; j < 3; j++) {
-          const from = q.points[j],
-            to = q.points[(j + 1) % 3];
+          const from = q[j],
+            to = q[(j + 1) % 3];
           const vx = to.x - from.x,
             vy = to.y - from.y;
           const det = ux * vy - uy * vx;
@@ -79,16 +137,35 @@ function extent(left, right, k, budget) {
             include(start.z + s * (end.z - start.z) - from.z - t * (to.z - from.z));
         }
       }
-    }
+
+      return low <= -best && high >= best;
+    },
+  };
+  left.tree.shapecast({
+    intersectsBounds: (box) => !exhausted() && needed(box, right.box),
+    intersectsTriangle(tri) {
+      if (exhausted()) return true;
+      if (!needed(bounds(a, tri), right.box)) return false;
+      project(p, tri);
+      return overlaps(right.box) && right.tree.shapecast(inner);
+    },
+  });
+  budget.surfaceVisits += initial - Math.max(remaining, 0);
+  if (remaining < 0) return null;
   return Math.min(-low, high);
 }
 
 export function surfaceDepth(left, right, budget) {
-  if (left.indices.length > 3 * 2048 || right.indices.length > 3 * 2048) return null;
-  budget.facePairs ??= 0;
+  budget.surfaceVisits ??= 0;
+  if (!left.tree || !right.tree || budget.surfaceVisits >= maxVisits) return null;
+  if (left.indices.length > right.indices.length) [left, right] = [right, left];
+  // Start with the shortest box exit. Bounds only order the search.
+  const span = axes.map((k) =>
+    Math.min(left.box.max[k] - right.box.min[k], right.box.max[k] - left.box.min[k]),
+  );
   let distance = Infinity;
-  for (let k = 0; k < 3; k++) {
-    const d = extent(left, right, k, budget);
+  for (const k of [0, 1, 2].sort((a, b) => span[a] - span[b])) {
+    const d = extent(left, right, k, distance, budget);
     if (!(d > 0.000005)) return null;
     distance = Math.min(distance, d);
   }

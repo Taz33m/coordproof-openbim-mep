@@ -327,6 +327,9 @@ function review(data) {
     data.bytes < MiB ? Math.ceil(data.bytes / 1024) + ' KiB' : (data.bytes / MiB).toFixed(1) + ' MiB';
   const count = data.models.reduce((sum, m) => sum + m.items.length, 0);
   scope.append(node('p', count.toLocaleString() + ' elements · ' + size + ' mesh buffers'));
+  const coverage = node('p', '');
+  coverage.id = 'coverage';
+  scope.append(coverage);
   for (const model of data.models)
     if (model.recovered)
       scope.append(
@@ -391,6 +394,16 @@ function reclassify() {
   }
   for (const button of $('.filters').children)
     button.querySelector('b').textContent = counts[button.dataset.status];
+  const coverage = $('#coverage');
+  coverage.hidden = !counts.all;
+  coverage.textContent = counts.all
+    ? 'Depth available for ' +
+      (counts.all - uncertain).toLocaleString() +
+      ' of ' +
+      counts.all.toLocaleString() +
+      ' active ' +
+      (counts.all === 1 ? 'pair' : 'pairs')
+    : '';
   $('#total').textContent = counts.all;
   $('#counts').textContent =
     'Baseline ' + (counts.persistent + counts.resolved) + ' → Current ' + (counts.persistent + counts.new);

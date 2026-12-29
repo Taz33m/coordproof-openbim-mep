@@ -8,8 +8,8 @@ import { detect } from '../../docs/app/engine.js';
 test('mapped elbows share buffers without sharing moved geometry or writable BVH indices', () => {
   const limits = { bytes: 0 };
   const { vertices, indices } = roundBend(10, 5, Math.PI / 2);
-  const geometry = definition(limits, vertices, indices, false);
-  const copy = definition(limits, vertices, indices, false, geometry);
+  const geometry = definition(limits, vertices, indices, null);
+  const copy = definition(limits, vertices, indices, null, geometry);
   assert.equal(copy, geometry);
   const at = (x) => new Matrix4().makeTranslation(x, 0, 0).elements;
   const a = place(limits, geometry, at(1e6));
@@ -33,7 +33,7 @@ test('mapped elbows share buffers without sharing moved geometry or writable BVH
   assert.equal(hits.size, 1);
   assert.deepEqual(geometry.indices, indices);
   vertices[0] += 1;
-  assert.notEqual(definition(limits, vertices, indices, false, geometry), geometry);
+  assert.notEqual(definition(limits, vertices, indices, null, geometry), geometry);
 });
 
 test('round bend has a watertight wall, both port centres and consistent winding', () => {
@@ -57,9 +57,9 @@ test('round bend has a watertight wall, both port centres and consistent winding
 test('definition sharing respects geometry kind, transforms and the memory limit', () => {
   const limits = { bytes: 0 };
   const { vertices, indices } = roundBend(10, 5, Math.PI / 4);
-  const mesh = definition(limits, vertices, indices, false);
-  const sheet = definition(limits, vertices, indices, true, mesh);
-  const rebuilt = definition(limits, vertices, indices, false, mesh, sheet, true);
+  const mesh = definition(limits, vertices, indices, null);
+  const sheet = definition(limits, vertices, indices, 'sheet', mesh);
+  const rebuilt = definition(limits, vertices, indices, null, mesh, sheet, true);
   assert.notEqual(mesh, sheet);
   assert.notEqual(mesh, rebuilt);
   assert.equal(mesh.recovered, false);
@@ -76,7 +76,7 @@ test('oversized meshes bypass the cache without evicting resident placements', (
   const limits = { bytes: 0 };
   const bend = (angle, x) => {
     const { vertices, indices } = roundBend(10, 5, angle);
-    const mesh = definition(limits, vertices, indices, false);
+    const mesh = definition(limits, vertices, indices, null);
     return place(limits, mesh, new Matrix4().makeTranslation(x, 0, 0).elements);
   };
   const small = bend(Math.PI / 4, 0),

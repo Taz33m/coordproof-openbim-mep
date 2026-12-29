@@ -2,7 +2,7 @@ import { IfcAPI, LogLevel, IFCELEMENT, IFCPROJECT, REF, IFCCONNECTEDFACESET } fr
 import { Box3 } from './vendor/geometry.js';
 import { changes, detect, validate } from './engine.js';
 
-import { definition, place } from './placement.js';
+import { axisPolylines, circleSegments, definition, isSolidType, place } from './placement.js';
 import { elbow, usesDegrees } from './elbow.js';
 
 const api = new IfcAPI();
@@ -30,6 +30,8 @@ function equal(a, b) {
   return true;
 }
 
+// Preserve the IFC representation kind even when a tessellation has seam
+// edges that prevent a watertight solid test. Never infer a solid from a box.
 function partFrom(model, placed, limits, previous, cache, type) {
   const id = placed.geometryExpressID,
     g = api.GetGeometry(model, id);
@@ -48,8 +50,14 @@ function partFrom(model, placed, limits, previous, cache, type) {
       vertices = bend.vertices;
       raw = bend.indices;
     }
-    const surface = api.GetLineType(model, id) === IFCCONNECTEDFACESET;
-    const mesh = definition(limits, vertices, raw, surface, known, previous?.geometry, recovered);
+    const source = api.GetLineType(model, id);
+    const kind =
+      source === IFCCONNECTEDFACESET
+        ? 'sheet'
+        : isSolidType(api.GetNameFromTypeCode(source))
+          ? 'solid'
+          : null;
+    const mesh = definition(limits, vertices, raw, kind, known, previous?.geometry, recovered);
     cache.meshes.set(id, mesh);
     return place(limits, mesh, placed.flatTransformation, previous);
   } finally {
@@ -92,6 +100,7 @@ function openModel(file, integrity) {
     throw Error('Expected an IFC STEP file. Unzip compressed models first.');
   const model = api.OpenModelFromCallback(source, {
     COORDINATE_TO_ORIGIN: false,
+    CIRCLE_SEGMENTS: circleSegments,
     ALLOW_INCOMPATIBLE_SCHEMA_ALIASES: false,
     TAPE_SIZE: windowBytes,
     MEMORY_LIMIT: 512 * 1024 * 1024,
@@ -206,12 +215,14 @@ function read(file, limits, filter, baseline) {
         const item = expected.get(mesh.expressID);
         if (!item) return;
         const old = previous.get(item.id);
+        let axes;
         for (let i = 0; i < mesh.geometries.size(); i++) {
           const placed = mesh.geometries.get(i);
           if (placed.geomType !== 0) continue;
           const part = partFrom(model, placed, limits, old?.parts[item.parts.length], cache, item.type);
           if (!part) {
-            emptyParts++;
+            axes ??= axisPolylines(api, model, mesh.expressID);
+            if (!axes.has(placed.geometryExpressID)) emptyParts++;
             continue;
           }
           triangles += part.geometry.indices.length / 3;
