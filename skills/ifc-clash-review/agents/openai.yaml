@@ -1,0 +1,4 @@
+interface:
+  display_name: "IFC Clash Review"
+  short_description: "Compare IFC clash revisions and flag new issues"
+  default_prompt: "Use $ifc-clash-review to compare my IFC clash reports and flag new and uncertain pairs."

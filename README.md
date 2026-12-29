@@ -24,7 +24,7 @@ in BIM and MEP coordination. Review new, resolved, persistent and unverified pai
 in 3D. **IFC files stay in your browser.** Import and export BCF 3.0 issues,
 or run the Python CLI with IfcOpenShell to check clearances and flag new clashes in CI.
 
-[Quick start](#quick-start) · [Self-host](#self-host) · [Offline example](#compare-reports-without-installing) · [CLI](#installable-cli) · [Evidence packages](#build-and-verify-a-delivery) · [Documentation](#documentation) · [Contribute](#contributing)
+[Quick start](#quick-start) · [Self-host](#self-host) · [Offline example](#compare-reports-without-installing) · [Agent skill](#agent-skill) · [CLI](#installable-cli) · [Evidence packages](#build-and-verify-a-delivery) · [Documentation](#documentation) · [Contribute](#contributing)
 
 ## Quick start
 
@@ -127,6 +127,29 @@ The review prints a JSON summary. Both reports contain three clashes, but one is
 Use the current branch for `coordproof review`. The v1.1.0 release includes
 `compare` and predates `review`. See the [source map and tests](AGENTS.md)
 or the [plain-text documentation index](https://taz33m.github.io/coordproof-openbim-mep/llms.txt).
+
+## Agent skill
+
+Install [ifc-clash-review](skills/ifc-clash-review/SKILL.md) in a project for
+Codex or Claude Code. Pick the agent you use and start a fresh session.
+
+```sh
+npx skills add Taz33m/coordproof-openbim-mep --skill ifc-clash-review
+```
+
+Try this from a checkout with Python 3.11 or 3.12.
+
+> Both MEP reports have three clashes. Compare `examples/revisions/baseline.json`
+> and `examples/revisions/current.json` locally. Which equipment needs attention
+> first? Save the comparison and run the no-new-clashes check.
+
+The new pair is **pump skid × utility service**. The gate returns **1**. The skill
+uses the [local CLI](#installable-cli) or a source checkout. JSON review works
+offline with the standard library. Raw IFC checks require IfcOpenShell.
+Keep confidential models and reports in an approved environment. An agent
+may send context and tool outputs to its model provider.
+
+[See the agent trials and tool comparison](benchmarks/agent-skill.md).
 
 ## Installable CLI
 
