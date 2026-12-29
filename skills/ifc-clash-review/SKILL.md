@@ -30,10 +30,11 @@ checks. Keep each CLI call separate from file inspection and setup so its
 permissions and exit status are clear. If execution is denied, respect the
 restriction. Label any manual assessment preliminary and the gate **not run**.
 
-If the CLI is missing, select a Python 3.11 or 3.12 executable as `$py`
-and a trusted checkout as `$root`. Substitute
+If the CLI is missing or lacks `review` (including v1.1.0), select a
+Python 3.11 or 3.12 executable as `$py` and a trusted checkout as `$root`.
+For JSON commands, including the help check, substitute
 `PYTHONPATH="$root/src" "$py" -m coordproof` for `coordproof`.
-JSON needs only the standard library. The v1.1.0 release lacks `review`.
+JSON needs only the standard library.
 
 If there is no checkout and fetching public code is permitted, use this tested
 revision in a fresh directory. Otherwise ask for a local checkout.
