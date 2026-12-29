@@ -1,5 +1,8 @@
 import io
 import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -147,3 +150,35 @@ def test_review_has_its_own_read_limit(tmp_path, browser, monkeypatch):
     assert gate(tmp_path, browser)[0] == 0
     monkeypatch.setattr(review, "MAX_REVIEW_BYTES", 10)
     assert gate(tmp_path, browser)[:2] == (2, None)
+
+
+def test_checkout_example_without_installed_packages(tmp_path):
+    """Keep the README example runnable with only Python and the checkout."""
+
+    def run(*args):
+        return subprocess.run(
+            [sys.executable, "-S", "-m", "coordproof", *args],
+            cwd=SAMPLE.parents[1],
+            env={**os.environ, "PYTHONPATH": "src"},
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout
+
+    report = tmp_path / "changes.json"
+    run(
+        "compare",
+        "examples/revisions/baseline.json",
+        "examples/revisions/current.json",
+        "-o",
+        report,
+    )
+    assert json.loads(run("review", report)) == {
+        "approved": 0,
+        "engine": "cli",
+        "new": 1,
+        "partial": False,
+        "persistent": 2,
+        "resolved": 1,
+        "unverified": 0,
+    }

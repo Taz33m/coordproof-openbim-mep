@@ -1,0 +1,19 @@
+# CoordProof
+
+> Open-source IFC clash detection and revision comparison for BIM and MEP coordination. Review IFC models locally in a browser or automate checks with a Python CLI.
+
+Use aligned IFC STEP exports with stable project and element GlobalIds. The browser handles one model or up to four disciplines and exchanges BCF 3.0 issues. The CLI uses IfcOpenShell for two-model checks, including clearance. The engines can produce different results.
+
+## Start here
+
+- [GitHub repository](https://github.com/Taz33m/coordproof-openbim-mep) — Source and Apache-2.0 license
+- [Quick start](https://raw.githubusercontent.com/Taz33m/coordproof-openbim-mep/main/README.md) — Browser, CLI, CI exit codes and self-hosting
+- [Sample IFCs](https://taz33m.github.io/coordproof-openbim-mep/app/?sample) — Three clashes in each revision, one new, two persistent and one resolved
+- [Repository instructions](https://raw.githubusercontent.com/Taz33m/coordproof-openbim-mep/main/AGENTS.md) — Offline JSON example, source map and test commands
+
+## Workflows and limits
+
+- [Browser guide](https://raw.githubusercontent.com/Taz33m/coordproof-openbim-mep/main/web/README.md) — Class filters, penetration estimates, local approvals, unverified pairs and BCF exchange
+- [Compare clash reports](https://raw.githubusercontent.com/Taz33m/coordproof-openbim-mep/main/examples/revisions/README.md) — Ordered pair matching, inputs and expected changes
+- [Benchmarks](https://raw.githubusercontent.com/Taz33m/coordproof-openbim-mep/main/benchmarks/README.md) — Real IFC revisions, controlled tests and independent geometry checks
+- [Releases](https://github.com/Taz33m/coordproof-openbim-mep/releases) — Published CLI packages can lag the default branch
