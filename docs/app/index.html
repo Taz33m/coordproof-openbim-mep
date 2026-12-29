@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="theme-color" content="#101113" />
+    <title>Compare IFC revisions in 3D · CoordProof</title>
+    <link rel="icon" href="../assets/mark.svg" />
+    <link rel="stylesheet" href="app.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="../"><img src="../assets/mark.svg" width="29" height="32" alt="" />CoordProof</a>
+      <span class="label">Clash review</span>
+      <span class="privacy"
+        ><svg viewBox="0 0 24 24">
+          <rect x="5" y="10" width="14" height="11" rx="2" />
+          <path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" /></svg
+        >Local only</span
+      >
+      <button id="help">Guide</button>
+      <button id="reset" hidden>New comparison</button>
+    </header>
+    <main>
+      <section id="setup">
+        <div class="intro">
+          <div class="kicker">01 / Model input</div>
+          <h1>Compare IFC<br />revisions<span>.</span></h1>
+          <p>Find new, resolved and persistent clashes in 3D. Your files stay in this tab.</p>
+          <div class="switch" id="mode" role="group" aria-label="Comparison mode">
+            <button aria-pressed="true">One model</button
+            ><button aria-pressed="false">Two disciplines</button>
+          </div>
+          <p id="scope">Check elements within each revision of one model.</p>
+          <div id="inputs"></div>
+          <button id="run" class="primary" disabled>Compare in 3D <span>↗</span></button>
+          <p class="fine">IFC STEP · 50 MiB per file · 120 MiB total</p>
+          <noscript>Enable JavaScript to run the local geometry engine.</noscript>
+          <p id="notice" role="alert"></p>
+        </div>
+        <div class="example">
+          <div class="kicker">Example / Mechanical × Electrical</div>
+          <img
+            src="../assets/room.png"
+            alt="Illustration of a mechanical room with an orange service cabinet."
+          />
+          <h2>Three clashes in both revisions.</h2>
+          <p>Move one cabinet. Find the new clash.</p>
+          <button id="sample">Explore sample IFCs <span>→</span></button>
+        </div>
+      </section>
+      <section id="busy" hidden>
+        <span class="spinner"></span>
+        <h2>Comparing locally</h2>
+        <p id="progress" role="status"></p>
+        <button id="cancel">Cancel</button>
+      </section>
+      <section id="review" hidden>
+        <aside>
+          <div class="summary">
+            <div class="kicker" id="source"></div>
+            <h1>Clashes <span id="total"></span></h1>
+            <p id="counts"></p>
+            <details id="models">
+              <summary>Models and scope</summary>
+              <div></div>
+            </details>
+            <div class="filters" role="group" aria-label="Clash status"></div>
+            <input
+              type="search"
+              aria-label="Search pairs"
+              placeholder="Search names, classes or IDs"
+              id="search"
+            />
+          </div>
+          <div id="list" aria-live="polite"></div>
+          <div class="foot">
+            <div id="pages">
+              <button id="prev" aria-label="Previous page">←</button><span></span
+              ><button id="next" aria-label="Next page">→</button>
+            </div>
+            <button id="save">Export all JSON ↓</button>
+          </div>
+        </aside>
+        <div class="stage">
+          <div class="toolbar">
+            <div class="switch" id="revision" role="group" aria-label="Displayed revision">
+              <button>Baseline</button><button>Current</button>
+            </div>
+            <div class="tools">
+              <button id="isolate" aria-pressed="false">Isolate</button><button id="fit">Fit pair</button
+              ><button id="all">Fit model</button>
+            </div>
+          </div>
+          <div id="view">
+            <p id="graphics" hidden>3D needs WebGL 2. The pair list and JSON export remain available.</p>
+          </div>
+          <div class="readout">
+            <div class="selection">
+              <strong id="state"></strong><span>Drag to orbit · Scroll to zoom · Right-drag to pan</span>
+            </div>
+            <div id="pair"></div>
+            <p id="advice"></p>
+          </div>
+        </div>
+      </section>
+    </main>
+    <dialog aria-labelledby="guide">
+      <form method="dialog"><button>Close ×</button></form>
+      <h2 id="guide">Review guide</h2>
+      <h3>Choose a scope</h3>
+      <p>
+        One model checks for overlaps within each export. Two disciplines checks A against B only. A and B
+        need different project IDs. Supply both baseline files. If a discipline stayed unchanged, leave its
+        current slot empty. Add at least one current file.
+      </p>
+      <h3>Keep the same reference frame</h3>
+      <p>
+        Use aligned exports with stable project and element GlobalIds. No automatic registration or map
+        conversion is performed. Check the overall model before relying on an empty result.
+      </p>
+      <h3>Read the changes</h3>
+      <p>
+        New pairs occur only in Current. Resolved pairs occur only in Baseline. Deletion and ID changes can
+        look like fixes. Persistent pairs occur in both and can move. Switch revisions to inspect the same
+        IDs.
+      </p>
+      <h3>What gets checked</h3>
+      <p>
+        Physical element triangle meshes, excluding openings, virtual elements and feature geometry. A pair
+        needs over 0.1 mm of bounding overlap on each world axis and intersecting surfaces or a containment
+        test. Touching, open or disconnected meshes and intentional connections can give misleading results.
+        No penetration depth or clearance check.
+      </p>
+      <p>
+        Use this preview for triage. Confirm findings with your coordination tool. The sample uses the
+        narrower CLI example scope shown under Models and scope.
+      </p>
+      <h3>Local files</h3>
+      <p>
+        The browser loads app resources and, on request, sample IFCs from this site. Your files stay in
+        memory. Exported JSON includes model names, IDs and results. Only open trusted files.
+      </p>
+      <a
+        href="https://github.com/Taz33m/coordproof-openbim-mep/tree/main/web"
+        target="_blank"
+        rel="noopener noreferrer"
+        >Technical details and licenses ↗</a
+      >
+    </dialog>
+  </body>
+</html>

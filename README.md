@@ -1,10 +1,13 @@
-<a href="https://taz33m.github.io/coordproof-openbim-mep/"><img width="100%" src="docs/assets/cover.png" alt="CoordProof — Catch new IFC clashes. A service cabinet overlaps the pump skid in an illustrated mechanical room."></a>
+<p align="center"><a href="https://taz33m.github.io/coordproof-openbim-mep/app/"><img src="docs/assets/mark.svg" width="69" height="76" alt=""></a></p>
+<h1 align="center">CoordProof</h1>
+<p align="center"><strong>Find the IFC clashes a model update introduced, even when the total stays the same.</strong></p>
 
 <p align="center">
-  <a href="https://taz33m.github.io/coordproof-openbim-mep/"><strong>Explore the 3D demo</strong></a>　·　
-  <a href="https://taz33m.github.io/coordproof-openbim-mep/film.html">Watch the film (22s)</a>　·　
-  <a href="https://taz33m.github.io/coordproof-openbim-mep/revision-review.html#new">Open the review</a>　·　
-  <a href="https://github.com/Taz33m/coordproof-openbim-mep/releases/tag/v1.1.0">Download v1.1.0</a>
+  <a href="https://taz33m.github.io/coordproof-openbim-mep/app/"><strong>Open the app ↗</strong></a> ·
+  <a href="https://taz33m.github.io/coordproof-openbim-mep/app/?sample">Try sample IFCs</a> ·
+  <a href="https://taz33m.github.io/coordproof-openbim-mep/film.html">Watch the film</a> ·
+  <a href="web/README.md">Browser guide</a> ·
+  <a href="https://github.com/Taz33m/coordproof-openbim-mep/releases/latest">Releases</a>
 </p>
 
 <p align="center">
@@ -14,38 +17,66 @@
   <a href="LICENSE"><img alt="Apache 2.0" src="https://img.shields.io/badge/License-Apache_2.0-444951"></a>
 </p>
 
-# CoordProof
+[![CoordProof comparing mechanical and electrical revisions. The new clash between the blue pump skid and the orange cabinet is selected in 3D.](docs/assets/workspace.png)](https://taz33m.github.io/coordproof-openbim-mep/app/?sample)
 
-Find the MEP conflicts introduced by a model update, even when the total stays the same.
-Run the same clash test on two revisions, compare the results by IFC GlobalId,
-and send the team a single searchable HTML file. The models stay on your machine.
+CoordProof is an open-source clash reviewer for BIM and MEP teams. Drop in IFC
+revisions, inspect changed pairs in 3D, and export the results. **Your IFC
+files stay in the browser.** The Python CLI runs repeatable checks, generates
+shareable offline reports and can fail a build on new clashes.
 
-## Compare two revisions
+[Quick start](#quick-start) · [Self-host](#self-host) · [CLI](#installable-cli) · [Evidence packages](#build-and-verify-a-delivery) · [Documentation](#documentation) · [Contribute](#contributing)
 
-**Three clashes before. Three after.** Moving the electrical cabinet cleared
-the air handler and put it in the way of the pump skid. The total hides the change.
+## Quick start
 
-| Mechanical element | Electrical element | Baseline | Current | Review |
-| --- | --- | :---: | :---: | --- |
-| Pump skid | Service cabinet | — | Clash | [**New** ↗](https://taz33m.github.io/coordproof-openbim-mep/revision-review.html#new) |
-| Pump skid | Switchboard | Clash | Clash | [Persistent ↗](https://taz33m.github.io/coordproof-openbim-mep/revision-review.html#persistent) |
-| Air handler | Switchboard | Clash | Clash | [Persistent ↗](https://taz33m.github.io/coordproof-openbim-mep/revision-review.html#persistent) |
-| Air handler | Service cabinet | Clash | — | [Resolved ↗](https://taz33m.github.io/coordproof-openbim-mep/revision-review.html#resolved) |
+1. [Open CoordProof](https://taz33m.github.io/coordproof-openbim-mep/app/).
+   Choose **One model** for two exports of the same model or **Two disciplines**
+   to check, for example, structure against services.
+2. Drop the earlier exports into **Baseline** and the revised files into
+   **Current**. In two-discipline mode you can leave one current slot empty
+   to reuse its baseline.
+3. Select **Compare in 3D**. Pick a pair, isolate it, then switch between
+   revisions to see what moved. **Export all JSON** saves the complete list.
 
-[Switch between revisions](https://taz33m.github.io/coordproof-openbim-mep/)
-in the illustrated room. In the [actual report](https://taz33m.github.io/coordproof-openbim-mep/revision-review.html),
-search for `Utility_Service` under **All** to find both sides of the move.
-Expand a pair to inspect its contact points, GlobalIds and source clash IDs.
+### What changed?
 
-> **Before sign-off** · Resolved means absent from the current report.
-> Check for deleted, reclassified or renumbered elements. A persistent pair
-> may have moved. The report relies on stable IDs and consistent model alignment.
+[Try the cabinet move](https://taz33m.github.io/coordproof-openbim-mep/app/?sample).
+Both revisions have **three clashes**. Moving the service cabinet clears the
+air handler and creates a new conflict at the pump skid.
+
+| Status | Example | What to check |
+| --- | --- | --- |
+| **New** · 1 | Cabinet × pump skid | Start in Current. Switch to Baseline to see the previous placement. |
+| **Resolved** · 1 | Cabinet × air handler | Check whether the conflict cleared, the element disappeared or its ID changed. |
+| **Persistent** · 2 | Switchboard × each unit | Compare both placements. A persistent conflict can move. |
+
+[Inspect the measured contacts](https://taz33m.github.io/coordproof-openbim-mep/revision-review.html#new) · [Reproduce the example](examples/revisions/README.md)
+
+> [!IMPORTANT]
+> Use aligned IFC STEP exports with stable project and element GlobalIds.
+> The browser preview checks physical meshes and has a 50 MiB per-file limit.
+> The sample focuses on three equipment classes. Your own files use all
+> supported physical elements. Touches and intentional connections can appear,
+> and thin or incomplete geometry can be missed. [See limits and scope](web/README.md#review-limits).
+
+## Self-host
+
+Serve the checked-in app on your computer. No package install, cloud account or API key is needed.
+
+```sh
+git clone https://github.com/Taz33m/coordproof-openbim-mep.git
+cd coordproof-openbim-mep
+python3 -m http.server 8000 --bind 127.0.0.1 --directory docs
+```
+
+Open [127.0.0.1:8000/app/](http://127.0.0.1:8000/app/) in a browser with WebAssembly
+and WebGL 2. For confidential models, use a trusted local checkout.
+[Run the browser tests](web/README.md#development).
 
 ## Installable CLI
 
-Use Python 3.11 or 3.12 on macOS or Linux. For a quick look without Python,
-[download the example review](https://taz33m.github.io/coordproof-openbim-mep/revision-review.html)
-and save it locally.
+Use Python 3.11 or 3.12 on macOS or Linux. Use the CLI for class filters,
+clearance checks, contact coordinates, HTML reports and CI. It uses IfcOpenShell
+and its own report format. Browser JSON exports cannot be used as CLI inputs.
 
 ```sh
 git clone https://github.com/Taz33m/coordproof-openbim-mep.git
@@ -120,6 +151,17 @@ such as the [electrical room](examples/electrical_room/).
 | Check performance and accuracy | [Sixty5 collision benchmark](benchmarks/README.md) · [Large review benchmark](benchmarks/README.md#large-revision-review) |
 | Understand the implementation | [Technical reference](docs/technical-reference.md) · [Workflow](docs/workflow.md) · [ProjectSpec](spec/project.schema.json) |
 | Evaluate adoption | [Modeling limits](docs/limitations.md) · [Roadmap and field test](docs/roadmap.md) · [Compatibility](docs/release.md) |
+
+## Contributing
+
+[Report a reproducible bug](https://github.com/Taz33m/coordproof-openbim-mep/issues/new) or
+[read the contribution guide](CONTRIBUTING.md). Include a minimal synthetic
+model, expected pair IDs and observed results. Keep customer files private.
+
+## License
+
+CoordProof is distributed under [Apache 2.0](LICENSE). Bundled dependencies
+retain their [own licenses](THIRD_PARTY_NOTICES.md).
 
 The examples demonstrate coordination and interoperability. They do not establish
 code compliance, fabrication readiness or engineering approval.

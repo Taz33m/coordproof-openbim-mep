@@ -1,0 +1,64 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Box3 } from '../../docs/app/vendor/geometry.js';
+import { changes, detect, validate } from '../../docs/app/engine.js';
+
+function cube(id, x, y = 0, z = 0, width = 1) {
+  const positions = new Float32Array(
+    [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1].map(
+      (v, i) => v * width + [x, y, z][i % 3],
+    ),
+  );
+  const indices = new Uint32Array([
+    0, 1, 2, 2, 3, 0, 4, 5, 6, 6, 7, 4, 0, 4, 5, 5, 1, 0, 2, 6, 7, 7, 3, 2, 0, 3, 7, 7, 4, 0, 1, 2, 6, 6, 5,
+    1,
+  ]);
+  const box = new Box3().setFromArray(positions);
+  return { id, box, parts: [{ positions, indices, box }] };
+}
+test('triangle check rejects empty space inside intersecting bounds', () => {
+  const first = cube('a', 0);
+  const second = cube('b', 2);
+  first.parts.push(...second.parts);
+  first.box = first.box.clone().union(second.box);
+  assert.equal(detect([first], [cube('gap', 1.25, 0.25, 0.25, 0.5)]).size, 0);
+  const tri = cube('tri', 0);
+  tri.parts[0].indices = new Uint32Array([0, 1, 3, 0, 1, 4, 1, 3, 4, 3, 4, 0]);
+  assert.equal(detect([tri], [cube('outside', 0.7, 0.7, 0.7, 0.2)]).size, 0);
+});
+test('flush faces, penetrations and fully enclosed solids', () => {
+  const wall = cube('a', 0);
+  assert.equal(detect([wall], [cube('touch', 1)]).size, 0);
+  assert.equal(detect([wall], [cube('through', 0.5)]).size, 1);
+  assert.equal(detect([wall], [cube('inside', 0.25, 0.25, 0.25, 0.5)]).size, 1);
+});
+test('self checks canonicalize identities while cross checks preserve sides', () => {
+  const a = cube('z', 0),
+    b = cube('b', 0.5),
+    c = cube('c', 0.7);
+  assert.deepEqual([...detect([a, b]).values()], [['b', 'z']]);
+  assert.deepEqual([...detect([a], [b]).values()], [['z', 'b']]);
+  const rows = changes(detect([a, b, c]), detect([b, c, cube('z', 5), cube('x', 1.6)]));
+  assert.deepEqual(
+    rows.map((r) => r.status),
+    ['new', 'resolved', 'resolved', 'persistent'],
+  );
+});
+test('do not compare unrelated IDs', () => {
+  const old = { project: 'one', items: [cube('a', 0)] };
+  assert.throws(() => validate(old, { ...old, project: 'other' }), /Project/);
+  assert.throws(() => validate(old, { ...old, items: [cube('b', 0)] }), /GlobalIds/);
+});
+
+test('enclosed component counts even when a sibling is outside, in either triangle order', () => {
+  for (const reverse of [false, true]) {
+    const outside = cube('multi', 5),
+      inside = cube('part', 0.2, 0.2, 0.2, 0.1);
+    const [a, b] = reverse ? [inside.parts[0], outside.parts[0]] : [outside.parts[0], inside.parts[0]];
+    const positions = new Float32Array([...a.positions, ...b.positions]);
+    const indices = new Uint32Array([...a.indices, ...b.indices.map((i) => i + a.positions.length / 3)]);
+    const box = new Box3().setFromArray(positions);
+    const compound = { id: 'multi', box, parts: [{ positions, indices, box }] };
+    assert.equal(detect([compound], [cube('shell', 0)]).size, 1);
+  }
+});

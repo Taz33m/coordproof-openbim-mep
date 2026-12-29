@@ -7,6 +7,10 @@ and uses semantic versioning for source and evidence-contract releases.
 
 ### Added
 
+- Compare local IFC revisions in a [browser workspace](https://taz33m.github.io/coordproof-openbim-mep/app/).
+  Inspect new, resolved and persistent pairs in 3D and export a JSON summary.
+  The browser preview has its own mesh engine and report format.
+
 - Explore the cabinet move in a rotatable 3D illustration, filter the four
   example pairs and watch the [launch film](https://taz33m.github.io/coordproof-openbim-mep/assets/coordproof.mp4).
 - Start from a shorter README with a [technical reference](docs/technical-reference.md)

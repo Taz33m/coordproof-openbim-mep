@@ -28,3 +28,5 @@ video/**/renders/
 video/**/.thumbnails/
 video/**/*.mp4
 video/**/*.webm
+
+/web/node_modules/
