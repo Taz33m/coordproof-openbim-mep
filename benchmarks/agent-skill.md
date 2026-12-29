@@ -17,8 +17,8 @@ using `--rename`. The installer records the upstream name in the lock file.
 show names and locations by default. We checked our skill's entry with
 `codex debug prompt-input`. Neither the frontmatter description nor the
 display text appeared in the initial list. Editing either left the entry
-unchanged. Showing descriptions restored the original name's performance
-on the three requests tested. This does not establish how other clients rank skills.
+unchanged. With descriptions visible, Codex selected the original name on
+all three requests tested. This does not establish how other clients rank skills.
 
 | Single change from the published package | Two reports | Call prep | IFC results | Two further requests |
 | --- | --- | --- | --- | --- |
@@ -34,8 +34,8 @@ on the three requests tested. This does not establish how other clients rank ski
 Use [the original package](https://github.com/Taz33m/coordproof-openbim-mep/tree/cde4588b3f6baea5f3b15bde8af2652117d5b63b/skills/ifc-clash-review)
 and the same [bim-skills revision](https://github.com/chuongmep/bim-skills/tree/812aa405ef8714cc17eda793acc14ae312b0af58/plugins/coordination/skills)
 for every condition. Install clash-detection, clash-triage, coordination-meeting,
-model-diff and exactly one copy of the review skill. In a fresh project copy
-the [two sample reports](../examples/revisions) to `week-1.json` and `week-2.json`.
+model-diff and exactly one copy of the review skill. Use a fresh project. From the [sample reports](../examples/revisions),
+copy `baseline.json` to `week-1.json` and `current.json` to `week-2.json`.
 Use a fresh session per prompt. Record the **first skill opened** before
 the reports are read, even if the agent switches later. This test stops at
 selection. The [execution tests](#local-selection-and-execution) check the output.

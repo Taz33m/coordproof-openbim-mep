@@ -34,16 +34,20 @@ If the CLI is missing or lacks `review` (including v1.1.0), select a
 Python 3.11 or 3.12 executable as `$py` and a trusted checkout as `$root`.
 For JSON commands, including the help check, substitute
 `PYTHONPATH="$root/src" "$py" -m coordproof` for `coordproof`.
-JSON needs only the standard library.
+JSON needs only the standard library. Record the absolute paths and supply
+them in each call. Shell variables and venv activation may not persist.
 
 If there is no checkout and fetching public code is permitted, use this tested
-revision in a fresh directory. Otherwise ask for a local checkout.
+revision in a fresh directory. Run this setup block in one shell. Record
+the printed checkout path for later calls. Stop on failure. Otherwise, if
+fetching is unavailable, ask for a local checkout.
 
 ```sh
 root=$(mktemp -d) &&
   git init -q "$root" &&
   git -C "$root" fetch -q --depth=1 https://github.com/Taz33m/coordproof-openbim-mep.git 0c444b1349c6c19788b89ad7e702f92609cc5f8e &&
-  git -C "$root" checkout -q --detach FETCH_HEAD
+  git -C "$root" checkout -q --detach FETCH_HEAD &&
+  printf '%s\n' "$root"
 ```
 
 For a demo only, use `$root/examples/revisions/baseline.json` and
@@ -52,8 +56,8 @@ For a demo only, use `$root/examples/revisions/baseline.json` and
 ## Compare and review
 
 Use one tool call per step. The paths below are examples. Supply actual
-paths as arguments. Do not prepend assignments, commands or setup to the
-CLI calls. Stop on setup or comparison failure. Never patch IDs or settings
+paths as arguments. Run each CLI command on its own, using the source prefix
+above only when needed. Stop on setup or comparison failure. Never patch IDs or settings
 to force a match.
 
 1. For two reports, create a fresh local output directory and note its path.
@@ -98,17 +102,25 @@ still exist and remain in scope before suggesting a fix is confirmed.
 
 ## Build reports from IFC
 
-Use the installed CLI with IfcOpenShell. If installation is authorized, use a
-fresh activated venv and install the trusted checkout with
-`python -m pip install "$root"`. Run the same test twice. For unchanged
-mechanical and revised electrical models set `$mechanical`, `$r1` and `$r2`
-to the absolute IFC paths. Set `$out` to a fresh directory. Run each check
-separately and compare the two outputs only if both succeeded.
+Use an installed CLI with IfcOpenShell. If installation is authorized, use
+a fresh virtual environment. Run `"<venv>/bin/python" -m pip install "<checkout>"`
+with actual absolute paths and use that venv's `coordproof` executable
+for every call.
+
+For unchanged mechanical and revised electrical models, run `mktemp -d`
+first. Record the absolute directory it creates. Replace `<fresh-directory>`
+in **both** commands with that path and the example input names with the
+absolute IFC paths. Run each check separately. Stop on failure.
 
 ```sh
-coordproof clash "$mechanical" "$r1" --a-label Mechanical --b-label Electrical -o "$out/baseline.json"
-coordproof clash "$mechanical" "$r2" --a-label Mechanical --b-label Electrical -o "$out/current.json"
+coordproof clash "mechanical.ifc" "electrical-R1.ifc" --a-label Mechanical --b-label Electrical -o "<fresh-directory>/baseline.json"
 ```
+
+```sh
+coordproof clash "mechanical.ifc" "electrical-R2.ifc" --a-label Mechanical --b-label Electrical -o "<fresh-directory>/current.json"
+```
+
+Compare the resulting `baseline.json` to `current.json` in that order.
 
 Keep the coordinate frame, distinct project IDs, element IDs, side order, labels,
 class filters, engine version, mode and parameters consistent. Ask about unknown
@@ -119,5 +131,5 @@ For 3D inspection or a BCF of just the new issues, use the
 [local browser workflow](https://github.com/Taz33m/coordproof-openbim-mep/blob/main/web/README.md)
 with the original IFCs. Check the browser results and filters before exporting.
 CLI `clash --bcf` exports a single run and requires the optional `bcf-client`
-dependency. For that workflow install `python -m pip install "${root}[bcf]"`
-in the venv. It cannot isolate a revision delta.
+dependency. For that workflow install `"<venv>/bin/python" -m pip install "<checkout>[bcf]"`
+with the same absolute paths. A single run cannot isolate a revision delta.
