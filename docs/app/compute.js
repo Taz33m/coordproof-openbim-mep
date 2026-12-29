@@ -399,7 +399,7 @@ async function compare({ files, layout, sample, filters = [], rules }) {
         sample,
         scope,
         matrix,
-        partial: models.some((m) => m.damaged || m.excluded.length || m.emptyParts),
+        partial: models.some((m) => m.damaged || m.excluded.length || m.emptyParts || m.unrepresented),
         bytes: limits.bytes,
         origin: limits.origin.toArray(),
       },

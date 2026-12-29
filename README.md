@@ -88,8 +88,8 @@ confirmed the 2,087 previously unmeasured overlaps. All agreed at the
 0.1 mm and 10 mm thresholds. These results apply to the pinned exports.
 
 [Five successive Salon Studios comparisons](benchmarks/README.md#successive-project-revisions)
-also exercise real changes in scope. In one revision, 805 pairs lost a current
-element. CoordProof marked all 805 **Unverified** and reported zero resolutions.
+also exercise real changes in scope. In one revision, 731 pairs lost a current
+element. CoordProof marked all 731 **Unverified** and reported zero resolutions.
 
 ## Self-host
 
@@ -131,10 +131,11 @@ Save **All JSON** after comparing. Run this from the installed checkout.
 .venv/bin/coordproof review coordproof-browser.json --fail-on-new
 ```
 
-The command accepts browser v2 and CLI comparison JSON. It prints the same
-status counts for either source. With the flag, incomplete coverage or an
-unverified pair returns 2, a complete run with new pairs returns 1, and a
-complete run without new pairs returns 0. Local approvals do not bypass
+The command accepts browser v2 and CLI comparison JSON up to 256 MiB.
+It prints the same status counts for either source. With the flag,
+incomplete coverage or any unverified pair returns 2. Otherwise, a new
+pair returns 1. Exit 0 requires complete coverage and no new or
+unverified pairs. Local approvals do not bypass
 this gate. Malformed reports return 2. The command reads the supplied
 results without rerunning geometry or authenticating their origin.
 

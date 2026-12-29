@@ -19,19 +19,25 @@ test('unverified always takes priority over a closure, matrix limits apply on bo
 });
 
 test('groups respect host identity, space, IFC type, depths, status and local review', () => {
-  const rows = Array.from({ length: 8 }, (_, i) => candidate(String(i), i === 2 ? 'other' : 'slab'));
+  const rows = Array.from({ length: 10 }, (_, i) => candidate(String(i), i === 2 ? 'other' : 'slab'));
   rows[5].depths = [hit, hit];
   rows[6].depths = [null, { ...hit, mm: 21 }];
+  rows[8].depths = [null, { ...hit, method: 'surface' }];
   const items = ({ ids: [a, b] }) => {
     const x = a === '3' ? 12 : 1;
     return [
-      { id: a, type: 'IfcFlowTerminal', typeId: a === '4' ? 'two' : 'one', bounds: [x, 1, 1, x + 1, 2, 2] },
+      {
+        id: a,
+        type: a === '9' ? 'IfcFlowSegment' : 'IfcFlowTerminal',
+        typeId: a === '4' ? 'two' : 'one',
+        bounds: [x, 1, 1, x + 1, 2, 2],
+      },
       { id: b, type: 'IfcSlab', bounds: [0, 0, 0, 20, 2, 2] },
     ];
   };
   const active = classify(rows, 0);
   const groups = groupPairs(active, items, (r) => (r.ids[0] === '7' ? 'approved' : null), [0, 0, 0], false);
-  assert.equal(groups.length, 7);
+  assert.equal(groups.length, 9);
   assert.deepEqual(
     groups[0].map((r) => r.ids[0]),
     ['0', '1'],
@@ -60,12 +66,18 @@ test('approval follows a persistent pair, checks exact mesh, placement, scope an
     layout: [[0], [0]],
     origin: [0, 0, 0],
     toleranceMm: 1,
+    matrix: [{ sides: [0, 0] }],
     partial: false,
   };
   const geometry = { positions: new Float32Array([0, 1, 2]), indices: new Uint16Array([0, 1, 2]) };
-  const item = { type: 'IfcFlowSegment', parts: [{ geometry, matrix: Array(16).fill(0) }] };
+  const item = {
+    name: 'Supply duct',
+    type: 'IfcFlowSegment',
+    parts: [{ geometry, matrix: Array(16).fill(0) }],
+  };
+  const baseline = structuredClone(item);
   const load = async () => {
-    const l = approvals(data, () => [item, item]);
+    const l = approvals(data, (_, rev) => (rev ? [item, item] : [baseline, item]));
     await l.load();
     return l;
   };
@@ -75,8 +87,16 @@ test('approval follows a persistent pair, checks exact mesh, placement, scope an
   assert.equal(store.size, 2);
   assert.doesNotMatch(JSON.stringify([...db]), /projectA|duct|elbow|IfcFlowSegment/);
   const row = { ...rows[0], status: 'persistent', depths: [hit, hit] };
+  assert.equal((await load()).decision(rows[0]), 'approved');
   assert.equal((await load()).decision(row), 'approved');
+  assert.equal((await load()).decision({ ...row, status: 'unverified' }), 'reopened');
+  assert.equal((await load()).decision({ ...row, depths: [{ ...hit, mm: 10 }, hit] }), 'reopened');
+  assert.equal((await load()).decision({ ...row, depths: [hit, { ...hit, method: 'sat' }] }), 'reopened');
   for (const [obj, prop, val] of [
+    [baseline.parts[0].geometry.positions, 1, 9],
+    [data, 'matrix', [{ sides: [0, 0], limit: 1 }]],
+    [item, 'name', 'Return duct'],
+    [item, 'type', 'IfcFlowTerminal'],
     [data, 'scope', ['IfcFlowSegment']],
     [data, 'toleranceMm', 2],
     [geometry.positions, 1, 3],

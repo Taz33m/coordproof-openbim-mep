@@ -26,6 +26,7 @@ function profile(part) {
     edges = new Map(),
     normals = [],
     directions = [];
+  let aligned = true;
   const welded = new Int32Array(positions.length / 3).fill(-1);
   function vertex(index) {
     if (welded[index] !== -1) return welded[index];
@@ -48,8 +49,24 @@ function profile(part) {
       edges.set(key, (edges.get(key) ?? 0) + 1);
       if (directions.length <= 64) direction(directions, points[j].clone().sub(points[k]));
     }
-    if (normals.length <= 64)
-      direction(normals, points[b].clone().sub(points[a]).cross(points[c].clone().sub(points[a])));
+    if (normals.length <= 64 || aligned) {
+      const one = points[a],
+        two = points[b],
+        three = points[c];
+      const n = two.clone().sub(one).cross(three.clone().sub(one));
+      if (normals.length <= 64) direction(normals, n);
+      else n.normalize();
+      // Float32 rounding can split the normal of one flat face into several
+      // near-parallel directions. Test the actual variation of each facet
+      // along its dominant normal. Allow half a displayed unit at each end.
+      if (aligned && n.lengthSq() > 1e-22) {
+        const axis = Math.abs(n.x) > Math.abs(n.y) ? 'x' : 'y';
+        const k = Math.abs(n.z) > Math.abs(n[axis]) ? 'z' : axis;
+        aligned =
+          Math.abs(n[k]) > 1 - 1e-9 &&
+          Math.max(one[k], two[k], three[k]) - Math.min(one[k], two[k], three[k]) <= 2 * precision;
+      }
+    }
   }
   if (normals.length < 3 || !edges.size || [...edges.values()].some((n) => n !== 2)) return null;
   let convex = normals.length <= 64 && directions.length <= 64 && points.length <= 256;
@@ -69,7 +86,8 @@ function profile(part) {
     directions,
     convex,
     orthogonal:
-      normals.length === 3 && normals.every((n) => Math.max(...n.toArray().map(Math.abs)) > 1 - 1e-12),
+      aligned ||
+      (normals.length === 3 && normals.every((n) => Math.max(...n.toArray().map(Math.abs)) > 1 - 1e-12)),
   };
 }
 function shape(part) {
@@ -190,7 +208,7 @@ function exitDistance(ranges) {
   return start < -precision && end > precision ? Math.min(-start, end) : 0;
 }
 
-function sections(left, right, a, b, budget, resolution) {
+function sections(left, right, a, b, budget, resolution, sample, coalesce = false) {
   let complete = a.orthogonal && b.orthogonal;
   const points = complete ? [...a.points, ...b.points] : [];
   const samples = [0, 1, 2].map((k) => {
@@ -201,10 +219,18 @@ function sections(left, right, a, b, budget, resolution) {
       ...new Set(points.map((p) => p.getComponent(k)).filter((x) => x > low && x < high)),
       high,
     ].sort((x, y) => x - y);
+    // A sample in a sub-resolution sliver can graze an edge and give an
+    // odd crossing count. Merge those cuts only on the second pass.
+    if (complete && coalesce) {
+      for (let i = cuts.length - 2; i > 0; i--) {
+        if (cuts[i] - cuts[i - 1] <= 2 * precision || high - cuts[i] <= 2 * precision) cuts.splice(i, 1);
+      }
+    }
     if (complete && cuts.length <= 13) return cuts.slice(1).map((x, i) => (x + cuts[i]) / 2);
     complete = false;
     return Array.from({ length: resolution }, (_, i) => low + ((high - low) * (i + 0.5)) / resolution);
   });
+  sample.complete = complete;
   let distance = Infinity;
   for (let k = 0; k < 3; k++) {
     const u = (k + 1) % 3,
@@ -239,14 +265,18 @@ function sections(left, right, a, b, budget, resolution) {
 // A coarse grid can miss an entire flange on a long diagonal beam. Only
 // refine inconclusive closed solids. Require two positive estimates within
 // 0.1 mm with a separate per-revision cap so retries cannot starve other pairs.
-function sectionDepth(left, right, a, b, budget) {
-  const initial = sections(left, right, a, b, budget, 7);
+function sectionDepth(left, right, a, b, budget, sample) {
+  const initial = sections(left, right, a, b, budget, 7, sample);
   if (initial !== null || budget.rays > sampleLimit) return initial;
+  if (a.orthogonal && b.orthogonal) {
+    const check = sections(left, right, a, b, budget, 7, sample, true);
+    if (check !== null || budget.rays > sampleLimit) return check;
+  }
   const retries = (budget.retries ??= { rays: 0 });
   let previous = null;
   for (const resolution of [15, 31, 63, 127]) {
     if (retries.rays + 3 * resolution * resolution > retryLimit) return null;
-    const next = sections(left, right, a, b, retries, resolution);
+    const next = sections(left, right, a, b, retries, resolution, sample);
     if (next > 0 && previous > 0 && Math.abs(next - previous) <= 0.0001) return next;
     previous = next;
   }
@@ -264,13 +294,14 @@ export function measure(left, right, budget) {
     if (budget.projections > 100000000)
       throw Error('Too much geometry for depth calculations. Choose a narrower scope.');
   }
+  const sample = {};
   let method = convex ? 'sat' : 'section';
-  let depth = convex ? convexDepth(a, b) : a && b ? sectionDepth(left, right, a, b, budget) : null;
+  let depth = convex ? convexDepth(a, b) : a && b ? sectionDepth(left, right, a, b, budget, sample) : null;
   // A small positive sample can be as misleading as an empty one. A curved
   // edge can peak between grid lines. Check shallow sections against the
   // full triangle surfaces, independent of the adjustable review threshold.
   // If that check runs out of work, retain the pair for manual review.
-  if (method === 'section' && depth > 0 && depth <= 0.0002 && !(a.orthogonal && b.orthogonal)) {
+  if (method === 'section' && depth > 0 && depth <= 0.0002 && !sample.complete) {
     depth = surfaceDepth(left, right, budget);
     method = 'surface';
     if (depth === null) return { mm: null, method: 'unmeasured' };

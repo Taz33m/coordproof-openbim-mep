@@ -5,7 +5,9 @@ from collections import Counter
 from pathlib import Path
 
 from .evidence import _unique_keys
-from .revisions import GUID, Report, _integer, _number, _read_bytes, _require
+from .revisions import GUID, Report, _integer, _number, _read_bytes, _require, validate_comparison
+
+MAX_REVIEW_BYTES = 256 * 1024 * 1024
 
 
 def _limit(value):
@@ -32,10 +34,21 @@ def _browser(data: Report, counts: Counter) -> bool:
         and projects == [models[i]["project"] for i in current],
         "inconsistent project identity",
     )
+    for model in models:
+        _require(
+            type(model["damaged"]) is bool
+            and isinstance(model["excluded"], list)
+            and _integer(model["unrepresented"])
+            and _integer(model["emptyParts"]),
+            "invalid model coverage",
+        )
     partial = data["partial"]
     _require(
         type(partial) is bool
-        and partial == any(m["damaged"] or m["excluded"] or m["emptyParts"] for m in models),
+        and partial
+        == any(
+            m["damaged"] or m["excluded"] or m["emptyParts"] or m["unrepresented"] for m in models
+        ),
         "inconsistent coverage",
     )
     default = _limit(data["toleranceMm"])
@@ -116,7 +129,9 @@ def _browser(data: Report, counts: Counter) -> bool:
 def summarize(path: Path) -> Report:
     counts = Counter(dict.fromkeys(("new", "persistent", "resolved", "unverified", "approved"), 0))
     try:
-        data = json.loads(_read_bytes(path).decode("utf-8"), object_pairs_hook=_unique_keys)
+        data = json.loads(
+            _read_bytes(path, MAX_REVIEW_BYTES).decode("utf-8"), object_pairs_hook=_unique_keys
+        )
         _require(isinstance(data, dict), "expected a comparison object")
         if data.get("format") == "coordproof-browser-v2":
             engine = "browser"
@@ -129,14 +144,8 @@ def summarize(path: Path) -> Report:
             )
             engine = "cli"
             partial = False
-            for row in data["changes"]:
-                before, after = row["baseline"], row["current"]
-                _require(before or after, "empty change")
-                status = "persistent" if before and after else "new" if after else "resolved"
-                _require(row["status"] == status, "inconsistent change status")
-                counts[status] += 1
-            for key in ("new", "resolved", "persistent"):
-                _require(counts[key] == data["summary"][key], "inconsistent change counts")
+            validate_comparison(data)
+            counts.update(row["status"] for row in data["changes"])
         return {"engine": engine, "partial": partial, **counts}
     except (TypeError, KeyError, AttributeError, IndexError, OverflowError, RecursionError) as exc:
         raise ValueError("invalid comparison data") from exc

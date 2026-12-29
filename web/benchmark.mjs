@@ -142,8 +142,8 @@ try {
         );
         assert.equal(toleranceMm, 0.1);
         if (discipline === 'electrical') {
+          assert.equal(ignored.length, all ? (referenceDocs ? 8 : 7) : 1);
           if (!referenceDocs) {
-            assert.equal(ignored.length, all ? 7 : 1);
             if (all) {
               // The 7 × 7 section alone returned 0.09 mm. Independent
               // triangulation gives 0.18873 mm on this PVC bend.
@@ -193,8 +193,10 @@ try {
             );
           }
         }
-        assert.equal(partial, dental);
-        assert.equal(await page.isVisible('#partial'), dental);
+        // The full hospital structure includes one stair without its own representation.
+        const incomplete = dental || (all && discipline === 'mech_ifc4');
+        assert.equal(partial, incomplete);
+        assert.equal(await page.isVisible('#partial'), incomplete);
         const excluded = models.flatMap((m) => m.excluded);
         assert.equal(excluded.length, dental ? (all ? 5660 : 814) : 0);
         assert.equal(models[0].damaged, dental);

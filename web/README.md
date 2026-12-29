@@ -89,8 +89,10 @@ whole element pair into **Verify depth**.
   consecutive positive estimates agree within 0.1 mm or the grid reaches
   127 × 127. This is a convergence check. It does not bound the true error.
   Samples can miss local features or overstate oblique penetration.
-  For a positive non-orthogonal section at or below 0.2 mm, the worker
-  checks the complete projected surfaces. An exhausted check leaves an
+  The worker retries inconclusive axis-aligned cuts after merging gaps
+  up to 0.01 mm to reduce edge grazing. For a positive grid sample at or
+  below 0.2 mm, the worker checks the complete projected surfaces. This
+  includes axis-aligned shapes that exceed the 13-cut limit. An exhausted check leaves an
   unknown depth. This fixed refinement range does not bound sampling error
   around other user-selected limits.
 - **Surface ≈** estimates the shortest move past the last triangle contact
@@ -122,8 +124,10 @@ group or the whole filtered list. **All JSON** always includes all pairs.
 **Approve pair** remembers an active current clash on HTTPS or localhost.
 Approval is separate from geometric status and BCF issue status. Matching
 the same ordered projects and pair IDs restores the decision after reload
-or on a later run. The current meshes, placement, name, type, depth, method,
-scope and applicable limits must still match. Even retessellation can
+or on a later run. Both revisions must match the recorded meshes, placement,
+name, type, depth and method, with the same scope and rule matrix. The
+approved current pair can become the next baseline if both sides match
+that pair. Unverified evidence reopens an approval. Even retessellation can
 reopen a pair. A previous approval can match again when the exact inputs
 are restored. Use **Revoke approval** or **Models and scope → Clear saved
 approvals** to remove records for this project combination.
@@ -137,7 +141,8 @@ decision labels communicate state without granting approval on import.
 **Unverified** identifies an unknown depth, an incomplete counterpart or
 a missing current ID. A genuinely new element in a readable export can
 still create a new clash. A resolved pair requires both current elements.
-Partial comparisons disable new approvals. Restore missing geometry before
+Damaged inputs, missing representations, excluded elements and empty
+geometry parts make the comparison partial and disable approvals. Restore missing geometry before
 closing issues or relying on the result.
 
 ## Share issues
@@ -243,7 +248,7 @@ includes every pair.
    The report contains the `matrix`, zero-based `sides` for three or more
    disciplines and `limit` for a fixed override. A local `decision` can
    be approved or reopened. [CLI review](../README.md#check-a-browser-review-in-ci)
-   summarizes either comparison format up to 32 MiB. The CLI clash detector
+   summarizes either comparison format up to 256 MiB. The CLI clash detector
    uses IfcOpenShell, so counts can differ.
 
 ### Review limits

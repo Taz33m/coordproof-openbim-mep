@@ -102,11 +102,11 @@ project snapshots. They do not represent five approved MEP deliveries.
 
 | Earlier → later commit | New | Resolved | Persistent | Unverified | Missing current element | Median |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1c4c5919 → 61bd4d6a | 3 | 0 | 755 | 328 | 0 | 1.330 s |
-| 61bd4d6a → 242213df | 6 | 4 | 751 | 331 | 3 | 1.339 s |
-| 242213df → 3ee9f833 | 86 | 0 | 218 | 868 | 805 | 1.325 s |
-| 3ee9f833 → b8945ba3 | 41 | 0 | 304 | 63 | 3 | 0.832 s |
-| b8945ba3 → e4db2ddc | 1 | 1 | 339 | 53 | 5 | 0.826 s |
+| 1c4c5919 → 61bd4d6a | 3 | 0 | 673 | 313 | 0 | 1.326 s |
+| 61bd4d6a → 242213df | 6 | 4 | 669 | 317 | 3 | 1.340 s |
+| 242213df → 3ee9f833 | 86 | 0 | 196 | 794 | 731 | 0.865 s |
+| 3ee9f833 → b8945ba3 | 40 | 0 | 282 | 62 | 3 | 0.830 s |
+| b8945ba3 → e4db2ddc | 1 | 1 | 316 | 53 | 5 | 0.829 s |
 
 Each comparison is **partial**. The first three files each have 47
 represented elements without usable meshes. The last three each have two.
@@ -115,6 +115,15 @@ column is a subset of Unverified, which also covers uncertain depths and
 incomplete geometry. No approvals were allowed. The results measure
 repeatability on real exports. There is no human-labelled ground truth
 for which overlaps require action.
+
+An [independent check](revision_solids.py) on the original IFC solids
+confirmed the overlap transitions for all 136 new and five resolved pairs.
+It tests for common volume above 0.001 mm³ using IfcOpenShell and Open
+CASCADE, treating a missing baseline element as absent. It also verifies
+that a flush door and wall have zero overlap on both sides of the fourth
+comparison. Tiny differences in coplanar mesh coordinates had produced a
+spurious 47.63 mm penetration there. This checks the sign of the change,
+without validating penetration depths or measuring recall.
 
 Each row uses three fresh offline pages in Chrome 159 on macOS arm64,
 all supported classes within one model, and a 0.1 mm threshold. The timing
@@ -128,6 +137,8 @@ The repository contains no Salon Studios models.
 cd web
 node successive.mjs ../build/salon 3 --download
 node successive.mjs ../build/salon 3
+# Optional solid checks with Python 3.11, IfcOpenShell 0.8.5 and CadQuery 2.5.2
+node successive.mjs ../build/salon 3 --solids
 ```
 
 ## Large revision review
@@ -180,19 +191,19 @@ thresholds.
 
 | Comparison | Input MiB | Median | Mesh MiB | New / resolved / persistent | At 10 mm | Unmeasured |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Sixty5 ventilation | 226.2 | 11.37 s | 33.0 | 1 / 1 / 3,212 | 3,205 | 0 |
-| Sixty5 electrical | 106.7 | 11.91 s | 29.0 | 0 / 0 / 10,331 | 9,191 | 0 |
-| West Riverside Hospital | 82.0 | 2.34 s | 30.0 | 0 / 0 / 82 | 72 | 0 |
+| Sixty5 ventilation | 226.2 | 11.85 s | 33.0 | 1 / 1 / 3,212 | 3,205 | 0 |
+| Sixty5 electrical | 106.7 | 12.35 s | 29.0 | 0 / 0 / 10,331 | 9,191 | 0 |
+| West Riverside Hospital (partial) | 82.0 | 2.34 s | 30.0 | 0 / 0 / 82 | 72 | 0 |
 | Dental Clinic (partial) | 156.9 | 4.82 s | 23.4 | 0 / 0 / 719 | 683 | 0 |
 
 **IfcFlowSegment × IfcBeam**
 
 | Comparison | Input MiB | Median | Mesh MiB | New / resolved / persistent | At 10 mm | Unmeasured |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Sixty5 ventilation | 226.2 | 1.85 s | 14.2 | 1 / 1 / 3 | 3 | 0 |
+| Sixty5 ventilation | 226.2 | 2.32 s | 14.2 | 1 / 1 / 3 | 3 | 0 |
 | Sixty5 electrical | 106.7 | 1.32 s | 13.3 | 0 / 0 / 20 | 18 | 0 |
-| West Riverside Hospital | 82.0 | 1.34 s | 21.4 | 0 / 0 / 32 | 26 | 0 |
-| Dental Clinic (partial) | 156.9 | 3.46 s | 18.0 | 0 / 0 / 103 | 89 | 0 |
+| West Riverside Hospital | 82.0 | 1.35 s | 21.4 | 0 / 0 / 32 | 26 | 0 |
+| Dental Clinic (partial) | 156.9 | 3.84 s | 18.0 | 0 / 0 / 103 | 89 | 0 |
 
 Headless Chrome 159 on an Apple M5 Pro, macOS arm64, using SwiftShader.
 Each median covers three fresh pages with the engine ready and network
@@ -230,7 +241,9 @@ of a reconstructed end centre. This checks placement. The curved surface
 is tessellated. Preserving the four cardinal points on circular profiles
 exposed one more round duct crossing a beam. The section estimate is
 1.01 mm. A separate Open CASCADE solid intersection found 6,051 mm³
-of overlap. All 82 active pairs have depths. The runner also checks the
+of overlap. All 82 active pairs have depths. The full comparison remains
+partial because one structural stair has no representation of its own.
+The scoped comparison excludes stairs. The runner also checks the
 four scoped section estimates of 104.16, 492.30, 55.76 and 56.13 mm.
 
 **Dental Clinic.** A 640 KiB block of NUL bytes interrupts the MEP coordinate

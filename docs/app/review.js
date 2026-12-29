@@ -48,7 +48,7 @@ const capacity = 20000;
 // Store fingerprints, rule/depth metadata and dates locally. Hash coordinates,
 // topology and placement, including the original origin, not just a box or ID.
 // Memoize by mesh object. An unchanged slab can have hundreds of contacts.
-export function approvals(data, current) {
+export function approvals(data, itemsFor) {
   const meshes = new WeakMap(),
     elements = new WeakMap(),
     records = new Map();
@@ -76,23 +76,29 @@ export function approvals(data, current) {
       return digest([item.type, item.typeId, item.name, parts]);
     });
   }
+  function geometryFor(row) {
+    return Promise.all(
+      [0, 1].map((rev) => Promise.all(itemsFor(row, rev).map((item) => (item ? itemHash(item) : null)))),
+    );
+  }
   async function identify(row) {
     const key = row.ids.join('/');
     if (!records.has(key)) records.set(key, { id: await digest(row.ids) });
     const info = records.get(key);
     if (saved.has(info.id) && !info.geometry && row.depths[1] && !row.reason)
-      info.geometry = await Promise.all(current(row).map(itemHash));
+      info.geometry = await geometryFor(row);
     return info;
   }
-  const evidence = (row, geometry) =>
-    JSON.stringify([
-      data.scope,
-      data.matrix,
-      row.sides,
-      row.limit ?? data.toleranceMm,
-      row.depths[1],
-      geometry,
-    ]);
+  function evidence(row, geometry) {
+    const settings = [data.scope, data.matrix, row.sides, row.limit ?? data.toleranceMm];
+    return JSON.stringify([settings, ...geometry.map((pair, rev) => [row.depths[rev], pair])]);
+  }
+  // The previously approved current revision may become the new baseline.
+  // It must match on both sides for that decision to carry forward.
+  function entryFor(proof, date) {
+    const [settings, , current] = JSON.parse(proof);
+    return { proof, date, next: JSON.stringify([settings, current, current]) };
+  }
   function read() {
     const values = JSON.parse(localStorage.getItem(storageKey) ?? '[]');
     if (
@@ -107,7 +113,7 @@ export function approvals(data, current) {
       )
     )
       throw Error('Invalid saved approvals');
-    return new Map(values.map(([id, proof, date]) => [id, { proof, date }]));
+    return new Map(values.map(([id, proof, date]) => [id, entryFor(proof, date)]));
   }
   async function load() {
     if (!globalThis.crypto?.subtle) throw Error('Approvals require HTTPS or localhost.');
@@ -120,9 +126,12 @@ export function approvals(data, current) {
   function decision(row) {
     const info = records.get(row.ids.join('/'));
     const entry = info && saved.get(info.id);
-    if (!entry || !eligible(row)) return;
-    if (data.partial || !info.geometry || entry.proof !== evidence(row, info.geometry)) return 'reopened';
-    return 'approved';
+    if (!entry) return;
+    if (row.status === 'unverified') return 'reopened';
+    if (!eligible(row)) return;
+    if (data.partial || !info.geometry) return 'reopened';
+    const proof = evidence(row, info.geometry);
+    return proof === entry.proof || proof === entry.next ? 'approved' : 'reopened';
   }
   async function update(rows, approve) {
     if (!storageKey) throw Error('Storage unavailable.');
@@ -132,14 +141,14 @@ export function approvals(data, current) {
       if (approve && (!eligible(row) || data.partial))
         throw Error('Only complete current clashes can be approved.');
       const info = await identify(row);
-      if (approve) info.geometry ??= await Promise.all(current(row).map(itemHash));
+      if (approve) info.geometry ??= await geometryFor(row);
       writes.push([info.id, approve ? evidence(row, info.geometry) : null]);
     }
     if (data.toleranceMm !== tolerance) throw Error('Tolerance changed during approval.');
     const next = read();
     const date = new Date().toISOString();
     for (const [id, proof] of writes)
-      if (proof) next.set(id, { proof, date });
+      if (proof) next.set(id, entryFor(proof, date));
       else next.delete(id);
     if (next.size > capacity) throw Error('Approval limit reached. Clear old decisions.');
     if (next.size)

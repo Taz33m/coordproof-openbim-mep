@@ -331,7 +331,7 @@ function review(data) {
   maps = data.models.map((model) => new Map(model.items.map((item) => [item.id, item])));
   result.candidates = data.rows;
   result.issues = new Map();
-  ledger = approvals(data, (row) => elements(row, 1));
+  ledger = approvals(data, elements);
   grouped = canSave = false;
   opened = groups = null;
   $('#decisions').value = 'all';
@@ -656,7 +656,9 @@ function showPage(retain) {
   const entries = summary ? groups : rows;
   const visible = entries.slice(start, start + pageSize);
   pressed($('#group'), grouped);
-  $('#group').textContent = groups ? groups.length.toLocaleString() + (groups.length === 1 ? ' group' : ' groups') : 'Group pairs';
+  $('#group').textContent = groups
+    ? groups.length.toLocaleString() + (groups.length === 1 ? ' group' : ' groups')
+    : 'Group pairs';
   $('#groupInfo').hidden = !opened;
   $('#group').title = grouped ? 'Return to individual pairs' : 'Group similar pairs by host, type and area';
   $('#groupInfo span').textContent = opened ? rows.length + (rows.length === 1 ? ' pair' : ' pairs') : '';

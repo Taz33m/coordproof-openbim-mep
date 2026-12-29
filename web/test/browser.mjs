@@ -577,13 +577,18 @@ test('local IFC comparison in Chrome', { timeout: 90000 }, async (t) => {
   await page.click('.savedRule button:first-child');
   assert.equal(await page.locator('#inputs .group').count(), 3);
   assert.equal(await page.getByLabel('Check A × C').isChecked(), false);
-  const third = await input('mechanical');
-  // A separately identified copy so B × C returns the same candidates, in reverse.
-  third.buffer = Buffer.from(
-    third.buffer
-      .toString()
-      .replace(/'([0-3])([A-Za-z0-9_$]{21})'/g, (_, i, rest) => "'" + ((Number(i) + 1) % 4) + rest + "'"),
-  );
+  // Separately identified copies give the same geometry in another discipline.
+  async function copyOf(name) {
+    const copy = await input(name);
+    copy.name = 'copy-' + copy.name;
+    copy.buffer = Buffer.from(
+      copy.buffer
+        .toString()
+        .replace(/'([0-3])([A-Za-z0-9_$]{21})'/g, (_, i, rest) => "'" + ((Number(i) + 1) % 4) + rest + "'"),
+    );
+    return copy;
+  }
+  const third = await copyOf('mechanical');
   for (const [j, file] of [
     [0, await input('mechanical')],
     [2, await input('baseline')],
@@ -601,5 +606,29 @@ test('local IFC comparison in Chrome', { timeout: 90000 }, async (t) => {
   assert.deepEqual(fed.matrix, [{ sides: [0, 1] }, { sides: [1, 2], limit: 10000 }]);
   assert.ok(fed.changes.length && fed.changes.every((c) => c.sides.join() === '0,1'));
   assert.ok(fed.ignored.some((c) => c.limit === 10000 && c.sides.join() === '1,2'));
+  await visit();
+  await page.click('#mode button:last-child');
+  await page.click('#addModel');
+  await page.click('#addModel');
+  for (const [j, file] of [
+    [0, await input('mechanical')],
+    [2, await input('baseline')],
+    [3, await input('current')],
+    [4, third],
+    [6, await copyOf('baseline')],
+  ])
+    await page.setInputFiles('#slot' + j + ' input', file);
+  await page.click('#run');
+  await page.waitForSelector('#view canvas, #notice:not(:empty)');
+  assert.equal(await page.textContent('#notice'), '');
+  const fourExport = page.waitForEvent('download');
+  await page.click('#save');
+  const four = JSON.parse(await readFile(await (await fourExport).path()));
+  assert.equal(four.matrix.length, 6);
+  assert.equal(four.current.length, 4);
+  assert.deepEqual(
+    new Set(four.changes.map((c) => c.sides.join())),
+    new Set(four.matrix.map((r) => r.sides.join())),
+  );
   assert.deepEqual(errors, []);
 });

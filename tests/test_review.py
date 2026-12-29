@@ -22,7 +22,13 @@ def gate(tmp_path, data, *flags):
 def browser():
     ids = ["0" * 22, "1" * 22]
     elements = [{"id": guid} for guid in ids]
-    model = {"project": "2" * 22, "excluded": [], "damaged": False, "emptyParts": 0}
+    model = {
+        "project": "2" * 22,
+        "excluded": [],
+        "damaged": False,
+        "emptyParts": 0,
+        "unrepresented": 0,
+    }
     return {
         "format": "coordproof-browser-v2",
         "models": [model, model.copy()],
@@ -90,3 +96,54 @@ def test_matrix_and_ignored_pair_checks(tmp_path, browser):
 def test_invalid_export_fails_closed(tmp_path, data):
     code, summary, err = gate(tmp_path, data)
     assert code == 2 and summary is None and "coordproof review" in err
+
+
+def test_unknown_depth_even_with_both_ids(tmp_path, browser):
+    row = browser["changes"][0]
+    row.pop("decision")
+    row.update(depths=[None, {"mm": None, "method": "unmeasured"}], status="unverified")
+    code, summary, _ = gate(tmp_path, browser, "--fail-on-new")
+    assert code == 2 and summary["unverified"] == 1 and not summary["partial"]
+    row["status"] = "new"
+    assert gate(tmp_path, browser)[:2] == (2, None)
+
+
+def test_unrepresented_blocks_approvals(tmp_path, browser):
+    browser["models"][0]["unrepresented"] = 1
+    assert gate(tmp_path, browser)[:2] == (2, None)
+    browser["partial"] = True
+    assert gate(tmp_path, browser)[:2] == (2, None)
+    browser["changes"][0].pop("decision")
+    code, summary, _ = gate(tmp_path, browser, "--fail-on-new")
+    assert code == 2 and summary["partial"]
+
+
+@pytest.mark.parametrize("damage", ["inputs", "pair", "clash", "truncated", "summary"])
+def test_incomplete_cli_fails_closed(tmp_path, damage):
+    data = compare(SAMPLE / "baseline.json", SAMPLE / "current.json")
+    if damage == "inputs":
+        del data["baseline"]["inputs"]
+    elif damage == "pair":
+        data["changes"][0]["pair_id"] = "pair-invalid"
+    elif damage == "clash":
+        data["changes"][0]["current"].pop("clash_id")
+    elif damage == "summary":
+        data["summary"]["current_count"] = 0
+    else:
+        data = {
+            "kind": data["kind"],
+            "schema_version": "1.0",
+            "changes": [],
+            "summary": dict.fromkeys(("new", "resolved", "persistent"), 0),
+        }
+    assert gate(tmp_path, data, "--fail-on-new")[:2] == (2, None)
+
+
+def test_review_has_its_own_read_limit(tmp_path, browser, monkeypatch):
+    from coordproof import review, revisions
+
+    assert review.MAX_REVIEW_BYTES > revisions.MAX_REPORT_BYTES
+    monkeypatch.setattr(revisions, "MAX_REPORT_BYTES", 10)
+    assert gate(tmp_path, browser)[0] == 0
+    monkeypatch.setattr(review, "MAX_REVIEW_BYTES", 10)
+    assert gate(tmp_path, browser)[:2] == (2, None)
