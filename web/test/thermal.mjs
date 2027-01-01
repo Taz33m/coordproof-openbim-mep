@@ -42,7 +42,14 @@ test('3D point correction is rotation invariant and slices reflect the symmetry 
   assert.equal(centre.temperatures.length, field.dx.length * field.dy.length * 2);
   assert.ok(Math.abs(centre.dy.reduce((s, v) => s + v, 0) - 1) < 1e-12);
   const y = field.dy.length;
-  assert.equal(centre.temperatures[y - 1], centre.temperatures[y]);
+  // The second solve interchanges width and height. Compare its
+  // transposed plane against both halves of the first solve's slice.
+  for (let x = 0; x < field.dx.length; x++)
+    for (let j = 0; j < y; j++) {
+      const value = b.field.temperatures[x * b.field.dy.length * b.field.dz.length + j];
+      for (const index of [y - 1 - j, y + j])
+        assert.ok(Math.abs(centre.temperatures[x * 2 * y + index] - value) < 1e-5);
+    }
   assert.ok(centre.temperatures[y] < edge.temperatures[y]);
   await assert.rejects(volume({ ...point, bridgeHeight: 0 }), /height/);
   await assert.rejects(volume({ ...point, layers: [{ mm: 1000, k: 0.5 }], bridgeLayer: 0 }), /mesh/);
@@ -141,4 +148,16 @@ test('Field review compares measured flux with air temperature difference and sc
   }
   for (const bad of [rows[0], rows[1].replace('01-01', '02-31'), rows[1].replace(',20', ',oops')])
     assert.throws(() => read([rows[0], bad]));
+});
+
+test('Field stability rejects a middle excursion or a diluted final-day shift', () => {
+  for (const [from, to] of [
+    [48, 96],
+    [120, 144],
+  ]) {
+    const rows = logger(144).map((r, i) => (i >= from && i < to ? r.replace(',10', ',11') : r));
+    const result = verifyField(read(rows), 0.5, 20);
+    assert.equal(result.status, 'Inconclusive');
+    assert.ok((from === 48 ? result.windowPct : result.driftPct) > 5);
+  }
 });

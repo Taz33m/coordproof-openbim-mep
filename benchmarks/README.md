@@ -447,7 +447,8 @@ and 0.05 K on the minimum inside temperature.
 
 We ran [EnergyPlus 26.2.0](https://github.com/NatLabRockies/EnergyPlus/releases/tag/v26.2.0)
 on each browser export for one constant 20/0 °C day and an 8,760-hour
-Chicago O'Hare TMY3 year. One point per estimated wall area. All six runs
+Chicago O'Hare TMY3 year. Each test cell used one point bridge and the full estimated
+wall area shown below. All six runs
 completed with zero warnings and zero severe errors. All six CSVs returned
 to the offline browser. The constant-day peak wall conduction agreed with
 U × area × 20 K to within 0.01%. The annual values are ideal sensible loads
@@ -474,8 +475,10 @@ used Hani Alkhatib's [Irish façade data, version 2](https://data.mendeley.com/d
 The [converter](field_check.py) preserves all 1,008 ten-minute rows,
 selects the ambient columns and treats flux as W/m² positive outwards.
 The browser and independent Python sums gave **1.307623 W/m²K** on
-1,006 complete records. Two missing outdoor temperatures correctly left
-the evidence **Inconclusive**. No IFC link or site visit was inferred.
+1,006 complete records. The result was **Inconclusive**. Two outdoor
+temperatures were missing. The final day differed from the preceding day
+by 11.74% and the three non-overlapping periods varied by 15.76%. Both
+exceeded the 5% stability threshold. No IFC link or site visit was inferred.
 
 ### Successive enclosure reviews
 

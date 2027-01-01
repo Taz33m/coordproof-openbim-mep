@@ -78,15 +78,19 @@ export function verifyField({ samples, step, missing, omitted }, expected, toler
   if (duration % day) reasons.push('incomplete daily cycle');
   if (Math.abs(meanDeltaK) < 5) reasons.push('mean temperature difference below 5 K');
   if (!(full.u > 0)) reasons.push('check heat-flow direction and temperature difference');
-  const previous = average(first.time, first.time + duration - day).u;
-  const span = Math.floor((2 * samples.length) / 3) * step;
-  const early = average(first.time, first.time + span).u,
-    late = average(last.time + step - span, last.time + step).u;
-  const change = (a, b) => (a > 0 && b > 0 ? Math.abs(a / b - 1) * 100 : null);
-  const driftPct = change(full.u, previous),
-    windowPct = change(late, early);
-  if (driftPct == null || driftPct > 5) reasons.push('last-day stability unconfirmed');
-  if (windowPct == null || windowPct > 5) reasons.push('early/late stability unconfirmed');
+  // Compare equally long, disjoint windows. Check the middle third too,
+  // since the first and final portions alone can hide a temporary shift.
+  const end = last.time + step;
+  const previousDay = average(end - 2 * day, end - day).u;
+  const finalDay = average(end - day, end).u;
+  const driftPct = previousDay > 0 && finalDay > 0 ? Math.abs(finalDay / previousDay - 1) * 100 : null;
+  const span = duration / 3;
+  const thirds = [0, 1, 2].map((i) => average(first.time + i * span, first.time + (i + 1) * span).u);
+  const windowPct = thirds.every((value) => value > 0)
+    ? (Math.max(...thirds) / Math.min(...thirds) - 1) * 100
+    : null;
+  if (driftPct == null || driftPct > 5 + 1e-10) reasons.push('final two days differ or lack evidence');
+  if (windowPct == null || windowPct > 5 + 1e-10) reasons.push('three periods differ or lack evidence');
   const u = full.u > 0 ? full.u : null;
   const deviationPct = u && expected != null ? (u / expected - 1) * 100 : null;
   const status = reasons.length

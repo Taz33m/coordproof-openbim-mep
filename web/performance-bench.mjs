@@ -4,6 +4,12 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+if (process.env.COORDPROOF_OFFICE)
+  assert.ok(
+    process.env.ENERGYPLUS && process.env.COORDPROOF_EPW,
+    'COORDPROOF_OFFICE requires ENERGYPLUS and COORDPROOF_EPW',
+  );
+
 async function energy(page, download, weather) {
   const dir = await mkdtemp(join(tmpdir(), 'coordproof-cell-'));
   try {

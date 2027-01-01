@@ -311,18 +311,18 @@ The equivalent massless material uses R = 1/U minus both film resistances.
   and wall conduction can differ because the cell stores heat.
 - **Apply to an existing model** loads a trusted 26.2 epJSON. Select one
   outdoor detailed wall and save a separate variant. This transfers only
-  the equivalent resistance at the source bridge density. It replaces that
-  wall's mass and surface properties. The model keeps its own geometry,
-  film settings, schedules and systems. Check the selected wall and compare
-  baseline and variant in EnergyPlus. Only test-cell CSVs can be imported
-  here. Neither workflow derives whole-building zones from IFC.
+  the equivalent resistance at the source bridge density. The copy replaces one
+  wall construction with a massless resistance. It keeps the model's
+  geometry, surface assignments, film settings, schedules and systems.
+  Check the selected wall and compare both versions in EnergyPlus. Only
+  test-cell CSVs can be imported here. Neither workflow derives zones from IFC.
 
 **Field review.** Select the observed assembly and revision or keep the
 report independent. Enter the observer, date, evidence reference, condition
 and location. Keep the original photographs or test report. To compare a
 logger with a solved IFC panel's plain U, choose **Use solved panel and
-plain U**. This copies the host and reference at that moment. Check the
-measurement location and compare a clear area away from local bridges.
+plain U**. Changing that study clears the copied reference and its result.
+Compare a clear area away from local bridges.
 
 Optional logger CSV uses regular intervals on a fixed clock. Each timestamp
 starts an interval. Use inside and outside **air** temperatures and heat
@@ -337,9 +337,10 @@ timestamp,inside_c,outside_c,flux_w_m2
 Apparent U is summed flux divided by summed air temperature difference
 over complete rows. See the [in-situ U-value study](https://assets.publishing.service.gov.uk/government/uploads/system/uploads/attachment_data/file/409428/In-situ_u-values_final_report.pdf#page=51).
 CoordProof screens for at least 72 hours in complete days, no gaps, steps
-up to an hour, absolute mean difference ≥5 K and positive U. The full
-estimate must stay within 5% of the estimate ending one day earlier.
-The last two thirds must agree with the first two thirds within 5%.
+up to an hour, absolute mean difference ≥5 K and positive U. The
+final 24 hours must agree with the preceding 24 hours within 5%.
+Across three consecutive, non-overlapping thirds of the recording, the
+highest U must be within 5% of the lowest.
 Failure makes the comparison **Inconclusive**. Otherwise the reference
 and user tolerance determine the comparison. Missing references remain
 explicit. The field JSON includes the supplied CSV. Keep it private.

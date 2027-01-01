@@ -77,7 +77,8 @@ def reference(case, scale):
         .reshape(nodes.shape)
     )
     inlet = 4 * np.sum((1 - t[0]) * load[0])
-    assert abs(inlet - 4 * np.sum(t[-1] * diagonal[-1])) < 1e-7
+    if not abs(inlet - 4 * np.sum(t[-1] * diagonal[-1])) < 1e-7:
+        raise ValueError("Reference solution failed heat balance")
     u = 1 / (
         case["rsi"] + case["rse"] + sum(layer["mm"] / 1000 / layer["k"] for layer in case["layers"])
     )
@@ -95,4 +96,5 @@ if __name__ == "__main__":
         error = abs(solution["chi"] / chi - 1)
         diff = abs(solution["minInsideC"] - cold)
         print(name, chi, cold, error, diff, flush=True)
-        assert error < 0.02 and diff < 0.05 and solution["imbalance"] < 1e-6
+        if not (error < 0.02 and diff < 0.05 and 0 <= solution["imbalance"] < 1e-6):
+            raise ValueError(f"{name} exceeded point bridge regression limits")

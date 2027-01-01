@@ -160,7 +160,7 @@ export function verificationView({ $, n, fmt, metrics, save, download, hosts, me
         const csv = await file.text();
         if (token !== fieldVersion) return;
         const expected = $('#referenceU').value ? n('#referenceU') : null,
-          tolerance = n('#tolerance');
+          tolerance = n('#fieldTolerance');
         result = verifyField(measurements(csv), expected, tolerance);
         logger = { source: file.name, csv, expected, tolerance, solvedReference: reference ?? null };
       }
@@ -192,6 +192,12 @@ export function verificationView({ $, n, fmt, metrics, save, download, hosts, me
   return {
     setPanel(panel) {
       resetEnergy();
+      if (reference) {
+        reference = null;
+        $('#referenceU').value = '';
+        resetField();
+        message('#fieldError', 'The solved panel changed. Choose a new reference before comparing.');
+      }
       thermal = panel;
       $('#epApply').disabled = $('#exportCell').disabled = !panel;
       $('#usePanel').disabled = !panel?.host;

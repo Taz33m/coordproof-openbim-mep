@@ -88,6 +88,8 @@ test('offline envelope comparison, snapshot, BCF, material changes and energy co
   const data = await report();
   await page.click('#performanceOpen');
   await page.click('#simulate');
+  const ids = await page.locator('[id]').evaluateAll((elements) => elements.map((el) => el.id));
+  assert.equal(ids.length, new Set(ids).size);
   const heat = JSON.parse(await download('#thermalSave'));
   assert.ok(heat.solution.psi > 0 && heat.solution.imbalance < 1e-6);
   assert.equal(heat.host, null);
@@ -114,10 +116,43 @@ test('offline envelope comparison, snapshot, BCF, material changes and energy co
   assert.equal(evidence.observation.condition, 'Inaccessible');
   assert.equal(evidence.host.revision, 'current');
   assert.equal(evidence.result, null);
+  const rows = Array.from(
+    { length: 96 },
+    (_, i) => new Date(Date.UTC(2025, 0, 1, i)).toISOString().slice(0, 19) + ',20,0,10',
+  );
+  await page.setInputFiles('#logger', {
+    name: 'test.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(['timestamp,inside_c,outside_c,flux_w_m2', ...rows].join('\n')),
+  });
+  await page.fill('#referenceU', '0.48');
+  await page.fill('#fieldTolerance', '6');
+  await page.click('#inspect');
+  const measured = JSON.parse(await download('#fieldSave'));
+  assert.equal(measured.logger.tolerance, 6);
+  assert.equal(measured.result.status, 'Within tolerance');
+  await page.fill('#fieldTolerance', '3');
+  await page.click('#inspect');
+  assert.equal(JSON.parse(await download('#fieldSave')).result.status, 'Outside tolerance');
   await page.fill('#findings', 'Correction');
   assert.ok(await page.isDisabled('#fieldSave'));
   await page.click('#heatTab');
+  await page.selectOption('#sectionHost', { index: 1 });
+  for (const input of await page.getByLabel('Conductivity in W/mK', { exact: true }).all())
+    await input.fill('0.2');
+  await page.click('#simulate');
+  await page.waitForSelector('#thermalSave:enabled,#thermalError:not(:empty)');
+  assert.equal(await page.textContent('#thermalError'), '');
+  await page.click('#fieldTab');
+  await page.click('#usePanel');
+  await page.click('#inspect');
+  const linked = JSON.parse(await download('#fieldSave'));
+  assert.equal(linked.logger.solvedReference.u, linked.logger.expected);
+  await page.click('#heatTab');
   await page.fill('#insideC', '15');
+  assert.ok(await page.isDisabled('#fieldSave'));
+  assert.equal(await page.inputValue('#referenceU'), '');
+  await page.click('#exampleSection');
   assert.ok(await page.isDisabled('#exportCell'));
   await page.selectOption('#dimension', '2');
   assert.ok(await page.isDisabled('#thermalSave'));
