@@ -429,6 +429,57 @@ from [Building America, Table 25](https://www1.eere.energy.gov/buildings/publica
 A controlled five-point series tests the power-law fit. The field comparison
 covers the single-reading calculation only.
 
+### 3D point bridges, EnergyPlus and field measurements
+
+The same three IFC panels use the same illustrative conductivities and
+films as above. A 40 × 40 mm square through the layers replaces the
+continuous strip. The offline browser evaluates the 1 m² panel. A separate
+[nodal solver](volume_check.py) uses a finer mesh, linear tetrahedra
+averaged over diagonal choices, lumped film areas and PyAMG. Both apply
+quarter symmetry. The regression limits are 2% on **extra** point conductance
+and 0.05 K on the minimum inside temperature.
+
+| IFC wall | Browser χ W/K | Reference χ W/K | Difference | Inside min °C | Min difference K |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Digital Hub | 0.013027 | 0.013065 | 0.29% | 10.828 | 0.008 |
+| Dental Clinic | 0.016151 | 0.016442 | 1.77% | 8.067 | 0.037 |
+| West Riverside Hospital | 0.017752 | 0.017881 | 0.72% | 9.884 | 0.013 |
+
+We ran [EnergyPlus 26.2.0](https://github.com/NatLabRockies/EnergyPlus/releases/tag/v26.2.0)
+on each browser export for one constant 20/0 °C day and an 8,760-hour
+Chicago O'Hare TMY3 year. Each test cell used one point bridge and the full estimated
+wall area shown below. All six runs
+completed with zero warnings and zero severe errors. All six CSVs returned
+to the offline browser. The constant-day peak wall conduction agreed with
+U × area × 20 K to within 0.01%. The annual values are ideal sensible loads
+for the [equivalent test cell](../web/README.md#heat-flow-and-airtightness).
+Chicago is a shared weather scenario. The projects have different wall areas.
+These are neither energy bills nor predictions for the buildings.
+
+| Source wall | Area m² | Peak wall flow on constant day W | Annual heating kWh | Annual cooling kWh |
+| --- | ---: | ---: | ---: | ---: |
+| Digital Hub | 37.80 | 2182.27 | 10626.8 | 1047.6 |
+| Dental Clinic | 224.89 | 1547.03 | 7547.5 | 738.1 |
+| West Riverside Hospital | 25.19 | 1236.64 | 6020.4 | 594.1 |
+
+Separately, we enabled annual weather in EnergyPlus's Chicago Small Office
+reference file and mapped each assembly to its south perimeter wall.
+The original and three variants finished with zero severe errors. Warnings
+increased from 352 to 579, 566 and 563 respectively, including repeated DX
+cooling coil warnings. Review the equipment and sizing before interpreting
+loads. This checks compatibility only.
+
+None of these IFCs has matching measured heat flux. For the field test we
+used Hani Alkhatib's [Irish façade data, version 2](https://data.mendeley.com/datasets/3gms2zvykb/2)
+(CC BY 4.0), Greenway Hub north-west window, 12–18 April 2025.
+The [converter](field_check.py) preserves all 1,008 ten-minute rows,
+selects the ambient columns and treats flux as W/m² positive outwards.
+The browser and independent Python sums gave **1.307623 W/m²K** on
+1,006 complete records. The result was **Inconclusive**. Two outdoor
+temperatures were missing. The final day differed from the preceding day
+by 11.74% and the three non-overlapping periods varied by 15.76%. Both
+exceeded the 5% stability threshold. No IFC link or site visit was inferred.
+
 ### Successive enclosure reviews
 
 We compared [Digital Hub](https://github.com/RWTH-E3D/DigitalHub) architecture
@@ -510,6 +561,25 @@ build/audit-env/bin/python -m pip install ifcopenshell==0.8.5 honeybee-core==1.6
 build/audit-env/bin/python benchmarks/envelope_check.py build/projects build/envelope --honeybee
 build/audit-env/bin/python benchmarks/section_check.py build/envelope
 (cd web && node --test test/performance.mjs)
+```
+
+For the optional [performance benchmark](../web/performance-bench.mjs),
+set EP to the local EnergyPlus installation directory and LOGGER_XLSX to
+the extracted workbook above. The converter checks its SHA-256. The
+browser benchmark also runs without these options for just the IFC
+and point studies. Keep all model and field files out of source control.
+
+```sh
+build/audit-env/bin/python -m pip install pyamg==5.4.1 openpyxl
+build/audit-env/bin/python benchmarks/field_check.py "$LOGGER_XLSX" build/envelope/logger.csv
+"$EP/ConvertInputFormat" -o build/envelope "$EP/ExampleFiles/RefBldgSmallOfficeNew2004_Chicago.idf"
+export ENERGYPLUS="$EP/energyplus"
+export COORDPROOF_EPW="$EP/WeatherData/USA_IL_Chicago-OHare.Intl.AP.725300_TMY3.epw"
+export COORDPROOF_ENVELOPE="$PWD/build/envelope"
+export COORDPROOF_OFFICE="$COORDPROOF_ENVELOPE/RefBldgSmallOfficeNew2004_Chicago.epJSON"
+export COORDPROOF_LOGGER="$COORDPROOF_ENVELOPE/logger.csv"
+(cd web && node envelope.mjs ../build/projects ../build/salon 3)
+build/audit-env/bin/python benchmarks/volume_check.py build/envelope
 ```
 
 ## BCF revision comparison

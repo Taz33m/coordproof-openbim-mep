@@ -1,7 +1,7 @@
 // Steady 2D conduction per metre of junction. X runs from inside to outside,
 // Y across a one-metre strip with insulated edges. Solve a unit temperature
 // difference, then scale to the specified temperatures.
-function range(x, lo, hi, field) {
+export function range(x, lo, hi, field) {
   if (!Number.isFinite(x) || x < lo || x > hi)
     throw Error(field + ' must be between ' + lo + ' and ' + hi + '.');
   return x;
@@ -34,7 +34,7 @@ function solve(a, b, stride) {
   }
 }
 
-export function section({ layers, inside, outside, rsi, rse, bridgeMm, bridgeK, bridgeLayer = -1 }) {
+export function validatePanel({ layers, inside, outside, rsi, rse, bridgeMm, bridgeK, bridgeLayer = -1 }) {
   range(inside, -100, 100, 'Inside °C');
   range(outside, -100, 100, 'Outside °C');
   range(rsi, 0.001, 2, 'Inside film resistance');
@@ -47,6 +47,15 @@ export function section({ layers, inside, outside, rsi, rse, bridgeMm, bridgeK, 
   if (!layers.length || layers.length > 16) throw Error('Use 1–16 layers.');
   if (!Number.isInteger(bridgeLayer) || bridgeLayer < -1 || bridgeLayer >= layers.length)
     throw Error('Choose a valid strip layer.');
+  for (const [i, l] of layers.entries()) {
+    range(l.mm, 0.01, 2000, 'Layer ' + (i + 1) + ' thickness (mm)');
+    range(l.k, 0.001, 500, 'Layer ' + (i + 1) + ' conductivity (W/mK)');
+  }
+}
+
+export function section(inputs) {
+  validatePanel(inputs);
+  const { layers, inside, outside, rsi, rse, bridgeMm, bridgeK, bridgeLayer = -1 } = inputs;
   const dx = [],
     dy = [],
     k = [];
@@ -64,8 +73,6 @@ export function section({ layers, inside, outside, rsi, rse, bridgeMm, bridgeK, 
   const ny = dy.length;
   let resistance = rsi + rse;
   for (const [i, l] of layers.entries()) {
-    range(l.mm, 0.01, 2000, 'Layer ' + (i + 1) + ' thickness (mm)');
-    range(l.k, 0.001, 500, 'Layer ' + (i + 1) + ' conductivity (W/mK)');
     const cells = Math.min(88, Math.max(3, Math.ceil(l.mm / 3)));
     resistance += l.mm / 1000 / l.k;
     for (let h = 0; h < cells; h++) {
