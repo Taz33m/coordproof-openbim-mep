@@ -508,7 +508,8 @@ Two external controls exercise the workflow rules.
 
 Run from `web/` with Node 24, Chrome, Python 3 and the dependencies in the
 lockfile. The first run downloads 20 public archives at pinned commits to
-the ignored build directory. Omit `--download` for repeat runs.
+the ignored build directory. The runner verifies SHA-256 digests for both
+downloaded and cached inputs. Omit `--download` for repeat runs.
 
 ```sh
 npm ci --ignore-scripts

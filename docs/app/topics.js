@@ -91,9 +91,12 @@ export async function readExport(file) {
   const version = versions.length ? parse(files[versions[0]], 'Version').getAttribute('VersionId') : 'legacy';
   if (versions.length && !['2.0', '2.1', '3.0'].includes(version)) throw Error('Use BCF 2.0, 2.1 or 3.0.');
   // Some authoring tools wrap the entire archive in an extra folder.
-  const root = versions[0]?.slice(0, -'bcf.version'.length) ?? '';
   const markups = paths.filter((n) => /(^|\/)markup\.bcf$/i.test(n));
   if (!markups.length || markups.length > maxTopics) throw Error('Expected 1–2,000 topics per export.');
+  // For legacy files infer one common prefix from <root>/<guid>/markup.bcf.
+  // All other markups and the optional project record must agree with it.
+  const prefix = markups[0].split('/').slice(0, -2);
+  const root = versions[0]?.slice(0, -'bcf.version'.length) ?? (prefix.length ? prefix.join('/') + '/' : '');
   const v3 = version === '3.0';
   const projectPaths = paths.filter((n) => /(^|\/)project\.bcfp$/i.test(n));
   let projectId = '';

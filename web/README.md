@@ -48,7 +48,7 @@ IDs and relationships. Treat it like the source files.
 
 **Issue status and geometry are separate.** Open, Active, In Progress, New
 and Reopened count as open, ignoring case. Marked closed and Marked resolved
-use the explicit Closed and Resolved labels. Reopened requires a transition
+use the explicit Closed and Resolved topic statuses. Reopened requires a transition
 from either of those to an open status. Still open requires an open status
 in both. Custom or missing statuses are compared literally without guessing
 a transition. Check the models to verify a physical fix.

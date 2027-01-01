@@ -157,22 +157,23 @@ test('offline BCF review across versions, metadata changes, filtered CSV, full J
     assert.ok(await page.isHidden('#results'));
   }
   const legacy = (text) =>
-    archive(
-      entry(
-        0,
-        `<Markup><Topic Guid="${guid(0)}"><Title/></Topic><Comment Guid="${guid(9)}"><Status>Closed</Status><Comment>${text}</Comment><Topic Guid="${guid(0)}"/></Comment></Markup>`,
-      ),
-      null,
-    );
-  await choose('baseline', legacy('A'));
-  await choose('current', legacy('B'));
+    `<Markup><Topic Guid="${guid(0)}"><Title/></Topic><Comment Guid="${guid(9)}"><Status>Closed</Status><Comment>${text}</Comment><Topic Guid="${guid(0)}"/></Comment></Markup>`;
+  const wrapped = (root, text) => ({ [root + '/' + guid(0) + '/markup.bcf']: legacy(text) });
+  await choose('baseline', archive(entry(0, legacy('A')), null));
+  await choose('current', archive({ ...wrapped('First', 'B'), ...wrapped('Second', 'C') }, null));
   await page.click('#run');
+  await page.waitForSelector('#run:enabled');
+  assert.match(await page.textContent('#notice'), /Inconsistent BCF topic paths/);
+  await choose('current', archive(wrapped('Issue export', 'B'), null));
+  await page.click('#run');
+  await page.waitForSelector('#results');
   const [row] = JSON.parse(await download('json')).rows;
   assert.deepEqual(row.changed, ['comments']);
   assert.equal(row.transition, '');
   assert.match(await page.textContent('#notes'), /Legacy/);
   await page.click('#reset');
   await page.click('#example');
+  await page.waitForSelector('#results');
   await page.click('[data-kind=Absent]');
   assert.match(await page.innerText('#topics'), /Supply duct/);
   assert.deepEqual(errors, []);
