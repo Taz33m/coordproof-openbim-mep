@@ -122,11 +122,20 @@ export function performanceView(data, $, node, download) {
       $('#subtotals').textContent = e.message;
     }
   }
-  function layerOptions() {
+  // Preserve the selected physical row across edits. If it was removed,
+  // require a new choice instead of silently bridging the entire section.
+  let layerOrder = [];
+  function layerOptions(reset = false) {
     const choice = $('#stripLayer');
+    const all = reset || choice.value === '-1';
+    const previous = layerOrder[choice.value];
+    layerOrder = [...stack.children];
+    const index = layerOrder.indexOf(previous);
     choice.replaceChildren();
+    if (!all && index < 0) option(choice, 'Select layer', '');
     option(choice, 'All layers', -1);
-    [...stack.children].forEach((_, i) => option(choice, 'Layer ' + (i + 1), i));
+    layerOrder.forEach((_, i) => option(choice, 'Layer ' + (i + 1), i));
+    choice.value = all ? '-1' : index < 0 ? '' : String(index);
   }
   function layer({ name = '', mm = '', k = '' } = {}) {
     const row = node('div', null, 'materialLine');
@@ -178,7 +187,7 @@ export function performanceView(data, $, node, download) {
     }
     $('#strip').value = a ? '0' : '40';
     $('#stripK').value = a ? '' : '0.15';
-    layerOptions();
+    layerOptions(true);
     if (!a) $('#stripLayer').value = '1';
     invalidate();
   }
@@ -235,7 +244,7 @@ export function performanceView(data, $, node, download) {
         })),
         bridgeMm: n('#strip'),
         bridgeK: n('#strip') ? n('#stripK') : null,
-        bridgeLayer: n('#strip') ? Number($('#stripLayer').value) : -1,
+        bridgeLayer: n('#strip') ? Number.parseInt($('#stripLayer').value, 10) : -1,
       };
       const { field, ...solution } = section(inputs);
       const { inside, outside } = inputs;

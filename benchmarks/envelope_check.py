@@ -139,6 +139,8 @@ def check(args, name, expected):
 
 
 if __name__ == "__main__":
+    if not __debug__:
+        raise RuntimeError("Run this audit with Python assertions enabled")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("projects", type=Path)
     parser.add_argument("results", type=Path)

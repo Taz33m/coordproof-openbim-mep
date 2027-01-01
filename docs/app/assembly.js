@@ -136,6 +136,9 @@ export function assemblyIndex(api, model, project, ids, all) {
       };
     });
   }
+  function inherited(id, definition, stair = false) {
+    return { ...properties(definition?.HasPropertySets, stair), ...properties(props.get(id), stair) };
+  }
   const classOf = (id) => api.GetNameFromTypeCode(api.GetLineType(model, id));
   function describe(index, type, obj) {
     if (voids.has(index) && type.startsWith('IfcOpening'))
@@ -143,10 +146,7 @@ export function assemblyIndex(api, model, project, ids, all) {
     if (!hostType(type)) return member(index, type);
     const typeRef = types.get(index);
     const definition = line(typeRef);
-    const values = {
-      ...properties(definition?.HasPropertySets),
-      ...properties(props.get(index)),
-    };
+    const values = inherited(index, definition);
     const stack = layers(materials.get(index) ?? materials.get(typeRef?.value));
     const predefined = obj.PredefinedType?.value ?? definition?.PredefinedType?.value;
     const parent = parents.get(index);
@@ -159,7 +159,7 @@ export function assemblyIndex(api, model, project, ids, all) {
       !('IsExternal' in values) &&
       parent &&
       classOf(parent) === 'IfcStair' &&
-      properties(props.get(parent), true).IsExternal === false
+      inherited(parent, line(types.get(parent)), true).IsExternal === false
     ) {
       stair = line({ value: parent })?.GlobalId?.value;
       if (stair) values.IsExternal = false;

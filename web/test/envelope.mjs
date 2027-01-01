@@ -103,6 +103,18 @@ test('offline envelope comparison, snapshot, BCF, material changes and energy co
   assert.equal(heat.host, null);
   await page.fill('#insideC', '15');
   assert.ok(await page.isDisabled('#thermalSave'));
+  await page.click('#addLayer');
+  assert.equal(await page.inputValue('#stripLayer'), '1');
+  await page.click('#reverse');
+  assert.equal(await page.inputValue('#stripLayer'), '2');
+  const remove = page.locator('#layerInputs button');
+  await remove.first().click();
+  assert.equal(await page.inputValue('#stripLayer'), '1');
+  await remove.nth(1).click();
+  assert.equal(await page.inputValue('#stripLayer'), '');
+  await page.click('#simulate');
+  assert.match(await page.textContent('#thermalError'), /valid strip layer/);
+  assert.ok(await page.isDisabled('#thermalSave'));
   await page.click('#airTab');
   await page.fill('#testRef', 'Meter report A');
   await page.fill('#target', '0.6');
@@ -200,4 +212,35 @@ test('offline envelope comparison, snapshot, BCF, material changes and energy co
   const disappeared = await run(example(true), example(false));
   assert.equal(disappeared.changes.find((r) => r.status === 'resolved').baseline[0].name, 'Drain line');
   assert.deepEqual(errors, []);
+});
+
+test('stair type exposure applies to a landing unless the occurrence overrides it', () => {
+  const ref = (value) => ({ value });
+  const records = {
+    1: { GlobalId: ref('stair') },
+    2: { RelatedObjects: [ref(10)], RelatingObject: ref(1) },
+    3: { RelatedObjects: [ref(1)], RelatingType: ref(4) },
+    4: { HasPropertySets: [ref(5)] },
+    5: { Name: ref('Pset_StairCommon'), HasProperties: [ref(6)] },
+    6: { Name: ref('IsExternal'), NominalValue: ref(false) },
+    7: { RelatedObjects: [ref(1)], RelatingPropertyDefinition: ref(8) },
+    8: { Name: ref('Pset_StairCommon'), HasProperties: [ref(9)] },
+    9: { Name: ref('IsExternal'), NominalValue: ref(true) },
+  };
+  const api = {
+    GetLine: (_, id) => records[id],
+    GetNameFromTypeCode: (id) => (id === 1 ? 'IfcStair' : 'IfcSlab'),
+    GetTypeCodeFromName: (n) => n,
+    GetLineType: (_, id) => id,
+  };
+  const landing = { PredefinedType: ref('LANDING') };
+  function classify(override) {
+    const ids = (_, type) =>
+      ({ IFCRELDEFINESBYTYPE: [3], IFCRELAGGREGATES: [2], IFCRELDEFINESBYPROPERTIES: override ? [7] : [] })[
+        type
+      ] ?? [];
+    return assemblyIndex(api, 0, {}, ids, [10])(10, 'IfcSlab', landing);
+  }
+  assert.equal(classify(false).assembly.external, false);
+  assert.equal(classify(true).assembly.external, null);
 });

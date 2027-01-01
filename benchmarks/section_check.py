@@ -18,7 +18,8 @@ def junction(case):
     """Linear triangles split each rectangle. Use lumped film boundary nodes."""
     layers = case["layers"]
     width = case["bridgeMm"] / 1000
-    assert 0 < width < 1 and case["bridgeLayer"] == -1
+    if not 0 < width < 1 or case["bridgeLayer"] != -1:
+        raise ValueError("Reference mesh requires a full-depth strip inside the section")
     # At most 1 mm along each edge, with exact layer and strip interfaces.
     x = []
     for layer in layers:
@@ -68,13 +69,17 @@ def check(folder, name):
     report = json.loads((folder / f"{name}.thermal.json").read_text())
     inputs, result = report["inputs"], report["solution"]
     host = report["host"]["assembly"]
-    assert abs(sum(row["mm"] for row in inputs["layers"]) - host["thicknessMm"]) < 0.01
+    if not math.isclose(
+        sum(row["mm"] for row in inputs["layers"]), host["thicknessMm"], abs_tol=0.01
+    ):
+        raise ValueError(f"{name} section thickness differs from the IFC panel")
     u = 1 / (
         inputs["rsi"]
         + inputs["rse"]
         + sum(layer["mm"] / (1000 * layer["k"]) for layer in inputs["layers"])
     )
-    assert math.isclose(u, result["u"]) and result["imbalance"] < 1e-6
+    if not math.isclose(u, result["u"]) or not 0 <= result["imbalance"] < 1e-6:
+        raise ValueError(f"{name} section failed U-value or heat balance check")
     conductance, cold = junction(inputs)
     error = abs(result["l2d"] / conductance - 1)
     temp = abs(result["minInsideC"] - cold)
@@ -82,7 +87,8 @@ def check(folder, name):
         f"{name} — U {u:.5f}, L2D {result['l2d']:.5f} vs {conductance:.5f}, "
         f"relative error {error:.3%}, cold spot difference {temp:.3f} K"
     )
-    assert error < 0.02 and temp < 0.3
+    if not (error < 0.02 and temp < 0.3):
+        raise ValueError(f"{name} exceeds 2% conductance or 0.3 K temperature tolerance")
 
 
 if __name__ == "__main__":
