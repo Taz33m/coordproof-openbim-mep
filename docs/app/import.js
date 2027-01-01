@@ -2,14 +2,14 @@ import { unzipSync } from './vendor/archive.js';
 import { maxTopics, maxBytes, maxXmlBytes, maxEntries, resources, collectResources } from './bcf.js';
 
 const guid = /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i;
-function unpack(bytes) {
+export function unpack(bytes, { include, entries = maxEntries } = {}) {
   const names = new Set();
   let size = 0;
   return unzipSync(bytes, {
     filter(entry) {
       const { name, originalSize } = entry;
       if (
-        names.size >= maxEntries ||
+        names.size >= entries ||
         name.length > 300 ||
         !name ||
         name.includes('//') ||
@@ -19,6 +19,7 @@ function unpack(bytes) {
         throw Error('Unsafe or duplicate BCF entry.');
       names.add(name.toLowerCase());
       if (name.endsWith('/') || Object.hasOwn(Object.prototype, name)) return false;
+      if (include && !include(name)) return false;
       // The file itself has already passed the compressed size check.
       const length = entry.compression === 0 ? entry.size : originalSize;
       size += length;
@@ -29,7 +30,7 @@ function unpack(bytes) {
   });
 }
 
-function parse(bytes, tag) {
+export function parse(bytes, tag) {
   if (!bytes) throw Error('Missing BCF ' + tag + '.');
   if (bytes.length > maxXmlBytes) throw Error('BCF XML exceeds 1 MiB.');
   const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
@@ -39,12 +40,12 @@ function parse(bytes, tag) {
     throw Error('Invalid BCF ' + tag + '.');
   return doc.documentElement;
 }
-function id(node) {
+export function id(node) {
   const value = node?.getAttribute('Guid');
   if (!guid.test(value)) throw Error('Invalid BCF identifier.');
   return value.toLowerCase();
 }
-function field(element, tag, max = 512) {
+export function field(element, tag, max = 512) {
   const value = element.querySelector(':scope > ' + tag)?.textContent?.trim() ?? '';
   if (value.length > max) throw Error('Oversized BCF ' + tag + '.');
   return value;

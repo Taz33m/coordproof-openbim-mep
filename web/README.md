@@ -21,6 +21,55 @@ Opening the hosted page loads code, fonts and images. Only the example button
 or sample URL fetches the compressed public example. Exports include filenames,
 IDs and relationships. Treat it like the source files.
 
+## Compare BCF revisions
+
+[Open BCF review](https://taz33m.github.io/coordproof-openbim-mep/app/bcf.html) ·
+[Try a weekly review](https://taz33m.github.io/coordproof-openbim-mep/app/bcf.html?sample) ·
+[Benchmark results](../benchmarks/README.md#bcf-revision-comparison)
+
+1. Export issues for the same project and filters on both dates. Include
+   closed topics. Keep the original topic GUIDs when exporting again.
+2. Drop the earlier archive on **Baseline** and the later one on **Current**.
+   You can also drop both on Baseline. Check the order before comparing.
+3. Select **Compare topics**. Check the matching ID count and any warnings.
+   Choose **Changed** and filter by status, assignment or comments. Expand
+   a topic to read both versions. Search matches both titles, assignees and GUIDs.
+4. **Filtered CSV** gives the meeting list across all matching pages, including
+   old and new statuses, assignees, priorities, deadlines, labels and comment
+   counts. **All JSON** includes both records, descriptions, comment bodies,
+   authors and comparison warnings. Protect these downloads like the originals.
+
+| Result | What the two exports establish |
+| --- | --- |
+| New | Only the current export contains this GUID. |
+| Changed | A tracked field differs on the same GUID. |
+| Unchanged | All tracked fields agree on the same GUID. |
+| Absent | Only the baseline contains this GUID. Check filters and ID changes before acting. |
+
+**Issue status and geometry are separate.** Open, Active, In Progress, New
+and Reopened count as open, ignoring case. Marked closed and Marked resolved
+use the explicit Closed and Resolved topic statuses. Reopened requires a transition
+from either of those to an open status. Still open requires an open status
+in both. Custom or missing statuses are compared literally without guessing
+a transition. Check the models to verify a physical fix.
+
+The reader supports zipped BCF 2.0, 2.1 and 3.0, including a single wrapping
+folder. It also recognizes unversioned legacy markups with comment statuses
+and matching topic references, as seen in Schependomlaan. Comment statuses
+remain on the comments. A missing project ID, a folder that differs from the
+markup GUID, or fewer than half the larger export's topics in common triggers
+a warning. Conflicting project IDs, duplicate topic IDs, empty exports and
+zero shared GUIDs stop comparison. No automatic matches by title or location.
+
+The comparison checks title, status, type, assignee, priority, due date,
+stage, description, labels and comments. Comment identity, text, author,
+date and legacy status fields are compared. Label and comment ordering,
+topic timestamps, attachments, cameras and geometry are ignored. This path
+runs independently of [BCF 3.0 exchange with IFC models](#share-issues).
+It reads UTF-8 XML locally and skips attachment payloads. Per export the
+limits are 128 MiB compressed, 20,000 ZIP entries, 2,000 topics, 16 MiB
+of selected XML and 1 MiB per XML file.
+
 ## Model inputs
 
 | Mode | Baseline | Current |

@@ -7,6 +7,10 @@ and uses semantic versioning for source and evidence-contract releases.
 
 ### Added
 
+- Compare BCF issue exports locally without IFC files. Match topic GUIDs,
+  inspect status, assignee and comment changes, and download CSV or JSON.
+  Keep topics absent from an export separate from explicit closures.
+
 - Simulate steady 2D heat flow for an envelope section and check
   measured blower-door readings against a project ACH50 target.
   Save inputs, temperature fields and results locally.
