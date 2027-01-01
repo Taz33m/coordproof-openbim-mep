@@ -1,0 +1,142 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { readFile } from 'node:fs/promises';
+import { chromium } from 'playwright-core';
+import { unzipSync, strFromU8 } from 'fflate';
+import { example } from '../../docs/app/envelope-example.js';
+import { takeoff } from '../../docs/app/energy.js';
+import { fabric } from '../../docs/app/envelope.js';
+
+test('fabric tracks lost insulation separately from missing or added assemblies', () => {
+  const host = {
+    id: 'one',
+    name: '=1+2',
+    type: 'IfcWall',
+    assembly: {
+      external: true,
+      insulated: true,
+      layers: [{ name: 'Wool', mm: 100, insulation: true }],
+      u: 0.25,
+      areaM2: 12,
+    },
+  };
+  const next = { ...host, assembly: { ...host.assembly, insulated: false, layers: [] } };
+  const schedule = fabric(
+    [{ hosts: [host, { ...host, id: 'two' }] }, { hosts: [next, { ...next, id: 'three' }] }],
+    [[0], [1]],
+    false,
+  );
+  const flags = (id) => schedule.find((s) => s.id === id).flags;
+  assert.ok(flags('one').includes('Insulation evidence lost'));
+  assert.deepEqual(flags('two'), ['Missing or reclassified']);
+  assert.deepEqual(flags('three'), ['Added to scope']);
+  const csv = takeoff({ schedule });
+  assert.ok(csv.includes('"\'=1+2"') && csv.includes('0.25,3,'));
+});
+
+test('offline envelope comparison, snapshot, BCF, material changes and energy context', async (t) => {
+  const server = spawn('python3', [
+    '-u',
+    '-m',
+    'http.server',
+    '0',
+    '--bind',
+    '127.0.0.1',
+    '--directory',
+    '../docs',
+  ]);
+  t.after(() => server.kill());
+  const [msg] = await once(server.stdout, 'data');
+  const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('http://127.0.0.1:' + msg.toString().match(/port (\d+)/)[1] + '/app/?envelope');
+  await page.waitForSelector('body[data-ready]');
+  await page.context().setOffline(true);
+  async function download(button) {
+    const pending = page.waitForEvent('download');
+    await page.click(button);
+    return readFile(await (await pending).path());
+  }
+  async function report() {
+    await page.waitForSelector('#review:not([hidden]), #notice:not(:empty)');
+    assert.equal(await page.textContent('#notice'), '');
+    return JSON.parse(await download('#save'));
+  }
+  await page.click('#envelopeDemo');
+  const data = await report();
+  assert.equal(data.partial, false);
+  assert.equal(data.format, 'coordproof-envelope-v1');
+  assert.equal(data.changes.length, 4);
+  assert.equal(data.changes.filter((r) => r.status === 'new')[0].current[0].name, 'Drain line');
+  const shifted = data.changes.find((c) => c.detail.shiftMm);
+  assert.equal(shifted.detail.shiftMm, 600);
+  assert.deepEqual(shifted.detail.points[1].xyzM, [1, 0, 1.93]);
+  assert.equal(data.changes.filter((c) => c.detail.points[1].through).length, 3);
+  assert.equal(data.changes.filter((c) => c.findings.includes('Bridge risk')).length, 3);
+  assert.equal(data.schedule[0].current.areaM2, 18.95);
+  assert.ok(data.schedule[0].flags.includes('Insulation reduced by 40 mm'));
+  await page.selectOption('#risk', 'Opening');
+  assert.equal(await page.locator('#list .row').count(), 1);
+  assert.match(await page.textContent('#list'), /Supply duct/);
+  assert.doesNotMatch(await page.textContent('#list'), /Bridge risk/);
+  await page.selectOption('#risk', 'Shift');
+  assert.match(await page.textContent('#evidence'), /600 mm/);
+  const bytes = await download('#bcf');
+  const zip = unzipSync(bytes);
+  const markups = Object.keys(zip).filter((name) => name.endsWith('markup.bcf'));
+  assert.equal(markups.length, 1);
+  assert.match(strFromU8(zip[markups[0]]), /envelope review .*600 mm/);
+  await page.setInputFiles('#bcfFile', { name: 'a.bcf', mimeType: 'application/zip', buffer: bytes });
+  await page.waitForSelector('#importNote:not(:empty)');
+  assert.match(await page.textContent('#importNote'), /1 linked/);
+  await page.click('#approve');
+  await page.click('#confirm');
+  await page.waitForSelector('#approve:has-text("Revoke")');
+  assert.ok(!(await page.evaluate(() => JSON.stringify(localStorage).includes('0CPenvelope'))));
+  await page.click('#schedule');
+  assert.match((await download('#takeoff')).toString(), /Mineral wool 80 mm/);
+  const hb = JSON.parse(await download('#context'));
+  assert.equal(hb.shade_meshes.length, 1);
+  const mesh = hb.shade_meshes[0].geometry;
+  assert.ok(mesh.faces.length > 12);
+  assert.equal(Math.max(...mesh.vertices.map((v) => v[2])), 3.2);
+  await page.click('.assembly');
+  assert.equal(await page.textContent('#state'), 'Garden facade');
+  async function run(a, b) {
+    // Each reset loads a fresh local worker and WASM before choosing any file.
+    await page.context().setOffline(false);
+    await page.click('#reset');
+    await page.waitForSelector('body[data-ready]');
+    await page.context().setOffline(true);
+    for (const [i, text] of [a, b].entries())
+      if (text)
+        await page.setInputFiles('#slot' + i + ' input', {
+          name: i + '.ifc',
+          mimeType: 'application/octet-stream',
+          buffer: Buffer.from(text),
+        });
+    await page.click('#run');
+    return report();
+  }
+  const revised = example(true).replace('LAYER(#14,80.', 'LAYER(#14,70.');
+  const changed = await run(example(false), revised);
+  assert.equal(changed.changes.find((r) => r.detail.shiftMm).decision, 'reopened');
+  const snapshot = await run(example(true));
+  assert.ok(snapshot.snapshot && snapshot.changes.every((c) => c.status === 'present'));
+  assert.ok(await page.isHidden('#revision'));
+  const unknown = await run(example(false), example(true).replace("'IsExternal'", "'Unknown'"));
+  assert.ok(unknown.partial && unknown.changes.every((c) => c.status === 'unverified'));
+  const missing = await run(
+    example(true),
+    example(true).replace('0CPenvelope00000000060', '0CPenvelope00000000260'),
+  );
+  assert.equal(missing.changes.find((r) => !r.current[0]).status, 'unverified');
+  const disappeared = await run(example(true), example(false));
+  assert.equal(disappeared.changes.find((r) => r.status === 'resolved').baseline[0].name, 'Drain line');
+  assert.deepEqual(errors, []);
+});

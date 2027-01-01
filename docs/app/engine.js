@@ -80,23 +80,33 @@ function overlap(a, b) {
 // A slab triangle can span the boxes of thousands of small fittings.
 // Reject it against the whole fitting before descending its BVH, then
 // test only the triangles in leaves crossed by the actual slab face.
-function crosses(a, b) {
+function crosses(a, b, trace) {
   const box = a.geometry.boundingBox;
-  let face;
+  let face,
+    found = false;
   const inner = {
     intersectsBounds: (bounds) => bounds.intersectsTriangle(face),
-    intersectsTriangle: (tri) => face.intersectsTriangle(tri),
-  };
-  return b.shapecast({
-    intersectsBounds: (bounds) => bounds.intersectsBox(box),
     intersectsTriangle: (tri) => {
-      if (!box.intersectsTriangle(tri)) return false;
-      face = tri;
-      return a.shapecast(inner);
+      if (!trace) return face.intersectsTriangle(tri);
+      if (face.intersectsTriangle(tri, trace.segment, true)) {
+        found = true;
+        trace.record();
+      }
+      return false;
     },
-  });
+  };
+  return (
+    b.shapecast({
+      intersectsBounds: (bounds) => bounds.intersectsBox(box),
+      intersectsTriangle: (tri) => {
+        if (!box.intersectsTriangle(tri)) return false;
+        face = tri;
+        return a.shapecast(inner);
+      },
+    }) || found
+  );
 }
-function penetration(a, b, budget) {
+function penetration(a, b, budget, trace) {
   let deepest;
   for (const first of a.parts)
     for (const second of b.parts) {
@@ -106,7 +116,7 @@ function penetration(a, b, budget) {
         other = budget.world(second);
       const left = bvh(part),
         right = bvh(other);
-      if (crosses(left, right) || inside(part, other, budget) || inside(other, part, budget)) {
+      if (crosses(left, right, trace) || inside(part, other, budget) || inside(other, part, budget)) {
         const depth = measure(part, other, budget);
         if (depth.mm === null) return depth;
         if (!deepest || depth.mm > deepest.mm) deepest = depth;
@@ -146,7 +156,7 @@ export function revisionBudget() {
   return { world: placementCache(), checks: 0, probes: 0, rays: 0, projections: 0, scanned: 0, hits: 0 };
 }
 
-export function detect(a, b, baseline, budget = revisionBudget()) {
+export function detect(a, b, baseline, budget = revisionBudget(), traceFor) {
   const index = spatialIndex([...(b ?? a)]);
   const pairs = new Map();
   function visit(left, node) {
@@ -164,9 +174,10 @@ export function detect(a, b, baseline, budget = revisionBudget()) {
       const ids = [left.id, right.id],
         key = ids.join('/');
       const reuse = baseline && baseline.unchanged.has(left.parts) && baseline.unchanged.has(right.parts);
-      const depth = reuse ? baseline.before.get(key)?.depth : penetration(left, right, budget);
+      const trace = traceFor?.(right);
+      const depth = reuse ? baseline.before.get(key)?.depth : penetration(left, right, budget, trace);
       if (!depth) continue;
-      pairs.set(key, { ids, depth });
+      pairs.set(key, { ids, depth, ...(trace && { contact: trace.finish() }) });
       if (++budget.hits > 20000) throw Error('More than 20,000 clashes. Compare a smaller area.');
     }
   }

@@ -26,6 +26,21 @@ or run the Python CLI with IfcOpenShell to check clearances and flag new clashes
 
 [Quick start](#quick-start) · [Self-host](#self-host) · [Offline example](#compare-reports-without-installing) · [Agent skill](#agent-skill) · [CLI](#installable-cli) · [Evidence packages](#build-and-verify-a-delivery) · [Documentation](#documentation) · [Contribute](#contributing)
 
+## Building envelope review
+
+[Open the 3D facade example](https://taz33m.github.io/coordproof-openbim-mep/app/?envelope&sample).
+A drain now crosses the wall. The exhaust duct still crosses it, **600 mm
+from its previous position**. Choose **Shift** to find it. Open **Envelope
+schedule** to see the insulation change from 120 to 80 mm.
+
+[Review your own IFCs](https://taz33m.github.io/coordproof-openbim-mep/app/?envelope)
+as a snapshot or across revisions. Inspect modeled openings, screen for
+thermal bridge risks, and export BCF issues, a quantity schedule or Honeybee
+shading geometry. Thermal and sealing performance require separate verification.
+
+[Scope and limitations](web/README.md#building-envelope-review) ·
+[Real project results](benchmarks/README.md#building-envelope-review)
+
 ## Quick start
 
 1. [Open CoordProof](https://taz33m.github.io/coordproof-openbim-mep/app/).

@@ -272,7 +272,7 @@ export function createViewer(host, setAvailable) {
   };
   return {
     fit,
-    show(items, pair, isolated, reframe, section) {
+    show(items, pair, isolated, reframe, section, contactCenter) {
       clear();
       const selected = pair.filter(Boolean);
       surroundings(items, selected, isolated);
@@ -282,6 +282,7 @@ export function createViewer(host, setAvailable) {
       const material = context.mesh.material[1];
       const planes = [];
       if (section && selected.length) {
+        if (contactCenter) focus.setFromCenterAndSize(new Vector3(...contactCenter), new Vector3(1, 1, 1));
         const bounds = focus.clone().expandByScalar(0.5);
         for (let i = 0; i < 3; i++) {
           const axis = new Vector3().setComponent(i, 1);

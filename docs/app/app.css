@@ -1054,3 +1054,90 @@ dialog :is(input, textarea, select) {
 #approveGroup:hover {
   background: #2869aa;
 }
+
+#kind {
+  margin-top: 22px;
+}
+#mode {
+  margin-top: 8px;
+}
+#heading {
+  font-weight: inherit;
+}
+#envelopeNote,
+#evidence {
+  font-size: 12px;
+  margin: 8px 0;
+}
+#envelopeDemo {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--blue);
+}
+#envelopeTools {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 7px 0;
+}
+#envelopeTools > * {
+  font: inherit;
+  font-size: 12px;
+  padding: 6px;
+  flex: 1;
+  white-space: nowrap;
+}
+#envelopeTools select {
+  background: #12171f;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--ink);
+}
+#schedule {
+  color: var(--blue);
+}
+#fabric {
+  width: min(730px, 94vw);
+  font-size: 13px;
+}
+#fabric .actions {
+  margin: 9px 0;
+}
+#fabric input {
+  width: auto;
+  max-width: 100%;
+}
+#assemblies {
+  max-height: 40dvh;
+  overflow: auto;
+}
+.assembly {
+  display: grid;
+  width: 100%;
+  gap: 6px;
+  text-align: left;
+  padding: 13px;
+  margin-bottom: 6px;
+  overflow-wrap: anywhere;
+}
+.assembly code,
+.assembly small {
+  font-size: 12px;
+  color: var(--soft);
+}
+#evidence {
+  color: #ffce72;
+  overflow-wrap: anywhere;
+}
+#fabric label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+#fabric input[type='search'] {
+  flex: 1;
+}
+#fabric button.assembly {
+  white-space: normal;
+}

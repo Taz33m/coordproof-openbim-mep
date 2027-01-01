@@ -334,3 +334,87 @@ is by W. Solihin, OpenIFC Model Repository, University of Auckland
 [Dental Clinic](https://huggingface.co/datasets/ifc-bench/ifc-bench/blob/2cf7ed638dda9e2e5ab8ffbf235d66c938ad6bc1/projects/dental_clinic/model_card.md)
 is from BSI Medical-Dental Test Files, 2020
 ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
+
+## Building envelope review
+
+[Try the controlled example](https://taz33m.github.io/coordproof-openbim-mep/app/?envelope&sample)
+or read the [screening rules and export limits](../web/README.md#building-envelope-review).
+The following measurements use original project files. Each snapshot combines
+architecture with services at a single point in time. A contact is a unique
+member and host pair. A pair can reach both estimated panel faces and also
+intersect a linked opening. The counts overlap.
+
+| Snapshot | Exterior / scheduled hosts | Contacts | Both faces | Linked opening | Unverified | Median |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Digital Hub | 104 / 104 | 103 | 28 | 10 | 4 | 2.339 s |
+| Dental Clinic | 80 / 83 | 200 | 25 | 0 | 0 | 4.340 s |
+| West Riverside Hospital | 230 / 230 | 101 | 12 | 34 | 0 | 3.340 s |
+
+All three reports have partial coverage. The architecture files contain
+3, 31 and 202 elements without representations respectively. Dental Clinic
+also has a damaged MEP file with 5,660 excluded elements. Four Digital Hub
+contacts lack a measured depth. Approvals stay disabled on partial reports.
+
+[Independent checks](envelope_check.py) with IfcOpenShell 0.8.5 matched the
+IFC exterior and thermal transmittance properties for all 417 scheduled hosts.
+Only the 104 Digital Hub hosts supplied U-values. Honeybee Core 1.64.99
+loaded all three HBJSON files and matched all 414 exterior GlobalIds as context
+meshes. These meshes have no thermal zones or assigned constructions.
+
+IfcOpenShell found solid intersections for **65 of 65** pairs flagged as
+reaching both faces, using a 0.1 mm tolerance. This positive check only
+tests intersection. It cannot establish full traversal, missed contacts,
+thermal performance or airtightness. For Dental Clinic, IfcOpenShell could
+not read the project from the original MEP file. The audit removed one
+damaged STEP line containing a 655,360-byte NUL block from a temporary copy.
+The browser read the original. Neither process reconstructs the missing data.
+
+### Successive enclosure reviews
+
+The [six Salon Studios revisions](#successive-project-revisions) exercise
+incomplete evidence. The contacted walls lack exterior flags. Every pair
+in the union of both revisions stayed unverified, including contacts that
+disappeared. The first interval also flagged a material change.
+
+| From | To | Current contacts | Unverified across both | Median |
+| --- | --- | ---: | ---: | ---: |
+| 1c4c5919 | 61bd4d6a | 53 | 53 | 0.832 s |
+| 61bd4d6a | 242213df | 53 | 53 | 0.839 s |
+| 242213df | 3ee9f833 | 17 | 56 | 0.823 s |
+| 3ee9f833 | b8945ba3 | 11 | 14 | 0.277 s |
+| b8945ba3 | e4db2ddc | 11 | 11 | 0.340 s |
+
+The [controlled tests](../web/test/envelope.mjs) exercise verified changes,
+including a new drain, a 600 mm exhaust shift and a reduction from 120 to
+80 mm of modeled insulation. Verified change detection still needs testing
+on successive production exports with reliable exterior flags.
+
+### Reproduce the envelope measurements
+
+Each row uses three fresh pages in Chrome 159 on macOS arm64. Once the
+local app loads, the runner takes the page offline before selecting files.
+It measures from the review click to two frames after canvas creation at
+0.1 mm. All three JSON exports matched byte for byte within each case.
+
+Download the following files from the [pinned IFC-Bench projects](https://huggingface.co/datasets/ifc-bench/ifc-bench/tree/2cf7ed638dda9e2e5ab8ffbf235d66c938ad6bc1/projects)
+into matching directories under `build/projects/`. The [runner](../web/envelope.mjs)
+checks all input hashes. [Digital Hub](https://github.com/RWTH-E3D/DigitalHub)
+is by RWTH Aachen University, E3D (2020, MIT). See [above](#reproduce-in-chrome)
+for Dental Clinic and West Riverside Hospital credits.
+
+- `digital_hub/` — `arc.ifc`, `ventilation.ifc`, `plumbing.ifc`
+- `dental_clinic/` — `arc.ifc`, `mep.ifc`
+- `west_riverside_hospital/` — `arc_ifc4.ifc`, `mech_ifc4.ifc`
+
+Use Node 24, Chrome and Python 3.11. The first runner downloads Salon Studios.
+The second writes review files locally when COORDPROOF_ENVELOPE is set.
+Run the optional Python audit in an environment with IfcOpenShell and
+Honeybee Core as listed above.
+
+```sh
+npm ci --prefix web --ignore-scripts
+mkdir -p build/envelope
+(cd web && node successive.mjs ../build/salon 1 --download)
+(cd web && COORDPROOF_ENVELOPE="$PWD/../build/envelope" node envelope.mjs ../build/projects ../build/salon 3)
+python benchmarks/envelope_check.py build/projects build/envelope --honeybee
+```

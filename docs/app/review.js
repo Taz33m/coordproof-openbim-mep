@@ -26,6 +26,10 @@ export function groupPairs(rows, itemsFor, decision, origin, single) {
       row.status,
       row.depths,
       row.reason,
+      row.detail?.role,
+      row.detail?.insulated,
+      row.detail?.shiftMm,
+      row.detail?.points.map((p) => [p?.through, p?.solid, !!p?.openings]),
       decision(row),
     ]);
     if (!groups.has(key)) groups.set(key, []);
@@ -73,12 +77,16 @@ export function approvals(data, itemsFor) {
         data.origin.forEach((x, i) => (transform[i + 12] += x));
         parts.push([mesh, transform]);
       }
-      return digest([item.type, item.typeId, item.name, parts]);
+      return digest([item.type, item.typeId, item.name, parts, ...(item.assembly ? [item.assembly] : [])]);
     });
   }
   function geometryFor(row) {
     return Promise.all(
-      [0, 1].map((rev) => Promise.all(itemsFor(row, rev).map((item) => (item ? itemHash(item) : null)))),
+      [0, 1].map(async (rev) => {
+        const hashes = await Promise.all(itemsFor(row, rev).map((item) => (item ? itemHash(item) : null)));
+        if (row.detail) hashes.push(await digest(row.detail.points[rev]));
+        return hashes;
+      }),
     );
   }
   async function identify(row) {
@@ -123,7 +131,7 @@ export function approvals(data, itemsFor) {
   }
   async function load() {
     if (!globalThis.crypto?.subtle) throw Error('Approvals require HTTPS or localhost.');
-    storageKey = prefix + (await digest(projects));
+    storageKey = prefix + (await digest(data.schedule ? ['envelope', ...projects] : projects));
     saved = read();
     if (!saved.size) return;
     for (let i = 0; i < data.candidates.length; i += 64)

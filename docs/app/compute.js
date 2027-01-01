@@ -5,6 +5,9 @@ import { changes, detect, revisionBudget, validate } from './engine.js';
 import { axisPolylines, circleSegments, definition, isSolidType, place } from './placement.js';
 import { elbow, usesDegrees } from './elbow.js';
 
+import { assemblyIndex } from './assembly.js';
+import { prepareEnvelope, contacts, envelopeRows, fabric } from './envelope.js';
+
 const api = new IfcAPI();
 const windowBytes = 4 * 1024 * 1024;
 const excluded = new Set([
@@ -166,7 +169,7 @@ function integrityCheck(model) {
   return missing;
 }
 
-function read(file, limits, filter, baseline) {
+function read(file, limits, filter, baseline, envelope) {
   const integrity = { damaged: false, excluded: [] };
   const model = openModel(file, integrity);
   try {
@@ -182,13 +185,19 @@ function read(file, limits, filter, baseline) {
     const expected = new Map(),
       ids = new Set();
     const unrepresented = [];
+    const describe = envelope && assemblyIndex(api, model, projectLine, lineIds, all);
+    const openings = [];
+    const voids = [];
     for (const index of all) {
       const type = api.GetNameFromTypeCode(api.GetLineType(model, index));
-      if (excluded.has(type) || type.startsWith('IfcOpening')) continue;
-      const line = api.GetLine(model, index),
-        id = idOf(line);
+      if (!envelope && (excluded.has(type) || type.startsWith('IfcOpening'))) continue;
+      const line = api.GetLine(model, index);
+      const meta = describe ? describe(index, type, line) : null;
+      if (envelope && !meta) continue;
+      const id = idOf(line);
       if (ids.has(id)) throw Error('Duplicate element GlobalId. Check the export.');
       ids.add(id);
+      if (meta?.voidHost) openings.push([index, meta.voidHost]);
       if (!line.Representation) {
         unrepresented.push(id);
         continue;
@@ -201,7 +210,20 @@ function read(file, limits, filter, baseline) {
           continue;
         }
       }
-      expected.set(index, { type, id, name: value(line.Name) || type, parts: [], box: new Box3() });
+      expected.set(index, { ...meta, type, id, name: value(line.Name) || type, parts: [], box: new Box3() });
+    }
+    const openingHosts = new Map();
+    for (const [index, host] of openings) {
+      const panel = expected.get(host);
+      if (!panel?.assembly || panel.assembly.external === false) {
+        expected.delete(index);
+        continue;
+      }
+      if (!expected.has(index)) panel.missingOpening = true;
+      else {
+        expected.get(index).host = panel.id;
+        openingHosts.set(index, panel);
+      }
     }
     // RelatingType is a stable IFC identity. Names and express IDs are not.
     const types = new Map();
@@ -255,10 +277,17 @@ function read(file, limits, filter, baseline) {
         if (item.parts.length) {
           if (old && equal(item.parts, old.parts)) item.parts = old.parts;
           if (item.parts.some((p) => p.geometry.recovered)) recovered++;
-          items.push(item);
+          if (item.voidHost) {
+            voids.push(item);
+            if (item.incomplete) openingHosts.get(mesh.expressID).missingOpening = true;
+          } else items.push(item);
           expected.delete(mesh.expressID);
         }
       });
+    }
+    for (const id of expected.keys()) {
+      const panel = openingHosts.get(id);
+      if (panel) panel.missingOpening = true;
     }
     if (expected.size && !items.length)
       throw Error(
@@ -273,21 +302,33 @@ function read(file, limits, filter, baseline) {
       throw Error('No verifiable geometry remains. Re-export the damaged IFC.');
     if (!items.length && !filter)
       throw Error('No physical elements with triangle geometry in this scope. Check the IFC class.');
-    return { project, items, unrepresented, emptyParts, recovered, triangles, ...integrity };
+    return {
+      project,
+      items,
+      voids: voids.filter((v) => !expected.has(v.voidHost)),
+      unrepresented,
+      emptyParts,
+      recovered,
+      triangles,
+      ...integrity,
+    };
   } finally {
     api.CloseModel(model);
   }
 }
 
 const sampleTypes = [['IfcUnitaryEquipment', 'IfcElementAssembly'], ['IfcElectricDistributionBoard']];
-async function compare({ files, layout, sample, filters = [], rules }) {
+async function compare({ files, layout, sample, filters = [], rules, envelope = false }) {
   const models = [],
     limits = { parts: 0, bytes: 0 };
   for (const [index, file] of files.entries()) {
     status('Reading ' + file.name);
     const side = layout.find((row) => row.includes(index)).indexOf(index);
     try {
-      models.push({ ...read(file, limits, filters[side], models[layout[0][side]]), name: file.name });
+      models.push({
+        ...read(file, limits, filters[side], models[layout[0][side]], envelope),
+        name: file.name,
+      });
     } catch (error) {
       const message =
         (WebAssembly.Exception && error instanceof WebAssembly.Exception) || !(error instanceof Error)
@@ -308,13 +349,13 @@ async function compare({ files, layout, sample, filters = [], rules }) {
   });
   const width = layout[0].length;
   for (const indices of layout) {
-    if (new Set(indices.map((i) => models[i].project)).size !== width)
+    if (!envelope && new Set(indices.map((i) => models[i].project)).size !== width)
       throw Error(
         'Use distinct project IDs for each discipline. For revisions of the same project, choose One model.',
       );
   }
   // Pair and BCF keys must remain unambiguous across the federation.
-  if (width > 2) {
+  if (width > 2 || envelope) {
     const owners = new Map();
     for (const indices of layout)
       indices.forEach((index, side) => {
@@ -325,7 +366,19 @@ async function compare({ files, layout, sample, filters = [], rules }) {
         }
       });
   }
-  const matrix = rules ?? [{ sides: width === 1 ? [0, 0] : [0, 1] }];
+  const snapshot = envelope && layout[0].every((index, side) => index === layout[1][side]);
+  const checks = rules ?? [{ sides: width === 1 ? [0, 0] : [0, 1] }];
+  const matrix = envelope
+    ? checks.flatMap((rule) => {
+        const [a, b] = rule.sides;
+        return a === b ? [rule] : [rule, { ...rule, sides: [b, a] }];
+      })
+    : checks;
+  if (envelope) {
+    prepareEnvelope(models);
+    if (!models.some((m) => m.hosts.length))
+      throw Error('No exterior or unclassified walls, slabs, roofs or insulation with geometry.');
+  }
   const sets = layout.map((indices) =>
     indices.map((idx, side) =>
       models[idx].items.filter((item) => !sample || sampleTypes[side].includes(item.type)),
@@ -342,22 +395,27 @@ async function compare({ files, layout, sample, filters = [], rules }) {
   function run(rev, previous) {
     const budget = revisionBudget();
     return matrix.map(({ sides: [a, b] }, index) =>
-      detect(
-        sets[rev][a],
-        a === b ? null : sets[rev][b],
-        previous && !sample ? { unchanged, before: previous[index] } : null,
-        budget,
-      ),
+      envelope
+        ? contacts(models[layout[rev][a]], models[layout[rev][b]], limits.origin.toArray(), budget)
+        : detect(
+            sets[rev][a],
+            a === b ? null : sets[rev][b],
+            previous && !sample ? { unchanged, before: previous[index] } : null,
+            budget,
+          ),
     );
   }
   status('Checking baseline geometry');
   const before = run(0);
   status('Checking current geometry');
-  const after = run(1, before);
+  const after = snapshot ? before : run(1, before);
   const rows = [];
   matrix.forEach(({ sides, limit }, index) => {
-    for (const row of changes(before[index], after[index])) {
-      if (width > 2) row.sides = sides;
+    const delta = envelope
+      ? envelopeRows(before[index], after[index], sides, lookups)
+      : changes(before[index], after[index]);
+    for (const row of delta) {
+      if (width > 2 || envelope) row.sides = sides;
       if (limit != null) row.limit = limit;
       // A newly added element in a readable baseline is a new pair. Losing
       // an ID or a body can never prove that an existing clash was fixed.
@@ -374,7 +432,16 @@ async function compare({ files, layout, sample, filters = [], rules }) {
       rows.push(row);
     }
   });
-  for (const model of models) model.unrepresented = model.unrepresented.length;
+  const schedule = envelope ? fabric(models, layout, snapshot) : null;
+  const uncertain = envelope && models.some((m) => m.hosts.some((h) => h.assembly.external == null));
+  for (const model of models) {
+    if (envelope) model.unrepresentedIds = model.unrepresented;
+    model.unrepresented = model.unrepresented.length;
+    delete model.panels;
+    delete model.hosts;
+    delete model.members;
+    delete model.voids;
+  }
   const buffers = new Set();
   for (const model of models)
     for (const item of model.items) {
@@ -399,7 +466,9 @@ async function compare({ files, layout, sample, filters = [], rules }) {
         sample,
         scope,
         matrix,
-        partial: models.some((m) => m.damaged || m.excluded.length || m.emptyParts || m.unrepresented),
+        ...(envelope && { schedule, snapshot }),
+        partial:
+          uncertain || models.some((m) => m.damaged || m.excluded.length || m.emptyParts || m.unrepresented),
         bytes: limits.bytes,
         origin: limits.origin.toArray(),
       },

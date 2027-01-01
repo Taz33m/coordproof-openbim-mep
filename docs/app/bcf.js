@@ -163,8 +163,10 @@ export async function archive({ models, layout, scope, origin, toleranceMm, part
           '>'
       : '';
   }
-  for (const { items, label, revision, issue = {}, depths, limit, decision } of topics) {
-    const topic = issue.guid ?? (await uuid([project, ...items.map((item) => item.id)]));
+  for (const { items, label, revision, issue = {}, depths, limit, decision, findings } of topics) {
+    const topic =
+      issue.guid ??
+      (await uuid([project, ...(findings ? ['envelope'] : []), ...items.map((item) => item.id)]));
     if (topicIds.has(topic)) throw Error('Duplicate BCF topic ID. Review the imported issues.');
     topicIds.add(topic);
     const data = issue[resources];
@@ -183,6 +185,7 @@ export async function archive({ models, layout, scope, origin, toleranceMm, part
           ![
             'New',
             'Persistent',
+            'Present',
             'Resolved',
             'Unverified',
             'CoordProof approved',
@@ -229,8 +232,14 @@ export async function archive({ models, layout, scope, origin, toleranceMm, part
         : issue.description;
     const generated =
       issue.author === author &&
-      /^(New|Resolved|Persistent|Unverified) · (Baseline|Current) · mesh overlap\n/.test(previous);
-    const summary = label + ' · ' + (revision ? 'Current' : 'Baseline') + ' · mesh overlap';
+      /^(New|Resolved|Persistent|Unverified|Present) · (Baseline|Current) · (mesh overlap\n|envelope review · )/.test(
+        previous,
+      );
+    const summary =
+      label +
+      ' · ' +
+      (revision ? 'Current' : 'Baseline') +
+      (findings ? ' · envelope review · ' + findings.join(' · ') : ' · mesh overlap');
     // Only refresh our own summary line. External reviewers can append notes
     // to a generated description without changing the original author.
     const description =
@@ -239,9 +248,11 @@ export async function archive({ models, layout, scope, origin, toleranceMm, part
         summary,
         ...items.map((item) => item.type + ' · ' + item.name + ' · ' + item.id),
         scope ? scope.map((types) => types.join(' + ')).join(' × ') : 'All supported elements',
-        revision
-          ? 'Confirm the overlap in the source models.'
-          : 'Check class changes, deletions and changed IDs before closing this issue.',
+        findings
+          ? 'Check openings, sealing and insulation continuity in the source models.'
+          : revision
+            ? 'Confirm the overlap in the source models.'
+            : 'Check class changes, deletions and changed IDs before closing this issue.',
       ].join('\n');
     const comparison =
       depths && (generated || previous == null)
@@ -253,8 +264,10 @@ export async function archive({ models, layout, scope, origin, toleranceMm, part
         : '';
     const body = description + (comparison ? '\n' + comparison : '');
     const title =
-      issue.title?.replace(/^(New|Resolved|Persistent|Unverified) · /, generated ? label + ' · ' : '$&') ||
-      label + ' · ' + items.map((item) => item.name).join(' × ');
+      issue.title?.replace(
+        /^(New|Resolved|Persistent|Unverified|Present) · /,
+        generated ? label + ' · ' : '$&',
+      ) || label + ' · ' + items.map((item) => item.name).join(' × ');
     add(
       topic + '/markup.bcf',
       `<Markup><Header><Files>${header}</Files></Header>

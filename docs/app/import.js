@@ -180,10 +180,7 @@ export async function importIssues(file, result) {
   if (!markups.length || markups.length > maxTopics)
     throw Error('Choose an archive of 1–' + maxTopics + ' issues.');
   const index = documentIndex(files);
-  const projects = result.layout[0]
-    .map((i) => result.models[i].project)
-    .sort()
-    .join('/');
+  const projects = [...new Set(result.layout[0].map((i) => result.models[i].project))].sort().join('/');
   const pairs = new Map();
   for (const { ids } of result.candidates) {
     const key = [...ids].sort().join('/');
