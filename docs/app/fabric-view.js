@@ -1,3 +1,4 @@
+import { performanceView } from './performance-view.js';
 import { layers, takeoff, contextModel } from './energy.js';
 
 export function flags(row, rev) {
@@ -16,6 +17,7 @@ export function flags(row, rev) {
 
 export function fabricView(data, $, node, download, inspect) {
   const dialog = $('#fabric');
+  const clearPerformance = performanceView(data, $, node, download);
   const schedule = data.schedule;
   const rows = $('#assemblies'),
     pageSize = 40;
@@ -98,6 +100,7 @@ export function fabricView(data, $, node, download, inspect) {
     }
   };
   return () => {
+    clearPerformance();
     rows.replaceChildren();
     $('#hostSearch').value = '';
     $('#schedule').onclick =

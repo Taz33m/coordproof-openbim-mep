@@ -1141,3 +1141,140 @@ dialog :is(input, textarea, select) {
 #fabric button.assembly {
   white-space: normal;
 }
+#performance {
+  width: min(800px, 94vw);
+  max-width: 94vw;
+  font-size: 13px;
+  padding: clamp(15px, 3vw, 27px);
+}
+#performance h2 {
+  font: 20px var(--display);
+  margin: 4px 0 18px;
+}
+#performance section {
+  display: block;
+  min-width: 0;
+  padding: 0;
+}
+#performance .actions {
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 12px 0;
+}
+#performance button {
+  font-size: 12px;
+  padding: 8px 10px;
+}
+#performance :is(input, textarea, select) {
+  font:
+    13px Plex,
+    monospace;
+  min-width: 0;
+  max-width: 100%;
+  padding: 9px;
+}
+#performance :is(.calculate, [aria-pressed='true']) {
+  background: var(--blue);
+  color: #101113;
+}
+#performance p {
+  font-size: 12px;
+  color: var(--soft);
+  margin: 8px 0 14px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+#performance [role='alert'] {
+  color: #ffb671;
+}
+#performance #subtotals {
+  border-left: 2px solid var(--blue);
+  padding-left: 12px;
+}
+#performance .measureGrid,
+.materialLine,
+.metrics {
+  display: grid;
+  gap: 9px;
+  align-items: end;
+}
+.measureGrid.four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.measureGrid.two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.measureGrid.three,
+.metrics {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+#performance .materialLine {
+  grid-template-columns: minmax(0, 1fr) 17% 22% 34px;
+  align-items: center;
+  gap: 6px;
+}
+.materialLine span {
+  font-size: 12px;
+  color: var(--soft);
+}
+#layerInputs .materialLine input {
+  margin: 3px 0;
+}
+#performance .metrics {
+  margin: 15px 0;
+  align-items: stretch;
+}
+.metrics > div {
+  border: 1px solid var(--line);
+  padding: 10px;
+  border-radius: 8px;
+  font-size: 11px;
+  color: var(--soft);
+  overflow-wrap: anywhere;
+}
+.metrics b {
+  display: block;
+  font-size: 16px;
+  color: var(--ink);
+}
+#heatmap {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 7px;
+  position: static;
+}
+.legend {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  gap: 10px;
+  margin: 6px 0;
+}
+.legend div {
+  flex: 1;
+  height: 5px;
+  background: linear-gradient(90deg, #214794, #36bada, #f4df8c, #ed5b3d);
+}
+@media (max-width: 580px) {
+  #performance .measureGrid,
+  #performance .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #performance .measureGrid.three label:last-child {
+    grid-column: span 2;
+  }
+  #performance .materialLine {
+    grid-template-columns: minmax(0, 1fr) 19% 26% 30px;
+  }
+  #performance .materialLine :is(input, button) {
+    padding: 7px 4px;
+  }
+}
+#models input[type='file'] {
+  display: block;
+  max-width: 100%;
+  margin: 8px 0;
+  font-size: 12px;
+}

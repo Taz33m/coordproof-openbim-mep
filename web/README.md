@@ -126,6 +126,91 @@ translated names, missing assignments or ambiguous materials.
   building twice. There are no zones, construction assignments or energy
   simulation results. The export caps combined face and vertex count at one million.
 
+### Recovering coverage
+
+Envelope review follows direct, uniquely owned IfcRelAggregates children
+for hosts that have no body of their own. Curtain walls and glazed roofs
+use their actual frame and infill meshes, including doors and windows.
+The parent ID identifies the contact. Constituent IDs are in the JSON
+`assembled` records. Members folded into an assembly are no longer
+standalone structural candidates. A roof represented by a single slab
+with matching explicit exposure keeps the slab ID. Missing, conflicting
+or incomplete children leave coverage partial. A landing with no exposure
+of its own can inherit an explicit interior designation from its one
+parent stair. See `landings` for both IDs.
+
+If **Models and scope** reports erased STEP bytes, choose a trusted backup
+of that exact file. CoordProof checks the length and compares all surviving
+bytes locally. It rejects backups with NUL bytes. This comparison cannot
+establish the authenticity of replacement bytes. Save any notes and choose
+**Review backup** to run a fresh review on the intact file. The original
+file stays untouched. The report names the files and counts the replaced
+bytes. Without a matching copy, keep the partial result or request a fresh
+export. Never assume a missing element was removed deliberately.
+
+### Heat flow and airtightness
+
+Open **Heat flow & airtightness** in an envelope review. Use **Save analysis**
+in each tab for separate JSON evidence. Inputs stay in this review until
+reset. Neither check changes a pair's status, approvals or coverage.
+
+**Heat flow.** Pick a revision and exterior assembly. Review the layer order
+from inside to outside, add missing layers and enter conductivity λ in W/mK.
+For a single material with no thickness, the initial thickness is the panel
+estimate when available. An assembly with no material data starts with a blank
+material. Check all dimensions against construction details. The example is
+a separate illustrative section. The default temperatures and inside/outside
+surface resistances are editable assumptions.
+
+Enter a central strip width and conductivity to replace one or all layers,
+or use zero width to check the plain section. **Solve heat flow** gives the
+steady-state temperature field for a 1 m wide section per metre of continuous
+junction. The horizontal axis runs from inside to outside. The two axes
+scale separately. The finite-volume grid follows layer and strip boundaries,
+with constant conductivities, insulated side edges and surface films. The
+solver uses harmonic face conductances and a banded Cholesky solve. See
+[implementation](../docs/app/performance.js) and the [linear thermal
+bridge method](https://passipedia.org/basics/building_physics_-_basics/thermal_bridges/tbcalculation/basic_principle_for_calculating_thermal_bridges).
+
+- Plane U = 1 / (Rsi + sum of thickness in metres divided by λ + Rse).
+- L₂D is the conductance per metre at unit temperature difference. Extra
+  ψ = L₂D − U × 1 m. Negative ψ indicates a less conductive strip.
+  Heat flow = L₂D × (inside − outside). Positive means heat leaves the room.
+- The displayed inside temperatures are cell-face estimates. The JSON
+  includes grid widths in metres, temperatures in °C ordered by depth then
+  across the strip, material assumptions and relative heat imbalance.
+  The solver rejects imbalance above its numerical tolerance. Check mesh
+  sensitivity for thin strips or large conductivity contrasts.
+- The separate IFC panel sum uses only explicit exterior hosts with both
+  supported U and estimated area. It excludes junction corrections and
+  leakage. Verify exposed areas and possible overlaps. Missing U or area
+  never contributes a fabricated value.
+
+This is a steady, rectangular 2D section study. Actual point bridges such as
+fasteners and individual penetrations need 3D analysis. Irregular junctions,
+humidity, transient loads and whole-building performance are outside this model.
+
+**Airtightness.** Use the field report's test reference, tested volume and
+corrected flow. Set a project target in ACH50. SI pairs m³ with m³/h.
+US pairs ft³ with cubic feet per minute. Enter one pair per line or load
+a two-column CSV with optional `pressure_pa,flow` header. Pressure is in
+pascals. Keep pressurization and depressurization tests separate. For example,
+these illustrative readings give 0.6 ACH50 for 400 m³.
+
+```csv
+pressure_pa,flow
+50,240
+```
+
+A single 50 Pa magnitude gives a direct comparison. For a series, enter
+5–100 different pressure magnitudes spanning at least 25 Pa and enclosing
+50 Pa. CoordProof fits log(flow) against log(|pressure| / 50). It requires
+exponent 0.5–1 and log R² ≥ 0.98 before comparing Q50 divided by volume
+(multiply CFM by 60 first). These are application screening rules. Keep
+the source report for calibration, uncertainty, test boundary, weather
+and correction records. Only a physical test can establish as-built leakage.
+See the [field data check](../benchmarks/README.md#building-envelope-review).
+
 ## Coordination rules
 
 Choose **+ Discipline** for more files. **Clash matrix** enables checks
@@ -176,7 +261,7 @@ whole element pair into **Verify depth**.
 - **Surface ≈** estimates the shortest move past the last triangle contact
   in six axis directions. [Surface separation](../docs/app/surface.js)
   searches projected vertices and edge crossings in both triangle trees.
-  It can measure a connected face set against a solid, two closed parts
+  It can measure a connected or triangulated face set against a solid, two closed parts
   with inconclusive sections, or an IFC solid with tessellation seams.
   [Eligible representations](../docs/app/placement.js) include swept solids,
   faceted and advanced BReps, CSG primitives and boolean results. An open

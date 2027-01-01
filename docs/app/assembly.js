@@ -72,6 +72,15 @@ export function assemblyIndex(api, model, project, ids, all) {
       }
     }
   }
+  const parents = new Map(),
+    children = new Map();
+  relate('IFCRELAGGREGATES', (id, rel) => {
+    const parent = rel.RelatingObject?.value;
+    if (!parent) return;
+    if (!children.has(parent)) children.set(parent, []);
+    children.get(parent).push(id);
+    parents.set(id, parents.has(id) ? null : parent);
+  });
   relate('IFCRELDEFINESBYTYPE', (id, rel) => types.set(id, rel.RelatingType));
   relate('IFCRELDEFINESBYPROPERTIES', (id, rel) => {
     if (!props.has(id)) props.set(id, []);
@@ -85,11 +94,16 @@ export function assemblyIndex(api, model, project, ids, all) {
   for (const index of ofType('IFCRELFILLSELEMENT'))
     filled.add(api.GetLine(model, index).RelatingOpeningElement?.value);
 
-  function properties(refs) {
+  function properties(refs, stair = false) {
     const result = {};
     for (const ref of refs ?? []) {
       const set = line(ref);
-      if (!/^Pset_(Wall|Slab|Roof|Covering|CurtainWall)Common$/i.test(set?.Name?.value)) continue;
+      if (
+        stair
+          ? set?.Name?.value !== 'Pset_StairCommon'
+          : !/^Pset_(Wall|Slab|Roof|Covering|CurtainWall)Common$/i.test(set?.Name?.value)
+      )
+        continue;
       for (const prop of set.HasProperties ?? []) {
         const p = line(prop),
           key = p?.Name?.value,
@@ -122,21 +136,41 @@ export function assemblyIndex(api, model, project, ids, all) {
       };
     });
   }
+  function inherited(id, definition, stair = false) {
+    return { ...properties(definition?.HasPropertySets, stair), ...properties(props.get(id), stair) };
+  }
+  const classOf = (id) => api.GetNameFromTypeCode(api.GetLineType(model, id));
   function describe(index, type, obj) {
     if (voids.has(index) && type.startsWith('IfcOpening'))
       return { voidHost: voids.get(index), filled: filled.has(index) };
     if (!hostType(type)) return member(index, type);
     const typeRef = types.get(index);
     const definition = line(typeRef);
-    const values = {
-      ...properties(definition?.HasPropertySets),
-      ...properties(props.get(index)),
-    };
+    const values = inherited(index, definition);
     const stack = layers(materials.get(index) ?? materials.get(typeRef?.value));
     const predefined = obj.PredefinedType?.value ?? definition?.PredefinedType?.value;
+    const parent = parents.get(index);
+    // Only the explicitly internal stair's own landing belongs outside
+    // the envelope. A missing or conflicting parent leaves exposure unknown.
+    let stair;
+    if (
+      type.startsWith('IfcSlab') &&
+      predefined === 'LANDING' &&
+      !('IsExternal' in values) &&
+      parent &&
+      classOf(parent) === 'IfcStair' &&
+      inherited(parent, line(types.get(parent)), true).IsExternal === false
+    ) {
+      stair = line({ value: parent })?.GlobalId?.value;
+      if (stair) values.IsExternal = false;
+    }
     const insulated = predefined === 'INSULATION' || stack.some((l) => l.insulation);
     if (type === 'IfcCovering' && !insulated) return;
+    const parts = !obj.Representation && children.get(index);
+    const components = parts?.length && parts.every((child) => parents.get(child) === index) ? parts : null;
     return {
+      ...(stair && { stair }),
+      ...(components && { components }),
       assembly: {
         external: values.IsExternal ?? null,
         u: values.ThermalTransmittance ?? null,
@@ -146,4 +180,46 @@ export function assemblyIndex(api, model, project, ids, all) {
     };
   }
   return describe;
+}
+
+// Only promote complete, uniquely owned children in their native world
+// coordinates. No bounding-box substitutes and no duplicate roof/slab mesh.
+export function assemble(groups, items, meshed, unrepresented) {
+  const consumed = new Set(),
+    assembled = [];
+  for (const group of groups) {
+    const { components, ...host } = group;
+    const parts = components.map((i) => meshed.get(i));
+    if (parts.some((item) => !item || item.incomplete || item.missingOpening)) {
+      unrepresented.push(host.id);
+      continue;
+    }
+    const ids = parts.map((p) => p.id);
+    if (parts.some((p) => p.assembly || p.role === 'service' || p.voidHost)) {
+      // Keep an independently represented roof slab's stable review ID.
+      if (
+        host.type !== 'IfcRoof' ||
+        parts.length !== 1 ||
+        !parts[0].type.startsWith('IfcSlab') ||
+        host.assembly.external == null ||
+        host.assembly.external !== parts[0].assembly.external ||
+        host.missingOpening ||
+        host.hasOpening
+      ) {
+        unrepresented.push(host.id);
+        continue;
+      }
+      assembled.push({ id: host.id, children: ids, via: 'slab' });
+      continue;
+    }
+    for (const part of parts) {
+      consumed.add(part);
+      host.box.union(part.box);
+      for (const mesh of part.parts) host.parts.push(mesh);
+    }
+    host.assembly.components = ids;
+    items.push(host);
+    assembled.push({ id: host.id, children: ids, via: 'parts' });
+  }
+  return { assembled, items: items.filter((item) => !consumed.has(item) && !item.infill) };
 }

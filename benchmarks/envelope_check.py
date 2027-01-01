@@ -1,14 +1,13 @@
 """Cross-check the public envelope benchmark outputs with IfcOpenShell.
 
 Run after web/envelope.mjs with COORDPROOF_ENVELOPE pointing to an empty
-scratch directory. Only the independent check uses an intact-record copy.
+scratch directory. Use the intact and damaged files specified in the benchmark guide.
 """
 
 import argparse
 import json
 from dataclasses import dataclass
 from pathlib import Path
-from tempfile import TemporaryDirectory
 
 import ifcopenshell
 import ifcopenshell.geom as geom
@@ -25,23 +24,39 @@ class Project:
 
 
 PROJECTS = {
-    "digital_hub": Project(("arc", "ventilation", "plumbing"), 104, 28, 1, 10),
-    "west_riverside_hospital": Project(("arc_ifc4", "mech_ifc4"), 230, 12, 24, 72),
-    "dental_clinic": Project(("arc", "mep"), 83, 25, 0, 0),
+    "digital_hub": Project(("arc", "ventilation", "plumbing"), 107, 28, 1, 10),
+    "west_riverside_hospital": Project(("arc_ifc4", "mech_ifc4"), 407, 12, 24, 72),
+    "dental_clinic": Project(("arc", "intact"), 103, 29, 0, 0),
 }
 
 
-def intact_copy(source: Path, folder: Path) -> Path:
-    raw = source.read_bytes()
+def check_repair(source, intact):
+    raw, copy = source.read_bytes(), intact.read_bytes()
     start, end = raw.index(b"\0"), raw.rindex(b"\0") + 1
     assert end - start == raw.count(b"\0") == 655360
-    left = raw.rindex(b"\n", 0, start) + 1
-    right = raw.index(b"\n", end) + 1
-    assert raw[left:start].startswith(b"#73829=IFCCARTESIANPOINT")
-    assert raw[right:].startswith(b"#81428=")
-    copy = folder / "retained.ifc"
-    copy.write_bytes(raw[:left] + raw[right:])
-    return copy
+    assert len(raw) == len(copy) and not copy.count(b"\0")
+    assert raw[:start] == copy[:start] and raw[end:] == copy[end:]
+
+
+def check_aggregates(report, model):
+    data = report["models"][0]
+    hosts = {row["id"]: row["current"] for row in report["schedule"]}
+    for row in data["assembled"]:
+        parent = model.by_guid(row["id"])
+        children = {p for rel in parent.IsDecomposedBy for p in rel.RelatedObjects}
+        assert not parent.Representation and children and all(p.Representation for p in children)
+        assert {p.GlobalId for p in children} == set(row["children"])
+        if row["via"] == "slab":
+            assert row["id"] not in hosts and row["children"][0] in hosts
+        elif row["id"] in hosts:
+            assert hosts[row["id"]]["components"] == row["children"]
+        else:
+            assert element.get_psets(parent)["Pset_CurtainWallCommon"]["IsExternal"] is False
+    for row in data["landings"]:
+        landing = model.by_guid(row["id"])
+        (rel,) = landing.Decomposes
+        assert landing.PredefinedType == "LANDING" and rel.RelatingObject.GlobalId == row["stair"]
+        assert element.get_psets(rel.RelatingObject)["Pset_StairCommon"]["IsExternal"] is False
 
 
 def check_host_data(report, model, expected):
@@ -103,26 +118,29 @@ def check_contacts(report, models, expected):
 
 def check(args, name, expected):
     report = json.loads((args.results / (name + ".json")).read_text())
-    with TemporaryDirectory() as tmp:
-        paths = [args.projects / name / (f + ".ifc") for f in expected.files]
-        if name == "dental_clinic":
-            paths[1] = intact_copy(paths[1], Path(tmp))
-        models = [ifcopenshell.open(path) for path in paths]
-        count = check_host_data(report, models[0], expected.hosts)
-        check_contacts(report, models, expected)
-        if args.honeybee:
-            from honeybee.model import Model
+    paths = [args.projects / name / (f + ".ifc") for f in expected.files]
+    if name == "dental_clinic":
+        check_repair(paths[1].with_name("mep.ifc"), paths[1])
+    models = [ifcopenshell.open(path) for path in paths]
+    assert not report["partial"]
+    check_aggregates(report, models[0])
+    count = check_host_data(report, models[0], expected.hosts)
+    check_contacts(report, models, expected)
+    if args.honeybee:
+        from honeybee.model import Model
 
-            context = Model.from_hbjson(str(args.results / (name + ".hbjson")))
-            actual = {mesh.user_data["globalId"] for mesh in context.shade_meshes}
-            assert actual == {r["id"] for r in report["schedule"] if r["current"]["external"]}
-        print(
-            f"{name} — {count} hosts, {expected.through} member/host and "
-            f"{expected.opening_contacts} member/opening mesh intersections confirmed"
-        )
+        context = Model.from_hbjson(str(args.results / (name + ".hbjson")))
+        actual = {mesh.user_data["globalId"] for mesh in context.shade_meshes}
+        assert actual == {r["id"] for r in report["schedule"] if r["current"]["external"]}
+    print(
+        f"{name} — {count} hosts, {expected.through} member/host and "
+        f"{expected.opening_contacts} member/opening mesh intersections confirmed"
+    )
 
 
 if __name__ == "__main__":
+    if not __debug__:
+        raise RuntimeError("Run this audit with Python assertions enabled")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("projects", type=Path)
     parser.add_argument("results", type=Path)
