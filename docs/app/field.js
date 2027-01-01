@@ -19,7 +19,7 @@ export function measurements(text) {
     const time = Date.parse(date + 'Z');
     if (
       row.length !== 4 ||
-      !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$/.test(date) ||
+      date.length !== 19 ||
       !Number.isFinite(time) ||
       new Date(time).toISOString().slice(0, 19) !== date
     )
