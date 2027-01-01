@@ -7,6 +7,11 @@ and uses semantic versioning for source and evidence-contract releases.
 
 ### Added
 
+- Review IFC building envelopes in a local snapshot or across revisions.
+  Inspect service and structural contacts, linked openings, estimated shifts
+  and insulation changes. Export BCF issues, envelope JSON, CSV quantities
+  and Honeybee context meshes.
+
 - Compare up to four disciplines with saved pairwise limits. Group related
   contacts, approve individual or grouped pairs locally and reopen changed
   evidence. Missing current IDs and uncertain results stay unverified.

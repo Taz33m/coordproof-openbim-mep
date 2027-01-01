@@ -38,9 +38,17 @@
           <div class="kicker">01 / Model input</div>
           <h1>Compare IFC<br />revisions<span>.</span></h1>
           <p>Find new, resolved and persistent clashes in 3D. Your files stay in this tab.</p>
+          <div class="switch" id="kind" role="group" aria-label="Review type">
+            <button aria-pressed="true">Clashes</button
+            ><button id="envelope" aria-pressed="false">Building envelope</button>
+          </div>
           <div class="switch" id="mode" role="group" aria-label="Comparison mode">
             <button aria-pressed="true">One model</button><button aria-pressed="false">Disciplines</button>
           </div>
+          <p id="envelopeNote" hidden>
+            Check services and structure against exterior assemblies and openings. For a single snapshot fill
+            only Baseline. <button id="envelopeDemo">Try envelope example →</button>
+          </p>
           <p id="scope">Check elements within each revision of one model.</p>
           <div id="inputs"></div>
           <div id="federation" hidden>
@@ -88,8 +96,20 @@
         <aside>
           <div class="summary">
             <div class="kicker" id="source"></div>
-            <h1>Clashes <span id="total"></span></h1>
+            <h1><b id="heading">Clashes</b> <span id="total"></span></h1>
             <p id="counts"></p>
+            <div id="envelopeTools" hidden>
+              <select id="risk" aria-label="Envelope focus">
+                <option value="">All contacts</option>
+                <option>Through</option>
+                <option>Opening</option>
+                <option>Shift</option>
+                <option>Bridge risk</option>
+                <option>Insulation</option>
+                <option>Structural</option>
+              </select>
+              <button id="schedule">Envelope schedule ↗</button>
+            </div>
             <p id="partial" role="alert" hidden></p>
             <details id="models">
               <summary>Models and scope</summary>
@@ -160,6 +180,7 @@
               </div>
             </div>
             <div id="depth"></div>
+            <div id="evidence" hidden></div>
             <div id="pair"></div>
             <p id="advice"></p>
           </div>
@@ -175,6 +196,19 @@
         project IDs. Supply each baseline and choose combinations in the clash matrix. If a discipline stayed
         unchanged, leave its current slot empty. Add at least one current file. For large models, choose the
         classes to load in each discipline. The filter applies to both revisions.
+      </p>
+      <h3>Building envelope</h3>
+      <p>
+        Check service and structural members against exterior walls, roofs, slabs and insulated coverings.
+        Unknown exposure stays unverified. Disciplines checks across selected files in either order. One model
+        checks within each file. With only Baseline files, Present describes one snapshot.
+      </p>
+      <p>
+        Through means triangle contacts at both outer panel planes. Shift estimates movement of the contact
+        centre. Opening means an overlap with a linked void. Check intent and sealing details. Bridge risk
+        flags structural or through contacts with solid fabric. Insulation uses IFC types and material names.
+        These clues cannot establish continuity, heat loss or airtightness. Depth measures separation,
+        including void overlaps, rather than wall thickness.
       </p>
       <h3>Keep the same reference frame</h3>
       <p>
@@ -228,6 +262,27 @@
         rel="noopener noreferrer"
         >Technical details and licenses ↗</a
       >
+    </dialog>
+    <dialog id="fabric" aria-labelledby="fabricHeading">
+      <form method="dialog"><button>Close ×</button></form>
+      <h2 id="fabricHeading">Envelope schedule</h2>
+      <strong id="fabricCount"></strong>
+      <p id="fabricNote" role="status"></p>
+      <div class="actions">
+        <button id="takeoff">All quantities CSV ↓</button>
+        <button id="context">Honeybee context ↓</button>
+      </div>
+      <p>HBJSON exports current exterior meshes as shading context only. No thermal zones.</p>
+      <div class="actions">
+        <input type="search" id="hostSearch" placeholder="Find host, material or ID" aria-label="Find host" />
+        <label><input type="checkbox" id="flagOnly" /> Needs checking</label>
+      </div>
+      <p>Select an assembly to inspect it in 3D.</p>
+      <div class="actions">
+        <button id="older" aria-label="Previous hosts">←</button><span id="hostPages"></span>
+        <button id="more" aria-label="Next hosts">→</button>
+      </div>
+      <div id="assemblies"></div>
     </dialog>
     <dialog id="ruleDialog" aria-labelledby="ruleHeading">
       <form method="dialog"><button>Close ×</button></form>

@@ -1,0 +1,161 @@
+// Run from web/. See benchmarks/README.md for the pinned inputs.
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { readFile, writeFile } from 'node:fs/promises';
+import { resolve, join } from 'node:path';
+import { chromium } from 'playwright-core';
+import { versions } from './salon.mjs';
+
+const root = resolve(process.argv[2] ?? '../build/projects');
+const salon = resolve(process.argv[3] ?? '../build/salon');
+const runs = Number(process.argv[4] ?? 3);
+assert(Number.isSafeInteger(runs) && runs > 0);
+const hash = (buffer) => createHash('sha256').update(buffer).digest('hex');
+async function check(path, digest) {
+  assert.equal(hash(await readFile(path)), digest, path);
+  return path;
+}
+const projects = {
+  digital_hub: {
+    arc: '19d7d02d53c2b88e86890ee236297b12bbb0f7748030cd32ff6a22762e9966bb',
+    ventilation: 'c0a1807875957c4154d45d14a3b5ed480dd3178a5bdc3262302a7eccf76d5cb1',
+    plumbing: '0b1d6b0abd8d4cc3f5f798c7581bed2b39b40110ba6348d5470bbef646cfed79',
+  },
+  dental_clinic: {
+    arc: 'b90fe57b8aa9329d762a564770e697d4f7357677484e3a78ede4ab6d2163c0c0',
+    mep: '72bdbfeb104d044bcd1ae644f9a5c6e72fd7750c2fd15fe98de2c53a04850e8d',
+  },
+  west_riverside_hospital: {
+    arc_ifc4: '230afa4d72a59c9ce18cdd9a7bc7c5c3e409a46078de6e14b19741b4cf92cf09',
+    mech_ifc4: '04a29bc312fe0b026634ad86390e8b72c1d1c1765255351f787503d3d8ce1c13',
+  },
+};
+// Current contacts, both-plane candidates, modelled voids and unverified union.
+const expected = {
+  digital_hub: [103, 28, 10, 4],
+  dental_clinic: [200, 25, 0, 0],
+  west_riverside_hospital: [101, 12, 34, 0],
+  '61bd4d6a': [53, 24, 4, 53],
+  '242213df': [53, 24, 4, 53],
+  '3ee9f833': [17, 9, 0, 56],
+  b8945ba3: [11, 7, 0, 14],
+  e4db2ddc: [11, 7, 0, 11],
+};
+const cases = [];
+for (const [name, models] of Object.entries(projects)) {
+  const files = [];
+  for (const [file, digest] of Object.entries(models))
+    files.push(await check(join(root, name, file + '.ifc'), digest));
+  cases.push({ name, files, snapshot: true });
+}
+const history = [];
+for (const [revision, digest] of versions)
+  history.push(await check(join(salon, revision.slice(0, 8) + '.ifc'), digest));
+for (let i = 1; i < history.length; i++)
+  cases.push({ name: versions[i][0].slice(0, 8), files: history.slice(i - 1, i + 1), snapshot: false });
+const server = spawn('python3', [
+  '-u',
+  '-m',
+  'http.server',
+  '0',
+  '--bind',
+  '127.0.0.1',
+  '--directory',
+  '../docs',
+]);
+let browser;
+try {
+  const [msg] = await once(server.stdout, 'data');
+  const url = 'http://127.0.0.1:' + msg.toString().match(/port (\d+)/)[1] + '/app/?envelope';
+  browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] });
+  console.log(browser.version());
+  for (const { name, files, snapshot } of cases) {
+    const times = [];
+    let reference, summary;
+    for (let run = 0; run < runs; run++) {
+      const page = await browser.newPage();
+      const errors = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.goto(url);
+      await page.waitForSelector('body[data-ready]');
+      await page.context().setOffline(true);
+      if (snapshot) {
+        await page.click('#mode button:last-child');
+        if (files.length === 3) await page.click('#addModel');
+      }
+      for (const [i, file] of files.entries())
+        await page.setInputFiles('#slot' + (snapshot ? 2 * i : i) + ' input', file);
+      const start = performance.now();
+      await page.click('#run');
+      await page.waitForSelector('#view canvas, #notice:not(:empty)', { timeout: 130000 });
+      assert.equal(await page.textContent('#notice'), '');
+      await page.evaluate(
+        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+      );
+      times.push(+((performance.now() - start) / 1000).toFixed(3));
+      async function download(id) {
+        const event = page.waitForEvent('download');
+        await page.click(id);
+        return readFile(await (await event).path());
+      }
+      const raw = await download('#save');
+      const report = JSON.parse(raw);
+      assert.equal(report.format, 'coordproof-envelope-v1');
+      assert.equal(report.snapshot, snapshot);
+      assert.equal(report.partial, true);
+      const { changes, schedule } = report;
+      const active = changes.filter(
+        (c) => c.detail.points[1] && (c.depths[1].mm === null || c.depths[1].mm > 0.1),
+      );
+      assert.ok(changes.every((c) => c.status !== 'resolved' || c.current.every(Boolean)));
+      assert.ok(changes.every((c) => !c.decision));
+      const hosts = schedule.filter((r) => r.current);
+      const count = (f) => active.filter((r) => r.detail.points[1][f]).length;
+      summary = {
+        name,
+        hosts: hosts.length,
+        exterior: hosts.filter((r) => r.current.external).length,
+        areas: hosts.filter((r) => r.current.areaM2).length,
+        u: hosts.filter((r) => r.current.u).length,
+        flags: schedule.filter(
+          (r) => r.flags.includes('Materials changed') || r.flags.includes('Insulation evidence lost'),
+        ).length,
+        contacts: active.length,
+        through: count('through'),
+        void: count('openings'),
+        risks: active.filter((c) => c.findings.includes('Bridge risk')).length,
+        statuses: ['present', 'new', 'persistent', 'resolved', 'unverified'].map(
+          (s) => changes.filter((c) => c.status === s).length,
+        ),
+        digest: hash(raw),
+      };
+      assert.deepEqual(
+        [summary.contacts, summary.through, summary.void, summary.statuses[4]],
+        expected[name],
+      );
+      if (run) assert.deepEqual(summary, reference);
+      else {
+        reference = summary;
+        await page.click('#schedule');
+        const csv = await download('#takeoff');
+        assert.match(csv.toString(), /Panel area estimate/);
+        if (process.env.COORDPROOF_ENVELOPE) {
+          const dest = join(process.env.COORDPROOF_ENVELOPE, name);
+          await writeFile(dest + '.json', raw);
+          await writeFile(dest + '.csv', csv);
+          if (summary.exterior) await writeFile(dest + '.hbjson', await download('#context'));
+        }
+      }
+      assert.deepEqual(errors, []);
+      await page.close();
+    }
+    console.log(
+      JSON.stringify({ ...summary, times, median: times.sort((a, b) => a - b)[Math.floor(runs / 2)] }),
+    );
+  }
+} finally {
+  await browser?.close();
+  server.kill();
+}

@@ -5,6 +5,9 @@ import { approvals, eligible, groupPairs } from './review.js';
 import { classify } from './engine.js';
 import { installRules } from './rules.js';
 import { createViewer } from './viewer.js';
+import { example } from './envelope-example.js';
+import { flags, fabricView } from './fabric-view.js';
+
 const $ = (s) => document.querySelector(s);
 function node(tag, text, cls) {
   const e = document.createElement(tag);
@@ -21,6 +24,8 @@ let width = 1,
   ready = false,
   request,
   timer;
+let clearFabric, inspecting;
+const envelope = () => $('#envelope').getAttribute('aria-pressed') === 'true';
 const invalid = new Set();
 const notice = (message) => ($('#notice').textContent = message);
 $('#help').onclick = () => $('dialog').showModal();
@@ -44,7 +49,7 @@ function update() {
     !$('#tolerance').validity.valid ||
     invalid.size > 0 ||
     !sides.every((i) => files[i * 2]) ||
-    !sides.some((i) => files[i * 2 + 1]) ||
+    (!envelope() && !sides.some((i) => files[i * 2 + 1])) ||
     (width > 1 && (active.size !== width || !!$('#matrix input:enabled:invalid')));
 }
 function choose(index, file) {
@@ -60,7 +65,7 @@ function choose(index, file) {
     ? 'Invalid file'
     : file
       ? file.name
-      : width > 1 && index % 2
+      : (width > 1 || envelope()) && index % 2
         ? 'Reuse baseline'
         : 'Drop IFC or browse';
   slot.querySelector('button').hidden = !file && !invalid.has(index);
@@ -134,6 +139,8 @@ function inputs(saved, classes = []) {
     ])
       select.append(new Option(label, value));
     select.value = classes[row] || '';
+    select.hidden = envelope();
+    heading.hidden = envelope() && !dual;
     select.onchange = () => ($('#ruleNote').textContent = '');
     heading.append(select);
     group.append(heading);
@@ -175,6 +182,20 @@ function inputs(saved, classes = []) {
   }
 }
 for (const type of ['dragover', 'drop']) window.addEventListener(type, (event) => event.preventDefault());
+function setEnvelope(enabled) {
+  [...$('#kind').children].forEach((b, i) => pressed(b, Boolean(i) === enabled));
+  $('#envelopeNote').hidden = !enabled;
+  $('#scope').hidden = enabled;
+  $('#run').firstChild.textContent = enabled ? 'Review envelope ' : 'Compare in 3D ';
+  $('.label').textContent = enabled ? 'Building envelope' : 'Clash review';
+}
+[...$('#kind').children].forEach(
+  (b, i) =>
+    (b.onclick = () => {
+      setEnvelope(!!i);
+      inputs(rules(), selectedClasses());
+    }),
+);
 const selectedClasses = () => [...document.querySelectorAll('#inputs select')].map((el) => el.value);
 function resize(count, saved, classes = selectedClasses()) {
   width = count;
@@ -199,7 +220,7 @@ $('#tolerance').oninput = () => {
   update();
   $('#ruleNote').textContent = '';
 };
-installRules($, node, resize, update, rules);
+installRules($, node, resize, update, rules, envelope, setEnvelope);
 
 function stop() {
   clearTimeout(timer);
@@ -231,9 +252,11 @@ function prepare() {
     if (data.error) fail(data.error);
     if (data.message) $('#progress').textContent = data.message;
     if (data.result) {
+      const demo = request?.sample;
       stop();
       files = [];
       inputs(rules(), selectedClasses());
+      if (demo === 'envelope') data.result.sample = true;
       review(data.result);
     }
   };
@@ -244,7 +267,15 @@ async function send() {
   job.sent = true;
   try {
     let payload;
-    if (job.sample) {
+    if (job.sample === 'envelope') {
+      payload = {
+        envelope: true,
+        layout: [[0], [1]],
+        files: [false, true].map(
+          (current) => new File([example(current)], current ? 'facade-current.ifc' : 'facade-baseline.ifc'),
+        ),
+      };
+    } else if (job.sample) {
       const response = await fetch('sample.zip', { signal: job.signal });
       if (!response.ok) throw Error('Sample unavailable. Reconnect to load the example.');
       const data = unzipSync(new Uint8Array(await response.arrayBuffer()));
@@ -265,7 +296,8 @@ async function send() {
       const positions = slots.flatMap((i) => (files[i + 1] ? [i, i + 1] : [i]));
       payload = {
         files: positions.map((i) => files[i]),
-        filters: selectedClasses(),
+        envelope: envelope(),
+        filters: envelope() ? [] : selectedClasses(),
         rules: width > 1 ? rules() : undefined,
         layout: indices.map((row) => row.map((i) => positions.indexOf(i))),
         sample: false,
@@ -288,6 +320,7 @@ function start(sample) {
   if (ready) send();
 }
 $('#run').onclick = () => start(false);
+$('#envelopeDemo').onclick = () => start('envelope');
 $('#sample').onclick = () => start(true);
 $('#cancel').onclick = () => {
   stop();
@@ -326,6 +359,23 @@ function namePair(row) {
 }
 function review(data) {
   result = data;
+  inspecting = null;
+  labels.persistent = data.snapshot ? 'Present' : 'Persistent';
+  $('#heading').textContent = data.schedule ? 'Contacts' : 'Clashes';
+  $('.label').textContent = data.schedule ? 'Building envelope' : 'Clash review';
+  $('#revision').hidden = !!data.snapshot;
+  $('#risk').value = '';
+  $('#envelopeTools').hidden = !data.schedule;
+  $('#evidence').hidden = !data.schedule;
+  if (data.schedule) {
+    data.scope = [['Services + structure'], ['Envelope']];
+    clearFabric = fabricView(data, $, node, download, (record) => {
+      select(undefined);
+      inspecting = record;
+      revision = record.current ? 1 : 0;
+      draw(true);
+    });
+  }
   result.scenes = data.layout.map((indices) => indices.flatMap((index) => data.models[index].items));
   screen('review');
   maps = data.models.map((model) => new Map(model.items.map((item) => [item.id, item])));
@@ -345,6 +395,7 @@ function review(data) {
       ? data.layout[0].length + ' disciplines'
       : 'Single model';
   if (data.scope && !data.sample) $('#source').textContent = data.scope.flat().join(' × ');
+  if (data.schedule) $('#source').textContent = 'Envelope / ' + (data.snapshot ? 'Snapshot' : 'Revisions');
   const scope = $('#models div');
   scope.replaceChildren();
   $('#models').open = data.partial;
@@ -355,6 +406,15 @@ function review(data) {
       (excluded ? excluded.toLocaleString() + ' excluded' : 'Check geometry') +
       '. See Models and scope.'
     : '';
+  if (data.schedule) {
+    const unknown = data.schedule.filter((r) =>
+      [r.current, r.baseline].some((a) => a?.external === null),
+    ).length;
+    if (unknown) $('#partial').textContent += ' ' + unknown + ' hosts need exterior checks.';
+    scope.append(
+      node('p', 'Exterior and unknown hosts · modeled openings included · bridge risks require review.'),
+    );
+  }
   for (const m of data.models) {
     if (m.damaged || m.excluded.length) {
       scope.append(
@@ -371,6 +431,7 @@ function review(data) {
     }
   }
   for (const [idx, indices] of data.layout.entries()) {
+    if (data.snapshot && !idx) continue;
     const description = indices
       .map((i) => {
         const model = data.models[i];
@@ -394,7 +455,7 @@ function review(data) {
     sides: [a, b],
     limit,
   } of data.matrix)
-    if (a !== b && (limit != null || data.layout[0].length > 2))
+    if (a !== b && (!data.schedule || a < b) && (limit != null || data.layout[0].length > 2))
       scope.append(
         node(
           'p',
@@ -448,6 +509,7 @@ function review(data) {
   const filters = $('.filters');
   filters.replaceChildren();
   for (const status of statuses) {
+    if (data.snapshot && ['new', 'resolved'].includes(status)) continue;
     const button = node('button', labels[status]);
     button.append(node('b', 0, status));
     button.dataset.status = status;
@@ -523,6 +585,7 @@ function reclassify() {
     result.rows.filter((r) => checked(r, 0)).length +
     ' → Current ' +
     result.rows.filter((r) => checked(r, 1)).length;
+  if (result.snapshot) $('#counts').textContent = 'One snapshot · no revision history';
   $('#ignored').textContent =
     result.candidates.length -
     counts.all +
@@ -542,6 +605,8 @@ function formatDepth(d) {
   if (d.mm === 0) return 'Contact';
   return (d.method === 'surface' ? 'Surface ≈ ' : d.method === 'section' ? '≈ ' : '') + d.mm + ' mm';
 }
+const tags = (row) => flags(row, preferred(row));
+$('#risk').onchange = () => apply();
 const issueOf = (row) => result.issues.get(row.ids.join('/'));
 function apply(retain) {
   const saved = $('#decisions').value;
@@ -552,8 +617,10 @@ function apply(retain) {
   $('#clearApprovals').hidden = !ledger.size;
   page = 0;
   const term = $('#search').value.trim().toLowerCase();
+  const risk = $('#risk').value.toLowerCase();
   matches = result.rows.filter(
     (row) =>
+      (!row.detail || !risk || tags(row).some((tag) => tag.toLowerCase().includes(risk))) &&
       (filter === 'all' || row.status === filter) &&
       (saved === 'all' ||
         (saved === 'pending'
@@ -571,7 +638,13 @@ function apply(retain) {
   );
   for (const button of $('.filters').children) pressed(button, button.dataset.status === filter);
   groups = grouped
-    ? groupPairs(matches, namePair, decision, result.origin, result.layout[0].length === 1)
+    ? groupPairs(
+        matches,
+        namePair,
+        decision,
+        result.origin,
+        !result.schedule && result.layout[0].length === 1,
+      )
     : null;
   if (groups && retain && previous) opened = groups.find((g) => g.includes(retain)) ?? null;
   groupPage = opened ? Math.floor(groups.indexOf(opened) / pageSize) : 0;
@@ -674,7 +747,9 @@ function showPage(retain) {
           ? 'No matching pairs.'
           : result.candidates.length
             ? 'All pairs are within tolerance.'
-            : 'No clashes detected. Verify model alignment and scope.',
+            : result.schedule
+              ? 'No contacts detected. Open Envelope schedule to review assemblies and coverage.'
+              : 'No clashes detected. Verify model alignment and scope.',
       ),
     );
   for (const entry of visible) {
@@ -693,8 +768,14 @@ function showPage(retain) {
         row.status,
       ),
     );
+    if (row.detail) button.append(node('small', tags(row).join(' · '), 'unverified'));
     namePair(row).forEach((item, i) =>
-      button.append(node('span', letters[row.sides?.[i] ?? i] + ' · ' + item.name)),
+      button.append(
+        node(
+          'span',
+          (row.detail ? (i ? 'Host' : 'Member') : letters[row.sides?.[i] ?? i]) + ' · ' + item.name,
+        ),
+      ),
     );
     button.onclick = () => {
       if (summary) {
@@ -715,6 +796,7 @@ function showPage(retain) {
   select(retain ?? (summary ? visible[0]?.[0] : visible[0]));
 }
 function select(row) {
+  inspecting = null;
   selected = row;
   revision = row ? preferred(row) : 1;
   [...$('#list').children].forEach((button, i) =>
@@ -729,7 +811,11 @@ function select(row) {
   draw(true);
 }
 function draw(reframe) {
-  const pair = selected ? elements(selected, revision) : [];
+  const pair = inspecting
+    ? [null, maps[result.layout[revision][inspecting.side]].get(inspecting.id)]
+    : selected
+      ? elements(selected, revision)
+      : [];
   const active = selected && checked(selected, revision);
   const items = result.scenes[revision];
   [...$('#revision').children].forEach((button, i) => pressed(button, i === revision));
@@ -760,19 +846,21 @@ function draw(reframe) {
   if (selected?.status === 'unverified' && !active)
     $('#state').textContent = 'Unverified · Check source geometry';
   if (selected?.limit != null) $('#depth').textContent += ' · Ignore ≤ ' + selected.limit + ' mm';
-  if (selected?.sides) $('#depth').textContent += ' · ' + selected.sides.map((i) => letters[i]).join(' × ');
+  if (selected?.sides && result.layout[0].length > 1)
+    $('#depth').textContent += ' · ' + selected.sides.map((i) => letters[i]).join(' × ');
   const container = $('#pair');
   container.replaceChildren();
-  pair.forEach((item, i) => {
-    const card = node('div', null, 'names');
-    card.append(
-      node('small', letters[selected.sides?.[i] ?? i] + ' · ' + (item?.type || 'Missing')),
-      node('strong', item?.name || 'No match in this revision'),
-      node('code', selected.ids[i]),
-    );
-    card.title = item?.name || '';
-    container.append(card);
-  });
+  if (!inspecting)
+    pair.forEach((item, i) => {
+      const card = node('div', null, 'names');
+      card.append(
+        node('small', letters[selected.sides?.[i] ?? i] + ' · ' + (item?.type || 'Missing')),
+        node('strong', item?.name || 'No match in this revision'),
+        node('code', selected.ids[i]),
+      );
+      card.title = item?.name || '';
+      container.append(card);
+    });
   $('#advice').textContent =
     selected?.reason ||
     (selected?.status === 'resolved'
@@ -784,7 +872,32 @@ function draw(reframe) {
           : result.partial
             ? 'Partial comparison · Local approval disabled.'
             : '');
-  viewer?.show(items, pair, isolated, reframe, section);
+  if (result.schedule) {
+    const contact = selected?.detail.points[revision];
+    $('#evidence').textContent = '';
+    if (inspecting) {
+      $('#state').textContent = pair[1]?.name || 'Host outside this revision';
+      $('#depth').textContent = inspecting.id;
+      $('#evidence').textContent = inspecting.flags.join(' · ');
+    } else if (selected) {
+      if (!selected.reason || active)
+        $('#state').textContent =
+          labels[selected.status] + (active ? ' · Envelope contact' : ' · No active contact');
+      if (result.snapshot) $('#depth').textContent = 'Overlap ' + formatDepth(selected.depths[1]);
+      if (contact)
+        $('#evidence').textContent = [
+          ...flags(selected, revision),
+          contact.xyzM && 'XYZ ≈ ' + contact.xyzM.join(', ') + ' m',
+          contact.openings && 'Check opening and seal',
+          contact.solid && 'Check thermal continuity',
+        ]
+          .filter(Boolean)
+          .join(' · ');
+    }
+  }
+  const point = selected?.detail?.points[revision]?.xyzM;
+  const center = point && [point[0], point[2], -point[1]].map((v, i) => v - result.origin[i]);
+  viewer?.show(items, pair, isolated, reframe, section, center);
 }
 [...$('#revision').children].forEach(
   (button, i) =>
@@ -821,6 +934,10 @@ $('#next').onclick = () => {
 };
 $('#search').oninput = () => apply();
 $('#reset').onclick = () => {
+  clearFabric?.();
+  clearFabric = inspecting = null;
+  $('#evidence').textContent = '';
+  setEnvelope(envelope());
   viewer?.dispose();
   $('#importNote').textContent = '';
   for (const id of [
@@ -852,6 +969,10 @@ $('#save').onclick = () => {
       elements(row, rev).map((item) => (item ? { id: item.id, type: item.type, name: item.name } : null));
     return {
       ...row,
+      ...(row.detail && {
+        findings: tags(row),
+        status: result.snapshot && row.status === 'persistent' ? 'present' : row.status,
+      }),
       decision: decision(row),
       approvedAt: decision(row) === 'approved' ? ledger.date(row) : undefined,
       issue: issueOf(row),
@@ -860,7 +981,12 @@ $('#save').onclick = () => {
     };
   });
   const report = {
-    format: 'coordproof-browser-v2',
+    format: result.schedule ? 'coordproof-envelope-v1' : 'coordproof-browser-v2',
+    ...(result.schedule && {
+      schedule: result.schedule,
+      snapshot: result.snapshot,
+      coordinates: 'IFC XYZ metres',
+    }),
     matrix: result.matrix,
     engine: 'web-ifc 0.0.81 / mesh overlap',
     toleranceMm: result.toleranceMm,
@@ -873,7 +999,18 @@ $('#save').onclick = () => {
       .map((row) => ({ ...row, issue: issueOf(row) })),
     scope,
     models: models.map(
-      ({ name, project, unrepresented, emptyParts, damaged, excluded, recovered, triangles, items }) => ({
+      ({
+        name,
+        project,
+        unrepresented,
+        unrepresentedIds,
+        emptyParts,
+        damaged,
+        excluded,
+        recovered,
+        triangles,
+        items,
+      }) => ({
         recovered,
         triangles,
         elements: items.length,
@@ -882,6 +1019,7 @@ $('#save').onclick = () => {
         name,
         project,
         unrepresented,
+        unrepresentedIds,
         emptyParts,
       }),
     ),
@@ -889,7 +1027,11 @@ $('#save').onclick = () => {
     current: layout[1],
     changes,
   };
-  download('coordproof-browser.json', JSON.stringify(report, null, 2), 'application/json');
+  download(
+    result.schedule ? 'coordproof-envelope.json' : 'coordproof-browser.json',
+    JSON.stringify(report, null, 2),
+    'application/json',
+  );
 };
 function download(name, data, type) {
   const link = node('a');
@@ -910,6 +1052,7 @@ $('#bcf').onclick = async () => {
       decision: decision(row),
       issue: issueOf(row),
       depths: row.depths,
+      findings: row.detail && tags(row),
     }));
     const bytes = await archive(result, topics);
     if (rows === currentRows()) download('coordproof.bcf', bytes, 'application/zip');
@@ -988,4 +1131,9 @@ $('#updateIssue').onclick = () => {
   apply(selected);
 };
 
-if (new URLSearchParams(location.search).has('sample')) start(true);
+const query = new URLSearchParams(location.search);
+if (query.has('envelope')) {
+  setEnvelope(true);
+  inputs();
+  if (query.has('sample')) start('envelope');
+} else if (query.has('sample')) start(true);

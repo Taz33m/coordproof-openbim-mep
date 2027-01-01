@@ -1,5 +1,5 @@
 const key = 'coordproof.rules.v1';
-export function installRules($, node, resize, update, rules) {
+export function installRules($, node, resize, update, rules, envelope, setEnvelope) {
   const dialog = $('#ruleDialog'),
     tolerance = $('#tolerance');
   const allowed = new Set([...$('#inputs select').options].map((o) => o.value));
@@ -42,7 +42,9 @@ export function installRules($, node, resize, update, rules) {
     r.mm <= 10000 &&
     Number(r.mm.toFixed(2)) === r.mm;
   const summary = (r) =>
-    r.classes.map((c) => c || 'All supported').join(' × ') +
+    (r.envelope === true
+      ? 'Envelope · ' + r.classes.length + ' model(s)'
+      : r.classes.map((c) => c || 'All supported').join(' × ')) +
     ' · Ignore ≤ ' +
     r.mm +
     ' mm' +
@@ -68,6 +70,7 @@ export function installRules($, node, resize, update, rules) {
       const load = node('button', r.name);
       load.append(node('small', summary(r)));
       load.onclick = () => {
+        setEnvelope(r.envelope === true);
         resize(r.classes.length, r.matrix, r.classes);
         tolerance.value = r.mm;
         update();
@@ -88,6 +91,7 @@ export function installRules($, node, resize, update, rules) {
       return;
     }
     $('#ruleSummary').textContent = summary({
+      envelope: envelope(),
       classes: filters(),
       matrix: rules(),
       mm: tolerance.valueAsNumber,
@@ -110,7 +114,12 @@ export function installRules($, node, resize, update, rules) {
     if (list.some((r) => r.name.toLowerCase() === name.toLowerCase()))
       return message('Use another name or delete the existing rule first.');
     if (list.length >= 50) return message('Delete a rule before saving another.');
-    if (save([...list, { name, classes: filters(), matrix: rules(), mm: tolerance.valueAsNumber }]))
+    if (
+      save([
+        ...list,
+        { name, envelope: envelope(), classes: filters(), matrix: rules(), mm: tolerance.valueAsNumber },
+      ])
+    )
       $('#ruleName').value = '';
   };
 }

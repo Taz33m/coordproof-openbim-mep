@@ -31,7 +31,7 @@ IDs and relationships. Treat it like the source files.
 In each row, drop one file per slot or drop two onto **Baseline** in baseline,
 current order. Check both filenames before comparing. Use uncompressed IFC
 STEP files with a single project and stable GlobalIds. Keep the coordinate
-frame and export settings consistent. Use distinct IfcProject IDs
+frame and export settings consistent. In clash mode use distinct IfcProject IDs
 across disciplines. With three or four disciplines, represented element IDs
 must also be unique across models so BCF selections remain unambiguous. The app checks for matching projects and at least one common
 represented element per side. If a selected class has no shared IDs, the worker
@@ -47,6 +47,84 @@ physical elements. Choosing a class includes its subclasses in both revisions
 and excludes everything else before meshing. For example, **Flow segments**
 includes pipes, ducts and cable carriers. Pick **Beams** for the other side
 to reproduce the [browser benchmark](../benchmarks/README.md#browser-comparison).
+
+## Building envelope review
+
+[Try the facade example](https://taz33m.github.io/coordproof-openbim-mep/app/?envelope&sample)
+or [open an empty workspace](https://taz33m.github.io/coordproof-openbim-mep/app/?envelope).
+Use **One model** for an integrated export. With **Disciplines**, put the
+architectural file on one row and services or structure on other rows. Each
+enabled matrix cell checks across those two files in both directions.
+One model checks within the file. The envelope selection replaces class filters.
+
+Supply only Baseline files for a **snapshot**. Present means observed in
+that export. Add a Current file for revision tracking. Unchanged rows reuse
+their baseline. Envelope mode accommodates disciplines with the same
+IfcProject ID, as in Digital Hub, provided loaded elements have distinct
+GlobalIds across disciplines. Keep each discipline on the same row.
+Saved rules remember the review type. Approvals are separate from clash mode.
+
+### Inspect a crossing
+
+1. Choose **Through** to see contact edges at both estimated outer planes
+   of one panel. Choose **Opening** for member meshes intersecting an
+   IfcOpeningElement linked to the host by IfcRelVoidsElement. A filling
+   relationship is flagged. A contact with both the cutout and solid
+   appears once with both kinds of evidence. Confirm the intended opening,
+   dimensions and air or water seal against the construction detail.
+2. Choose **Shift** to find persistent pairs whose contact centre changed.
+   Toggle Baseline and Current. **Section** focuses on the measured location.
+   XYZ is the centre of the bounding box of nonzero triangle intersection
+   segments, in project metres. A shape change can shift it too. Pure
+   containment may have no centre. Multiple crossings on the same pair
+   share one result. A cutout can extend beyond its panel. These checks
+   cannot establish that a route or a seal is correct.
+3. Choose **Bridge risk** for structural overlaps with solid fabric or
+   contacts across both panel faces. Check conductive connections and
+   thermal breaks. **Insulation** selects contacts on hosts with insulation
+   clues. These tests screen geometry. They cannot calculate thermal bridge
+   coefficients, prove airtightness or see gaps in unmodeled layers.
+4. Export filtered pairs to BCF. **All JSON** includes the entire schedule,
+   contact evidence, exclusions and ignored pairs as `coordproof-envelope-v1`.
+   Keep this separate from browser v2 clash reports used by the CLI gate.
+   A snapshot reuses one set of inputs in both geometry slots and marks
+   `snapshot: true`. It has no historical baseline.
+
+The member side includes distribution elements, beams, columns, members,
+plates, building element parts, footings and piles. Hosts include walls,
+curtain walls, slabs, roofs and insulation coverings with mesh geometry.
+Standard common property sets supply IsExternal, with occurrence values
+taking precedence over type defaults. Explicit interior hosts are excluded.
+Missing or conflicting exposure stays unverified. An incomplete export,
+including an unrepresented assembly, can make the entire review partial
+and disable approvals. Proxies and walls modeled as generic solids can be missed.
+A contact is a member/host pair. Ignore ≤ applies to the greatest measured
+separation depth of body and linked void overlaps. It does not measure
+wall thickness, opening clearance or the distance a component moved.
+
+### Check insulation and transfer geometry
+
+Open **Envelope schedule** even when no contacts are found. Search by
+material, ID or name. Select **Needs checking** to see changed material
+layers, decreased insulation thickness, changed U-values, missing hosts
+and uncertain exposure. Select a record to inspect the assembly in 3D.
+Insulation is inferred from the IFC covering type or material names and
+categories. Check the original specification, especially for abbreviations,
+translated names, missing assignments or ambiguous materials.
+
+- **All quantities CSV** lists each scoped host by revision. Area is the
+  smaller triangulated area at opposite extremes along the largest triangle's
+  normal on a single mesh. The two areas must agree within 10%. Verify the
+  estimate on complex, stepped or curved panels. U comes from the IFC
+  ThermalTransmittance property with supported SI units. U × area is a
+  per-panel estimate in W/K. Blank means unknown. Check overlapping hosts
+  and layered models before summing quantities.
+- **Honeybee context** exports current explicitly exterior meshes with complete
+  parts as [HBJSON ShadeMesh objects](https://www.ladybug.tools/honeybee-schema/model.html)
+  in project metres, with IFC IDs in user data. Load as surrounding shading
+  geometry in Honeybee. Review its alignment and avoid shading the same
+  building twice. There are no zones, construction assignments or energy
+  simulation results. The export caps combined face and vertex count at one million.
 
 ## Coordination rules
 
