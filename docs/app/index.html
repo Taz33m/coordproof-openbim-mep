@@ -111,7 +111,7 @@
                 <option>Structural</option>
               </select>
               <button id="schedule">Envelope schedule ↗</button>
-              <button id="performanceOpen">Heat flow &amp; airtightness ↗</button>
+              <button id="performanceOpen">Envelope performance ↗</button>
             </div>
             <p id="partial" role="alert" hidden></p>
             <details id="models">
@@ -211,9 +211,9 @@
         centre. Opening means an overlap with a linked void. Check intent and sealing details. Bridge risk
         flags structural or through contacts with solid fabric. Bridge candidate narrows these to crossings
         through both faces of an exterior panel with located insulation. See Envelope schedule for gaps
-        between insulation layers on adjoining assemblies. Insulation uses IFC types and material names.
-        These clues cannot establish continuity, heat loss or airtightness. Depth measures separation,
-        including void overlaps, rather than wall thickness.
+        between insulation layers on adjoining assemblies. Insulation uses IFC types and material names. These
+        clues cannot establish continuity, heat loss or airtightness. Depth measures separation, including
+        void overlaps, rather than wall thickness.
       </p>
       <h3>Keep the same reference frame</h3>
       <p>
@@ -274,6 +274,8 @@
       <h2 id="perfHeading">Performance</h2>
       <div class="actions" id="perfTabs">
         <button id="heatTab" aria-pressed="true">Heat flow</button>
+        <button id="energyTab" aria-pressed="false">EnergyPlus</button>
+        <button id="fieldTab" aria-pressed="false">Field review</button>
         <button id="airTab" aria-pressed="false">Airtightness</button>
       </div>
       <section id="heatPanel">
@@ -284,7 +286,13 @@
           <label>Rse · m²K/W<input id="rse" type="number" step="any" value="0.04" /></label>
         </div>
         <p id="subtotals"></p>
-        <h3>2D junction · 1 m wide section</h3>
+        <label
+          >Study
+          <select id="dimension">
+            <option value="2">2D · linear bridge in a 1 m strip</option>
+            <option value="3">3D · point bridge in a 1 × 1 m panel</option>
+          </select>
+        </label>
         <label>Assembly and revision<select id="sectionHost"></select></label>
         <p id="layerInfo"></p>
         <div class="actions">
@@ -294,14 +302,18 @@
         </div>
         <div class="materialLine"><span>Inside → outside</span><span>mm</span><span>λ · W/mK</span></div>
         <div id="layerInputs"></div>
-        <div class="measureGrid three">
+        <div class="measureGrid three" id="bridgeGrid">
           <label>Bridge width · mm<input id="strip" type="number" value="0" step="any" /></label>
+          <label hidden id="heightLabel"
+            >Height · mm<input id="bridgeHeight" type="number" value="40" step="any"
+          /></label>
           <label>Bridge λ · W/mK<input id="stripK" type="number" step="any" placeholder="Off" /></label>
           <label>Replaces<select id="stripLayer"></select></label>
         </div>
         <p>
-          Choose a strip width of 0 for a plain section. The model assumes steady flow through flat layers,
-          surface films and insulated side edges. Confirm layer order, thickness and conductivity.
+          Set width to 0 for a plain panel. The bridge is centred and rectangular. The model assumes steady
+          flow through flat layers, surface films and insulated side edges. Confirm layer order, thickness and
+          conductivity.
         </p>
         <div class="actions">
           <button class="calculate" id="simulate">Solve heat flow →</button
@@ -310,6 +322,10 @@
         <p id="thermalError" role="alert"></p>
         <div id="heatOutput" hidden>
           <div class="metrics" id="thermalValues"></div>
+          <label id="sliceControl" hidden
+            >Section offset from centre · <output id="sliceLabel" for="slice"></output>
+            <input id="slice" type="range" min="0" step="1" value="0" />
+          </label>
           <div class="legend"><span>Inside</span><span>Temperature · °C</span><span>Outside</span></div>
           <canvas
             id="heatmap"
@@ -324,6 +340,111 @@
           </div>
           <p id="solverInfo"></p>
         </div>
+      </section>
+      <section id="energyPanel" hidden>
+        <h3>EnergyPlus 26.2 · equivalent wall</h3>
+        <p id="energySource"></p>
+        <p>
+          Run a local test cell with one exposed wall, five adiabatic faces, ideal loads and a fixed setpoint.
+          Area is an estimate. Confirm the net wall area and allow at least 1 m² per point or metre of strip.
+        </p>
+        <div class="measureGrid three">
+          <label>Area · m²<input type="number" step="any" id="cellArea" /></label>
+          <label><span id="cellUnits">Bridges</span><input type="number" step="any" id="cellCount" /></label>
+          <label
+            >Boundary<select id="period">
+              <option value="day">Constant · 24 h</option>
+              <option value="year">Annual · EPW</option>
+            </select></label
+          >
+        </div>
+        <div class="actions">
+          <button id="exportCell" class="calculate" disabled>Test cell epJSON ↓</button>
+        </div>
+        <div id="energyRun" hidden>
+          <p id="energyCommand"></p>
+          <label>Import this run’s eplusout.csv<input id="energyFile" type="file" accept=".csv" /></label>
+        </div>
+        <p id="energyError" role="alert"></p>
+        <div id="energyOutput" hidden>
+          <div class="metrics" id="energyValues"></div>
+          <button id="energySave">Save run summary ↓</button>
+        </div>
+        <p>
+          Wall conduction only. Annual runs use outdoor dry-bulb temperature. Solar gains, infiltration,
+          occupancy and the building’s HVAC are excluded. Check eplusout.err before using results.
+        </p>
+        <h3>Apply to an existing model</h3>
+        <p>
+          Choose a trusted 26.2 epJSON file. The copy replaces one outdoor wall construction with the
+          equivalent massless resistance at the bridge density above. Original zones, openings, systems and
+          film settings remain in place. Compare runs in EnergyPlus.
+        </p>
+        <label>Source epJSON<input type="file" id="epModel" accept=".epjson,.json" /></label>
+        <div id="wallSelection" hidden>
+          <label>Outdoor wall<select id="epWall"></select></label>
+          <div class="actions"><button id="epApply" disabled>Save model variant ↓</button></div>
+        </div>
+        <p id="modelError" role="alert"></p>
+      </section>
+      <section id="fieldPanel" hidden>
+        <h3>Record a site inspection</h3>
+        <label
+          >Observed assembly and revision<select id="fieldHost">
+            <option value="">Independent field report · no IFC link</option>
+          </select></label
+        >
+        <div class="measureGrid two">
+          <label
+            >Evidence reference<input id="fieldRef" placeholder="Report, photo or logger ID" maxlength="160"
+          /></label>
+          <label>Observer or source<input id="observer" maxlength="120" /></label>
+          <label>Inspection date<input id="fieldDate" type="date" /></label>
+          <label
+            >Observed detail<select id="condition">
+              <option>Unverified</option>
+              <option>Matches detail</option>
+              <option>Discrepancy</option>
+              <option>Inaccessible</option>
+            </select></label
+          >
+        </div>
+        <label
+          >Location and findings<textarea
+            id="findings"
+            maxlength="4000"
+            rows="3"
+            placeholder="Location, seal or insulation condition, follow-up"
+          ></textarea>
+        </label>
+        <h3>Optional heat-flux comparison</h3>
+        <p>
+          Supply equally spaced air temperatures and outward-positive heat flux at a representative clear
+          area. Use a fixed clock, YYYY-MM-DDTHH:mm:ss. Leave missing values empty. Header<br /><code
+            >timestamp,inside_c,outside_c,flux_w_m2</code
+          >
+        </p>
+        <label>Logger CSV<input id="logger" type="file" accept=".csv" /></label>
+        <div class="measureGrid two">
+          <label
+            >Reference U · W/m²K<input id="referenceU" type="number" step="any" placeholder="Optional"
+          /></label>
+          <label>Tolerance · %<input id="tolerance" type="number" step="any" value="10" /></label>
+        </div>
+        <div class="actions">
+          <button id="usePanel" disabled>Use solved panel and plain U</button>
+          <button id="inspect" class="calculate">Review evidence →</button>
+          <button id="fieldSave" disabled>Save field report ↓</button>
+        </div>
+        <p id="fieldError" role="alert"></p>
+        <div id="fieldOutput" hidden>
+          <div class="metrics" id="fieldValues"></div>
+          <p id="fieldNote"></p>
+        </div>
+        <p>
+          Screening only. Check calibration, sensor placement, weather and test conditions against the report.
+          Observations and logger readings never clear coordination issues automatically.
+        </p>
       </section>
       <section id="airPanel" hidden>
         <h3>Check a blower-door report</h3>

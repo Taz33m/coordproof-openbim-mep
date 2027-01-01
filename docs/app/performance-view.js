@@ -1,4 +1,6 @@
 import { section, transmission, leakage, readings } from './performance.js';
+import { volume, slice } from './volume.js';
+import { verificationView } from './verification-view.js';
 
 const fmt = (v, d = 3) => Number(v.toFixed(d)).toString();
 const palette = [
@@ -73,15 +75,15 @@ export function performanceView(data, $, node, download) {
   $('#performanceNote').textContent =
     scope +
     'Results apply to the supplied inputs only. Save each analysis separately before resetting. Field testing and certification are separate.';
-  function tab(heat) {
-    $('#heatTab').setAttribute('aria-pressed', String(heat));
-    $('#airTab').setAttribute('aria-pressed', String(!heat));
-    $('#heatPanel').hidden = !heat;
-    $('#airPanel').hidden = heat;
-    dialog.scrollTop = 0;
-  }
-  $('#airTab').onclick = () => tab(false);
-  $('#heatTab').onclick = () => tab(true);
+  const tabs = ['heat', 'energy', 'field', 'air'];
+  for (const name of tabs)
+    $('#' + name + 'Tab').onclick = () => {
+      for (const key of tabs) {
+        $('#' + key + 'Tab').setAttribute('aria-pressed', String(name === key));
+        $('#' + key + 'Panel').hidden = name !== key;
+      }
+      dialog.scrollTop = 0;
+    };
   $('#performanceOpen').onclick = () => dialog.showModal();
   const revisions = data.snapshot ? ['current'] : ['current', 'baseline'];
   function totals() {
@@ -111,7 +113,17 @@ export function performanceView(data, $, node, download) {
       'Panel sum only. Check overlapping hosts and areas. Junctions and air leakage excluded.';
     return values;
   }
+  let heatVersion = 0;
+  const isPoint = () => $('#dimension').value === '3';
   function invalidate() {
+    heatVersion++;
+    verification.setPanel(null);
+    $('#simulate').disabled = false;
+    $('#simulate').textContent = 'Solve heat flow →';
+    $('#heightLabel').hidden = !isPoint();
+    $('#bridgeGrid').className = 'measureGrid ' + (isPoint() ? 'four' : 'three');
+    $('#bridgeHeight').disabled = !n('#strip');
+
     thermal = null;
     $('#thermalError').textContent = '';
     $('#thermalSave').disabled = $('#heatOutput').hidden = true;
@@ -227,10 +239,37 @@ export function performanceView(data, $, node, download) {
     layerOptions();
     invalidate();
   };
-  $('#heatPanel').oninput = invalidate;
-  $('#thermalSave').onclick = () => thermal && save('thermal', thermal);
-  $('#simulate').onclick = () => {
+  const verification = verificationView({ $, n, fmt, metrics, save, download, hosts, menu });
+  $('#heatPanel').oninput = (event) => {
+    if (event.target.id !== 'slice') invalidate();
+  };
+  function draw() {
+    const {
+      field,
+      inputs: { inside, outside },
+    } = thermal;
+    const z = n('#slice');
+    const lo = Math.min(inside, outside),
+      hi = Math.max(inside, outside);
+    paint($('#heatmap'), field.dz ? slice(field, z) : field, lo, hi);
+    $('#sliceControl').hidden = !field.dz;
+    if (field.dz) {
+      const offset = field.dz.slice(0, z).reduce((s, v) => s + v, 0) + field.dz[z] / 2;
+      $('#sliceLabel').textContent = fmt(offset * 1000, 2) + ' mm';
+    }
+    $('#cold').textContent = lo + '°C';
+    $('#warm').textContent = hi + '°C';
+  }
+  $('#slice').oninput = draw;
+  $('#thermalSave').onclick = () => thermal && save(thermal.field.dz ? 'volume' : 'thermal', thermal);
+  $('#simulate').onclick = async () => {
     invalidate();
+    const token = heatVersion,
+      point = isPoint();
+    if (point) {
+      $('#simulate').disabled = true;
+      $('#simulate').textContent = 'Solving 3D…';
+    }
     try {
       const inputs = {
         inside: n('#insideC'),
@@ -246,13 +285,11 @@ export function performanceView(data, $, node, download) {
         bridgeK: n('#strip') ? n('#stripK') : null,
         bridgeLayer: n('#strip') ? Number.parseInt($('#stripLayer').value, 10) : -1,
       };
-      const { field, ...solution } = section(inputs);
-      const { inside, outside } = inputs;
-      const lo = Math.min(inside, outside),
-        hi = Math.max(inside, outside);
-      paint($('#heatmap'), field, lo, hi);
-      $('#cold').textContent = lo + '°C';
-      $('#warm').textContent = hi + '°C';
+      if (point) inputs.bridgeHeight = inputs.bridgeMm ? n('#bridgeHeight') : 0;
+      const { field, ...solution } = point
+        ? await volume(inputs, () => token === heatVersion)
+        : section(inputs);
+      if (token !== heatVersion) return;
       const host = hosts[menu.value];
       const thickness = inputs.layers.reduce((s, l) => s + l.mm, 0);
       const mismatch = !!host?.assembly.thicknessMm && Math.abs(host.assembly.thicknessMm - thickness) > 1;
@@ -264,23 +301,46 @@ export function performanceView(data, $, node, download) {
         field.dx.length +
         ' × ' +
         field.dy.length +
-        ' cells · 1 m strip · steady state. ' +
+        (point
+          ? ' × ' +
+            field.dz.length +
+            ' cells · quarter symmetry · 1 m² panel · ' +
+            solution.iterations +
+            ' iterations. '
+          : ' cells · 1 m strip. ') +
         (mismatch ? 'Layer sum differs from the measured panel. ' : '') +
-        'The strip is idealized. A pipe or a fastener needs a 3D detail study.';
+        'Steady state. Idealized rectangular detail. Check the assumed shape and materials.';
       $('#solverInfo').textContent = note;
       metrics('#thermalValues', [
         ['Plain U · W/m²K', fmt(solution.u, 4)],
-        ['L₂D · W/mK', fmt(solution.l2d, 4)],
-        ['Extra ψ · W/mK', fmt(solution.psi, 4)],
-        ['Heat flow · W/m', fmt(solution.wattsPerMetre)],
+        ...(point
+          ? [
+              ['L₃D · W/K', fmt(solution.l3d, 5)],
+              ['Extra χ · W/K', fmt(solution.chi, 6)],
+              ['Heat flow · W', fmt(solution.watts)],
+            ]
+          : [
+              ['L₂D · W/mK', fmt(solution.l2d, 4)],
+              ['Extra ψ · W/mK', fmt(solution.psi, 4)],
+              ['Heat flow · W/m', fmt(solution.wattsPerMetre)],
+            ]),
         ['Cold spot inside · °C', fmt(solution.minInsideC, 2)],
         ['Warmest inside · °C', fmt(solution.maxInsideC, 2)],
       ]);
       thermal = { host: host ?? null, note, inputs, solution, field, ifcPanelSums: totals() };
+      $('#slice').max = point ? field.dz.length - 1 : 0;
+      $('#slice').value = 0;
+      draw();
+      verification.setPanel(thermal);
       $('#thermalSave').disabled = $('#heatOutput').hidden = false;
       $('#heatOutput').scrollIntoView({ block: 'nearest' });
     } catch (e) {
-      error('#thermalError', e);
+      if (token === heatVersion) error('#thermalError', e);
+    } finally {
+      if (token === heatVersion) {
+        $('#simulate').disabled = false;
+        $('#simulate').textContent = 'Solve heat flow →';
+      }
     }
   };
   load();
@@ -348,6 +408,8 @@ export function performanceView(data, $, node, download) {
   };
   return () => {
     version++;
+    heatVersion++;
+    verification.dispose();
     $('#performanceOpen').onclick = null;
     dialog.replaceWith(initial);
   };

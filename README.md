@@ -40,9 +40,10 @@ A missing issue stays **Absent** until you check why it disappeared.
 Select **Shift** to see a duct move 600 mm or **Bridge candidate** to
 inspect a steel beam crossing the insulation. In **Envelope schedule**,
 choose **Insulation gaps** to see a 20 mm joint open between revisions.
-Open **Heat flow & airtightness** to
-simulate a 2D section or check measured blower-door data against a target.
-Field performance requires physical verification.
+Open **Envelope performance** to simulate a 2D strip or a 3D point bridge,
+test a wall in EnergyPlus, or link site observations and logger readings
+to a revision. The browser works locally. EnergyPlus runs separately on
+your machine.
 
 [Use your IFCs](https://taz33m.github.io/coordproof-openbim-mep/app/?envelope) ·
 [Methods and limits](web/README.md#building-envelope-review) ·

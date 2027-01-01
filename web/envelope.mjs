@@ -1,4 +1,5 @@
 // Run from web/. See benchmarks/README.md for the pinned inputs.
+import { performanceBench } from './performance-bench.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { serve } from './serve.mjs';
@@ -227,6 +228,7 @@ try {
           const { host, solution } = JSON.parse(thermal);
           assert.equal(host.id, id);
           assert.ok(solution.imbalance < 1e-6 && solution.psi > 0);
+          await performanceBench(page, download, name, id);
           await page.keyboard.press('Escape');
           const bcf = await download('#bcf');
           await page.setInputFiles('#bcfFile', {

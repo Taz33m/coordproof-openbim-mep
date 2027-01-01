@@ -7,6 +7,10 @@ and uses semantic versioning for source and evidence-contract releases.
 
 ### Added
 
+- Solve idealized 3D point bridges, export EnergyPlus test cells, import
+  hourly results and apply equivalent wall resistance to existing epJSON.
+  Link site observations and heat-flux measurements to a revision.
+
 - Screen exterior panels for insulation gaps and potential thermal bridges.
   Inspect both sides of a joint in 3D and compare measurements across revisions.
   Flag possible replacement IDs for review when a contact appears to move

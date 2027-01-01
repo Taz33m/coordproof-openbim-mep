@@ -234,9 +234,9 @@ export. Never assume a missing element was removed deliberately.
 
 ### Heat flow and airtightness
 
-Open **Heat flow & airtightness** in an envelope review. Use **Save analysis**
-in each tab for separate JSON evidence. Inputs stay in this review until
-reset. Neither check changes a pair's status, approvals or coverage.
+Open **Envelope performance** in an envelope review. Save the JSON evidence
+from each tab before resetting. These studies leave coordination status,
+approvals and model coverage unchanged.
 
 **Heat flow.** Pick a revision and exterior assembly. Review the layer order
 from inside to outside, add missing layers and enter conductivity λ in W/mK.
@@ -246,7 +246,7 @@ material. Check all dimensions against construction details. The example is
 a separate illustrative section. The default temperatures and inside/outside
 surface resistances are editable assumptions.
 
-Enter a central strip width and conductivity to replace one or all layers,
+For **2D**, enter a central strip width and conductivity to replace one or all layers,
 or use zero width to check the plain section. **Solve heat flow** gives the
 steady-state temperature field for a 1 m wide section per metre of continuous
 junction. The horizontal axis runs from inside to outside. The two axes
@@ -270,9 +270,81 @@ bridge method](https://passipedia.org/basics/building_physics_-_basics/thermal_b
   leakage. Verify exposed areas and possible overlaps. Missing U or area
   never contributes a fabricated value.
 
-This is a steady, rectangular 2D section study. Actual point bridges such as
-fasteners and individual penetrations need 3D analysis. Irregular junctions,
-humidity, transient loads and whole-building performance are outside this model.
+**3D point bridge.** Select **3D** and enter both width and height. The
+[solver](../docs/app/volume.js) evaluates a centred rectangular inclusion
+through a selected layer or all layers in a 1 × 1 m panel. Move the slider
+from the centre towards an edge to view parallel slices. The two symmetry
+planes reduce the mesh to a quarter panel. The solver uses graded cells,
+harmonic face conductances and conjugate gradients with incomplete Cholesky
+preconditioning. Each layer uses at least three cells. The solver caps the
+total through-thickness count at 160 and rejects unconverged solutions or
+relative heat imbalance of 10⁻⁶ or more.
+
+L₃D is total W/K for the panel. The extra point conductance χ is L₃D
+minus plain U times 1 m². Heat flow in W is L₃D times the signed inside
+minus outside temperature. The volume JSON contains the quarter grid in
+metres, temperatures ordered through thickness, across width, then height
+(fastest), and the inside surface in the same lateral order. These studies
+assume flat layers and steady temperatures. Model curved pipes, penetrations
+with voids, closely spaced fixings and irregular junctions separately.
+
+**EnergyPlus.** Solve a 2D or 3D detail first. Enter a checked net area A
+and either length L in metres or point count N. Use zero for the plain
+panel. Equivalent U is the plain U plus ψL/A or χN/A. Allow at least
+1 m² for each point or metre of strip to respect the assumed spacing.
+The equivalent massless material uses R = 1/U minus both film resistances.
+
+- **Test cell epJSON** generates a local [EnergyPlus 26.2](https://github.com/NatLabRockies/EnergyPlus/releases/tag/v26.2.0)
+  input without project identifiers. Run the displayed command locally
+  with the same tab open. Choose a constant day or supply a local EPW for
+  the annual run. Check the engine log, then load the native hourly
+  `eplusout.csv`. Each export uses a unique wall name. Changing the study,
+  boundary, quantity or area invalidates the run. The importer checks
+  timestamps, units and wall conduction against surface temperatures.
+  Save the summary with your EPW, input and log.
+- The cube has one exposed wall. The remaining faces are adiabatic, with
+  a 100 mm reference concrete floor. The room uses ideal sensible loads
+  and a constant 10–35 °C setpoint. Both film coefficients are fixed.
+  Inside thermal absorptance is 0.00001 to avoid double counting radiation
+  already included in Rsi. The annual boundary follows outdoor dry bulb.
+  Solar loads, ventilation, leakage and occupancy are excluded. Ideal loads
+  and wall conduction can differ because the cell stores heat.
+- **Apply to an existing model** loads a trusted 26.2 epJSON. Select one
+  outdoor detailed wall and save a separate variant. This transfers only
+  the equivalent resistance at the source bridge density. It replaces that
+  wall's mass and surface properties. The model keeps its own geometry,
+  film settings, schedules and systems. Check the selected wall and compare
+  baseline and variant in EnergyPlus. Only test-cell CSVs can be imported
+  here. Neither workflow derives whole-building zones from IFC.
+
+**Field review.** Select the observed assembly and revision or keep the
+report independent. Enter the observer, date, evidence reference, condition
+and location. Keep the original photographs or test report. To compare a
+logger with a solved IFC panel's plain U, choose **Use solved panel and
+plain U**. This copies the host and reference at that moment. Check the
+measurement location and compare a clear area away from local bridges.
+
+Optional logger CSV uses regular intervals on a fixed clock. Each timestamp
+starts an interval. Use inside and outside **air** temperatures and heat
+flux in W/m² positive outwards. Keep missing readings empty.
+
+```csv
+timestamp,inside_c,outside_c,flux_w_m2
+2025-04-12T00:00:00,21,8,5.2
+2025-04-12T00:10:00,21,8,5.1
+```
+
+Apparent U is summed flux divided by summed air temperature difference
+over complete rows. See the [in-situ U-value study](https://assets.publishing.service.gov.uk/government/uploads/system/uploads/attachment_data/file/409428/In-situ_u-values_final_report.pdf#page=51).
+CoordProof screens for at least 72 hours in complete days, no gaps, steps
+up to an hour, absolute mean difference ≥5 K and positive U. The full
+estimate must stay within 5% of the estimate ending one day earlier.
+The last two thirds must agree with the first two thirds within 5%.
+Failure makes the comparison **Inconclusive**. Otherwise the reference
+and user tolerance determine the comparison. Missing references remain
+explicit. The field JSON includes the supplied CSV. Keep it private.
+These screens cannot validate sensor placement, calibration, weather
+exposure, certification or installed airtightness.
 
 **Airtightness.** Use the field report's test reference, tested volume and
 corrected flow. Set a project target in ACH50. SI pairs m³ with m³/h.
