@@ -180,6 +180,9 @@ try {
         [summary.contacts, summary.through, summary.void, summary.statuses[4]],
         expected[name],
       );
+      const clinic = name === 'dental_clinic' || name === 'damaged';
+      const isHub = name === 'digital_hub' || name.startsWith('hub_');
+      assert.deepEqual([summary.located, summary.usable], clinic ? [76, 74] : isHub ? [14, 14] : [0, 0]);
       assert.equal(summary.bridges, name === 'dental_clinic' ? 29 : name === 'damaged' ? 25 : 0);
       assert.equal(summary.gaps, name === 'hub_control' ? 2 : 0);
       if (name === 'hub_control') {

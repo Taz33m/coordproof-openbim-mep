@@ -321,6 +321,16 @@ test('insulation joints use complete mesh ends, oriented coverage and intervenin
   for (const x of [0.999, 1, 1.0003, 1.051]) {
     assert.deepEqual(gaps([board('a', 0), board('b', x)]), []);
   }
+  for (const [first, second] of [
+    ['a', 'b'],
+    ['b', 'a'],
+  ]) {
+    const corner = gaps([board(first, 0), board(second, 0, -1.145, 1, Math.PI / 2)]);
+    assert.equal(corner.length, 1);
+    assert.ok(corner[0].corner);
+    assert.equal(corner[0].widthMm, 25);
+    assert.equal(corner[0].spanMm, 1000);
+  }
   const rotated = gaps([board('a', 0, 0, 1, 0.7), board('b', 1.035, 0, 1, 0.7)]);
   assert.equal(rotated.length, 1);
   assert.equal(rotated[0].widthMm, 35);
@@ -332,4 +342,28 @@ test('insulation joints use complete mesh ends, oriented coverage and intervenin
   const voidBox = cube('opening', 1, 0.1, 0.055, 0.01);
   assert.deepEqual(gaps([board('a', 0), board('b', 1.02)], [voidBox]), []);
   assert.deepEqual(gaps([board('a', 0), board('b', 1.025), board('fill', 1, 0, 0.025)]), []);
+});
+
+test('an open sheet can cross both host faces without qualifying as a bridge', async () => {
+  const { contacts, prepareEnvelope } = await import('../../docs/app/envelope.js');
+  const { revisionBudget } = await import('../../docs/app/engine.js');
+  for (const open of [false, true]) {
+    const host = cube('wall', 0);
+    host.assembly = { insulated: true, external: true, layers: [] };
+    host.insulationBody = true;
+    const member = cube('service', 0.3, 0.3, -0.25, 0.4);
+    member.role = 'service';
+    const part = member.parts[0];
+    for (let i = 2; i < part.positions.length; i += 3) if (part.positions[i] > 0) part.positions[i] = 1.25;
+    member.box.setFromArray(part.positions);
+    if (open) {
+      part.indices = part.indices.slice(12);
+      part.kind = 'sheet';
+    }
+    const model = { items: [member, host], voids: [] };
+    prepareEnvelope([model], [0, 0, 0]);
+    const pair = contacts(model, model, [0, 0, 0], revisionBudget()).get('service/wall');
+    assert.ok(pair.contact.through && pair.depth.mm > 0, JSON.stringify({ open, pair }));
+    assert.equal(!!pair.contact.bridge, !open);
+  }
 });

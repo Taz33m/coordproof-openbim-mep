@@ -139,8 +139,9 @@ If both partners change IDs, this check cannot link them.
    contacts across both panel faces. Check conductive connections and
    thermal breaks. **Insulation** selects contacts on hosts with insulation
    clues. **Bridge candidate** narrows the list to a single complete member
-   mesh contacting both faces of a solid exterior panel with located
-   insulation and measurable overlap. An opening alone does not qualify.
+   mesh contacting both faces of an exterior panel with located insulation.
+   Both meshes must pass the closed-edge test and have positive SAT or
+   section depth. An opening or a surface estimate alone does not qualify.
    Check the member material, insulation thickness and section in 3D.
    A mesh can include disconnected pieces. Even a crossing through both
    faces may have a thermal break. Confirm the construction detail before

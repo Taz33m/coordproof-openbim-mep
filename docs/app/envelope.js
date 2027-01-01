@@ -149,7 +149,17 @@ export function contacts(memberModel, hostModel, origin, budget) {
     contact.solid = true;
     const member = members.get(ids[0]);
     const band = hostModel.panels.get(ids[1])?.band;
-    if (contact.through && band && !member.incomplete && member.parts.length === 1 && depth.mm > 0) {
+    // SAT and section both require the welded closed-edge test on both
+    // meshes. Surface separation can also measure an open sheet.
+    const closed = depth.method === 'sat' || depth.method === 'section';
+    if (
+      contact.through &&
+      band &&
+      closed &&
+      !member.incomplete &&
+      member.parts.length === 1 &&
+      depth.mm > 0
+    ) {
       contact.bridge = {
         kind: 'penetration',
         insulationMm: +((band[1] - band[0]) * 1000).toFixed(2),

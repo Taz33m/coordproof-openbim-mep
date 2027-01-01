@@ -104,6 +104,9 @@ function faces({ positions, indices }, { normal, band }) {
 }
 
 function separation(a, b) {
+  // Compare the outward normals of the two *facing rectangles*. At a
+  // square corner the panels are perpendicular, but an end and its
+  // neighbour's broad face must still oppose one another.
   if (a.broad || a.out.dot(b.out) > -parallel) return;
   const delta = b.center.clone().sub(a.center);
   const width = delta.dot(a.out);

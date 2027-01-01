@@ -176,9 +176,8 @@ def check_revisions(args, services):
                     for k, p in element.get_psets(obj).items()
                     if k.startswith("Pset_") and k.endswith("Common")
                 )
-            if model != latest:
-                expected = Project((), 107, 30 if model == v1 else 28, 1, 10)
-                check_contacts(report, [model, *services], expected, rev)
+            expected = Project((), 107, 30 if model == v1 else 28, 1, 10)
+            check_contacts(report, [model, *services], expected, rev)
         if name == "hub_revisions":
             lost, added = [
                 {
