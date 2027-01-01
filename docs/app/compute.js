@@ -5,7 +5,7 @@ import { changes, detect, revisionBudget, validate } from './engine.js';
 import { axisPolylines, circleSegments, definition, isSolidType, place } from './placement.js';
 import { elbow, usesDegrees } from './elbow.js';
 
-import { assemblyIndex } from './assembly.js';
+import { assemblyIndex, assemble } from './assembly.js';
 import { prepareEnvelope, contacts, envelopeRows, fabric } from './envelope.js';
 
 const api = new IfcAPI();
@@ -55,7 +55,7 @@ function partFrom(model, placed, limits, previous, cache, type) {
     }
     const source = api.GetLineType(model, id);
     const kind =
-      source === IFCCONNECTEDFACESET
+      source === IFCCONNECTEDFACESET || api.GetNameFromTypeCode(source) === 'IfcTriangulatedFaceSet'
         ? 'sheet'
         : isSolidType(api.GetNameFromTypeCode(source))
           ? 'solid'
@@ -186,6 +186,10 @@ function read(file, limits, filter, baseline, envelope) {
       ids = new Set();
     const unrepresented = [];
     const describe = envelope && assemblyIndex(api, model, projectLine, lineIds, all);
+    const groups = new Map(),
+      componentIds = new Set(),
+      meshed = new Map(),
+      landings = [];
     const openings = [];
     const voids = [];
     for (const index of all) {
@@ -198,6 +202,12 @@ function read(file, limits, filter, baseline, envelope) {
       if (ids.has(id)) throw Error('Duplicate element GlobalId. Check the export.');
       ids.add(id);
       if (meta?.voidHost) openings.push([index, meta.voidHost]);
+      if (meta?.stair) landings.push({ id, stair: meta.stair });
+      if (meta?.components) {
+        groups.set(index, { ...meta, type, id, name: value(line.Name) || type, parts: [], box: new Box3() });
+        for (const child of meta.components) componentIds.add(child);
+        continue;
+      }
       if (!line.Representation) {
         unrepresented.push(id);
         continue;
@@ -212,13 +222,33 @@ function read(file, limits, filter, baseline, envelope) {
       }
       expected.set(index, { ...meta, type, id, name: value(line.Name) || type, parts: [], box: new Box3() });
     }
+    // Some facade panels are doors or windows, outside the standalone
+    // service and structure scope. Only include them in a complete group.
+    for (const index of componentIds) {
+      if (expected.has(index)) continue;
+      const type = api.GetNameFromTypeCode(api.GetLineType(model, index));
+      if (!/^Ifc(Door|Window)(StandardCase)?$/.test(type)) continue;
+      const line = api.GetLine(model, index);
+      if (
+        !line?.Representation ||
+        (missing &&
+          (missing(line.Representation.value) ||
+            (line.ObjectPlacement && missing(line.ObjectPlacement.value))))
+      )
+        continue;
+      const id = idOf(line);
+      if (ids.has(id)) throw Error('Duplicate element GlobalId. Check the export.');
+      ids.add(id);
+      expected.set(index, { type, id, infill: true, parts: [], box: new Box3() });
+    }
     const openingHosts = new Map();
     for (const [index, host] of openings) {
-      const panel = expected.get(host);
+      const panel = expected.get(host) ?? groups.get(host);
       if (!panel?.assembly || panel.assembly.external === false) {
         expected.delete(index);
         continue;
       }
+      if (panel.components && panel.type === 'IfcRoof') panel.hasOpening = true;
       if (!expected.has(index)) panel.missingOpening = true;
       else {
         expected.get(index).host = panel.id;
@@ -280,7 +310,10 @@ function read(file, limits, filter, baseline, envelope) {
           if (item.voidHost) {
             voids.push(item);
             if (item.incomplete) openingHosts.get(mesh.expressID).missingOpening = true;
-          } else items.push(item);
+          } else {
+            items.push(item);
+            if (componentIds.has(mesh.expressID)) meshed.set(mesh.expressID, item);
+          }
           expected.delete(mesh.expressID);
         }
       });
@@ -302,9 +335,11 @@ function read(file, limits, filter, baseline, envelope) {
       throw Error('No verifiable geometry remains. Re-export the damaged IFC.');
     if (!items.length && !filter)
       throw Error('No physical elements with triangle geometry in this scope. Check the IFC class.');
+    const review = envelope ? assemble(groups.values(), items, meshed, unrepresented) : { items };
     return {
       project,
-      items,
+      ...review,
+      ...(envelope && { landings }),
       voids: voids.filter((v) => !expected.has(v.voidHost)),
       unrepresented,
       emptyParts,

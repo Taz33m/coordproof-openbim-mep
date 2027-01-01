@@ -7,6 +7,13 @@ and uses semantic versioning for source and evidence-contract releases.
 
 ### Added
 
+- Simulate steady 2D heat flow for an envelope section and check
+  measured blower-door readings against a project ACH50 target.
+  Save inputs, temperature fields and results locally.
+- Recover envelope assemblies from modeled children, recognize internal
+  stair landings, compare intact backups against surviving STEP bytes and
+  measure triangulated face sets against solids by surface separation.
+
 - Review IFC building envelopes in a local snapshot or across revisions.
   Inspect service and structural contacts, linked openings, estimated shifts
   and insulation changes. Export BCF issues, envelope JSON, CSV quantities

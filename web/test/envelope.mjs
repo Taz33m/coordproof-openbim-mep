@@ -96,6 +96,31 @@ test('offline envelope comparison, snapshot, BCF, material changes and energy co
   }
   await page.click('#envelopeDemo');
   const data = await report();
+  await page.click('#performanceOpen');
+  await page.click('#simulate');
+  const heat = JSON.parse(await download('#thermalSave'));
+  assert.ok(heat.solution.psi > 0 && heat.solution.imbalance < 1e-6);
+  assert.equal(heat.host, null);
+  await page.fill('#insideC', '15');
+  assert.ok(await page.isDisabled('#thermalSave'));
+  await page.click('#airTab');
+  await page.fill('#testRef', 'Meter report A');
+  await page.fill('#target', '0.6');
+  await page.fill('#volume', '400');
+  await page.setInputFiles('#loadTest', {
+    name: 'test.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('pressure,flow\n50,240'),
+  });
+  await page.waitForFunction(() => document.querySelector('#readings').value.includes('240'));
+  await page.click('#verify');
+  const air = JSON.parse(await download('#airSave'));
+  assert.equal(air.result.ach50, 0.6);
+  assert.ok(air.result.withinTarget);
+  await page.selectOption('#airUnits', 'us');
+  assert.ok(await page.isDisabled('#airSave'));
+  assert.equal(await page.inputValue('#volume'), '');
+  await page.keyboard.press('Escape');
   assert.equal(data.partial, false);
   assert.equal(data.format, 'coordproof-envelope-v1');
   assert.equal(data.changes.length, 4);
@@ -154,6 +179,7 @@ test('offline envelope comparison, snapshot, BCF, material changes and energy co
   const changed = await run(example(false), revised);
   assert.equal(changed.changes.find((r) => r.detail.shiftMm).decision, 'reopened');
   const snapshot = await run(example(true));
+  assert.equal(await page.inputValue('#testRef'), '');
   assert.ok(snapshot.snapshot && snapshot.changes.every((c) => c.status === 'present'));
   assert.ok(await page.isHidden('#revision'));
   const filled = example(true).replace(

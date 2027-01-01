@@ -109,6 +109,7 @@
                 <option>Structural</option>
               </select>
               <button id="schedule">Envelope schedule ↗</button>
+              <button id="performanceOpen">Heat flow &amp; airtightness ↗</button>
             </div>
             <p id="partial" role="alert" hidden></p>
             <details id="models">
@@ -262,6 +263,107 @@
         rel="noopener noreferrer"
         >Technical details and licenses ↗</a
       >
+    </dialog>
+    <dialog id="performance" aria-labelledby="perfHeading">
+      <form method="dialog"><button>Close ×</button></form>
+      <div class="kicker">Building envelope</div>
+      <h2 id="perfHeading">Performance</h2>
+      <div class="actions" id="perfTabs">
+        <button id="heatTab" aria-pressed="true">Heat flow</button>
+        <button id="airTab" aria-pressed="false">Airtightness</button>
+      </div>
+      <section id="heatPanel">
+        <div class="measureGrid four">
+          <label>Inside °C<input id="insideC" type="number" step="any" value="20" /></label>
+          <label>Outside °C<input id="outsideC" type="number" step="any" value="0" /></label>
+          <label>Rsi · m²K/W<input id="rsi" type="number" step="any" value="0.13" /></label>
+          <label>Rse · m²K/W<input id="rse" type="number" step="any" value="0.04" /></label>
+        </div>
+        <p id="subtotals"></p>
+        <h3>2D junction · 1 m wide section</h3>
+        <label>Assembly and revision<select id="sectionHost"></select></label>
+        <p id="layerInfo"></p>
+        <div class="actions">
+          <button id="reverse">Reverse layers</button>
+          <button id="addLayer">+ Layer</button>
+          <button id="exampleSection">Load example section</button>
+        </div>
+        <div class="materialLine"><span>Inside → outside</span><span>mm</span><span>λ · W/mK</span></div>
+        <div id="layerInputs"></div>
+        <div class="measureGrid three">
+          <label>Bridge width · mm<input id="strip" type="number" value="0" step="any" /></label>
+          <label>Bridge λ · W/mK<input id="stripK" type="number" step="any" placeholder="Off" /></label>
+          <label>Replaces<select id="stripLayer"></select></label>
+        </div>
+        <p>
+          Choose a strip width of 0 for a plain section. The model assumes steady flow through flat layers,
+          surface films and insulated side edges. Confirm layer order, thickness and conductivity.
+        </p>
+        <div class="actions">
+          <button class="calculate" id="simulate">Solve heat flow →</button
+          ><button id="thermalSave" disabled>Save analysis ↓</button>
+        </div>
+        <p id="thermalError" role="alert"></p>
+        <div id="heatOutput" hidden>
+          <div class="metrics" id="thermalValues"></div>
+          <div class="legend"><span>Inside</span><span>Temperature · °C</span><span>Outside</span></div>
+          <canvas
+            id="heatmap"
+            width="900"
+            height="280"
+            aria-label="Temperature field, interior on left, exterior on right"
+          ></canvas>
+          <div class="legend">
+            <span id="cold"></span>
+            <div></div>
+            <span id="warm"></span>
+          </div>
+          <p id="solverInfo"></p>
+        </div>
+      </section>
+      <section id="airPanel" hidden>
+        <h3>Check a blower-door report</h3>
+        <p>
+          Enter corrected field readings from one test direction. Geometry cannot verify installed seals. No
+          pressure test is inferred from the IFC.
+        </p>
+        <div class="measureGrid two">
+          <label>Test reference<input id="testRef" maxlength="120" placeholder="Report ID / zone" /></label>
+          <label
+            >Volume and flow<select id="airUnits">
+              <option value="si">m³ · m³/h</option>
+              <option value="us">ft³ · CFM</option>
+            </select></label
+          >
+          <label
+            >Tested volume <span id="volumeUnit">m³</span><input id="volume" type="number" step="any"
+          /></label>
+          <label>Target ACH50<input id="target" type="number" step="any" /></label>
+        </div>
+        <label
+          >Pressure (Pa), flow (<span id="flowUnit">m³/h</span>)<textarea
+            id="readings"
+            rows="5"
+            maxlength="12000"
+            placeholder="One pressure, flow pair per line"
+          ></textarea>
+        </label>
+        <label>Import two-column CSV<input type="file" id="loadTest" accept=".csv,.txt" /></label>
+        <p>
+          Use a single ±50 Pa reading or at least five distinct pressures spanning 25 Pa and bracketing 50 Pa.
+          Use positive flow magnitudes. The fit requires an exponent of 0.5–1 and log R² ≥ 0.98.
+        </p>
+        <div class="actions">
+          <button class="calculate" id="verify">Check target →</button
+          ><button disabled id="airSave">Save analysis ↓</button>
+        </div>
+        <p id="airError" role="alert"></p>
+        <div id="airOutput" hidden>
+          <div class="metrics" id="airValues"></div>
+          <p id="method"></p>
+        </div>
+      </section>
+      <p id="performanceNote"></p>
     </dialog>
     <dialog id="fabric" aria-labelledby="fabricHeading">
       <form method="dialog"><button>Close ×</button></form>

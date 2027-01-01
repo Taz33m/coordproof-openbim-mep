@@ -337,40 +337,74 @@ is from BSI Medical-Dental Test Files, 2020
 
 ## Building envelope review
 
-[Try the controlled example](https://taz33m.github.io/coordproof-openbim-mep/app/?envelope&sample)
-or read the [screening rules and export limits](../web/README.md#building-envelope-review).
-The following measurements use original project files. Each snapshot combines
-architecture with services at a single point in time. A contact is a unique
-member and host pair. A pair can reach both estimated panel faces and also
-intersect a linked opening. The counts overlap.
+[Try the facade example](https://taz33m.github.io/coordproof-openbim-mep/app/?envelope&sample)
+or read the [methods and limitations](../web/README.md#building-envelope-review).
+Each snapshot combines architecture with services. Counts are unique member
+and host pairs at 0.1 mm. The two face and linked opening columns can overlap.
 
-| Snapshot | Exterior / scheduled hosts | Contacts | Both faces | Linked opening | Unverified | Median |
+| Snapshot | Recovered assemblies | Exterior hosts | Contacts | Both faces | Linked opening | Median |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Digital Hub | 104 / 104 | 103 | 28 | 10 | 4 | 2.323 s |
-| Dental Clinic | 80 / 83 | 200 | 25 | 0 | 0 | 3.924 s |
-| West Riverside Hospital | 230 / 230 | 101 | 12 | 34 | 0 | 3.323 s |
+| Digital Hub | 3 | 107 | 103 | 28 | 10 | 2.338 s |
+| Dental Clinic, intact | 31 | 103 | 242 | 29 | 0 | 3.340 s |
+| West Riverside Hospital | 202 | 407 | 110 | 12 | 34 | 3.341 s |
+| Dental Clinic, damaged control | 31 | 103 | 201 | 25 | 0 | 4.324 s |
 
-All three reports have partial coverage. The architecture files contain
-3, 31 and 202 elements without representations respectively. Dental Clinic
-also has a damaged MEP file with 5,660 excluded elements. Four Digital Hub
-contacts lack a measured depth. Approvals stay disabled on partial reports.
+The three intact snapshots have **zero unrepresented elements, excluded
+elements or empty mesh parts in scope**. All 455 contacts have a depth
+estimate. All 455 BCF topics linked again on import. This describes the
+selected exports and supported types. Geometry absent from the author's
+model, missed contacts and design intent remain unknown.
 
-[Independent checks](envelope_check.py) with IfcOpenShell 0.8.5 matched the
-IFC exterior and thermal transmittance properties for all 417 scheduled hosts.
-Only the 104 Digital Hub hosts supplied U-values. Honeybee Core 1.64.99
-loaded all three HBJSON files and matched all 414 exterior GlobalIds as context
-meshes. These meshes have no thermal zones or assigned constructions.
+- The [previous run](https://github.com/Taz33m/coordproof-openbim-mep/blob/979984bd42fd958c0a3f7292e6af4a761563d2b8/benchmarks/README.md#building-envelope-review)
+  found 404 contacts. The new assembly handling adds nine hospital contacts
+  and one clinic contact even on the damaged file. Parent counts include
+  interior curtain walls excluded from the final scope. Twenty-four hospital
+  roofs reuse one independently modeled slab each. Three clinic landings
+  belong to explicitly interior stairs. Four Digital Hub tee fittings
+  now have surface separation estimates of 10.46–39.20 mm against solid walls.
+- The original IFC-Bench clinic file remains partial with 5,660 excluded
+  elements. We located an intact copy of the same optimized MEP export in
+  the TIB archive. The two 125,780,663-byte files match exactly outside the
+  655,360-byte NUL block at offset 7,340,032. Reviewing the intact file
+  restores 41 further contacts. The browser also exercises this recovery
+  starting from the damaged file. No coordinates were inferred or patched.
+- [IfcOpenShell 0.8.5](envelope_check.py) checked all 236 aggregate relationships,
+  the landing parent properties, and exterior and U-value evidence for 617
+  scheduled hosts. Honeybee Core 1.64.99 loaded all 617 exterior mesh IDs.
+  IfcOpenShell confirmed mesh intersections for **69 of 69** pairs reaching
+  both estimated faces and **82 of 82** service contacts across 25 distinct
+  openings. These positive checks establish intersection only. They do not
+  validate traversal, depth accuracy, recall, sealing or thermal performance.
 
-IfcOpenShell found mesh intersections for **65 of 65** pairs flagged as
-reaching both faces, using a 0.1 mm tolerance. It also confirmed **82 of 82**
-service-to-opening mesh intersections and their links to the host walls.
-Ten contacts shared one Digital Hub opening. At the hospital, 34 service
-and wall pairs involved 72 contacts across 24 distinct openings.
-These checks on positive results cannot establish full traversal, missed contacts,
-thermal performance or airtightness. For Dental Clinic, IfcOpenShell could
-not read the project from the original MEP file. The audit removed one
-damaged STEP line containing a 655,360-byte NUL block from a temporary copy.
-The browser read the original. Neither process reconstructs the missing data.
+### Thermal sections and blower-door calculations
+
+We selected one wall from each real export. The [runner](../web/envelope.mjs)
+records the IDs, uses IFC layer thicknesses or the panel estimate for a
+single layer, and supplies **illustrative** conductivities in W/mK. The three
+scenarios use a 40 mm central strip of conductivity 15 through all layers
+of a 1 m section, 20 and 0 °C air temperatures, and surface resistances
+0.13 and 0.04 m²K/W. They test the numerical method. Actual wall properties,
+thermal bridges and field performance require project evidence.
+
+| Section | Assumed λ, inside out | Browser L₂D W/mK | Reference L₂D W/mK | Relative difference | Cold spot difference |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Digital Hub | 1.7 | 3.11158 | 3.11189 | 0.010% | 0.001 K |
+| Dental Clinic | 0.04, 0.18, 0.13, 0.12, 0.25 | 0.62496 | 0.62763 | 0.426% | 0.026 K |
+| West Riverside Hospital | 0.8 | 2.72195 | 2.72266 | 0.026% | 0.001 K |
+
+The browser uses cell-centred finite volumes. A separate [SciPy check](section_check.py)
+solves the same boundary conditions on a triangular finite-element mesh
+with at most 1 mm spacing along each coordinate. These are two implementations
+by this project, without external certification. The separate IFC panel
+sum has U and area for 90 Digital Hub hosts. Neither clinic nor hospital
+supplies the required U-values. No building energy total is inferred.
+
+The IFC inputs include no corresponding blower-door reports. Instead,
+[regression tests](../web/test/performance.mjs) reproduce all nine measured
+apartment ACH50 values at published precision using the volumes and CFM50
+from [Building America, Table 25](https://www1.eere.energy.gov/buildings/publications/pdfs/building_america/ventilation_multifamily_buildings.pdf#page=56).
+A controlled five-point series tests the power-law fit. The field comparison
+covers the single-reading calculation only.
 
 ### Successive enclosure reviews
 
@@ -381,11 +415,11 @@ disappeared. The first interval also flagged a material change.
 
 | From | To | Current contacts | Unverified across both | Median |
 | --- | --- | ---: | ---: | ---: |
-| 1c4c5919 | 61bd4d6a | 53 | 53 | 0.831 s |
-| 61bd4d6a | 242213df | 53 | 53 | 0.833 s |
-| 242213df | 3ee9f833 | 17 | 56 | 0.831 s |
-| 3ee9f833 | b8945ba3 | 11 | 14 | 0.253 s |
-| b8945ba3 | e4db2ddc | 11 | 11 | 0.259 s |
+| 1c4c5919 | 61bd4d6a | 53 | 53 | 0.833 s |
+| 61bd4d6a | 242213df | 53 | 53 | 0.834 s |
+| 242213df | 3ee9f833 | 17 | 56 | 0.829 s |
+| 3ee9f833 | b8945ba3 | 11 | 14 | 0.272 s |
+| b8945ba3 | e4db2ddc | 11 | 11 | 0.284 s |
 
 The [controlled tests](../web/test/envelope.mjs) exercise verified changes,
 including a new drain, a 600 mm exhaust shift and a reduction from 120 to
@@ -409,6 +443,13 @@ for Dental Clinic and West Riverside Hospital credits.
 - `dental_clinic/` — `arc.ifc`, `mep.ifc`
 - `west_riverside_hospital/` — `arc_ifc4.ifc`, `mech_ifc4.ifc`
 
+Keep the damaged `dental_clinic/mep.ifc` as downloaded above. Also extract
+`NBU_MedicalClinic/NBU_MedicalClinic_Eng-MEP-Optimized.ifc` from the
+[TIB DURAARK archive](https://tib.eu/data/duraark/BuildingData/01_IFC/NBU_MedicalClinic_ifc.zip)
+to `build/projects/dental_clinic/intact.ifc`. The archive contains the
+same public Medical-Dental Clinic test project credited above. The runner
+checks both file hashes before opening them.
+
 Use Node 24, Chrome and Python 3.11. The first runner downloads Salon Studios.
 The second writes review files locally when COORDPROOF_ENVELOPE is set.
 Run the optional Python audit in a fresh virtual environment.
@@ -419,6 +460,8 @@ mkdir -p build/envelope
 (cd web && node successive.mjs ../build/salon 1 --download)
 (cd web && COORDPROOF_ENVELOPE="$PWD/../build/envelope" node envelope.mjs ../build/projects ../build/salon 3)
 python3.11 -m venv build/audit-env
-build/audit-env/bin/python -m pip install ifcopenshell==0.8.5 honeybee-core==1.64.99
+build/audit-env/bin/python -m pip install ifcopenshell==0.8.5 honeybee-core==1.64.99 scipy==1.16.3
 build/audit-env/bin/python benchmarks/envelope_check.py build/projects build/envelope --honeybee
+build/audit-env/bin/python benchmarks/section_check.py build/envelope
+(cd web && node --test test/performance.mjs)
 ```

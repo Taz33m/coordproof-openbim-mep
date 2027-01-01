@@ -1,3 +1,4 @@
+import { backups } from './intact.js';
 import { unzipSync } from './vendor/archive.js';
 import { importIssues } from './import.js';
 import { archive, maxTopics, author, resources } from './bcf.js';
@@ -253,11 +254,12 @@ function prepare() {
     if (data.message) $('#progress').textContent = data.message;
     if (data.result) {
       const demo = request?.sample;
+      const slots = demo ? [] : files;
       stop();
       files = [];
       inputs(rules(), selectedClasses());
       if (demo === 'envelope') data.result.sample = true;
-      review(data.result);
+      review(data.result, slots);
     }
   };
 }
@@ -357,7 +359,7 @@ function preferred(row) {
 function namePair(row) {
   return elements(row, preferred(row));
 }
-function review(data) {
+function review(data, slots) {
   result = data;
   inspecting = null;
   labels.persistent = data.snapshot ? 'Present' : 'Persistent';
@@ -415,7 +417,31 @@ function review(data) {
       node('p', 'Exterior and unknown hosts · modeled openings included · bridge risks require review.'),
     );
   }
+  if (data.schedule && slots.length) {
+    backups(data, slots, scope, node, (next) => {
+      if (result !== data) return;
+      const limit = $('#limit').value;
+      $('#reset').click();
+      files = next;
+      if (limit && Number.isFinite(Number(limit))) $('#tolerance').value = limit;
+      inputs(rules(), selectedClasses());
+      if (!$('#run').disabled) start(false);
+    });
+  }
   for (const m of data.models) {
+    if (m.backup)
+      scope.append(
+        node(
+          'p',
+          m.name + ' · Backup matched outside ' + m.backup.replacedBytes.toLocaleString() + ' erased bytes.',
+        ),
+      );
+    if (m.assembled?.length)
+      scope.append(
+        node('p', m.name + ' · ' + m.assembled.length + ' assemblies verified from child meshes.'),
+      );
+    if (m.landings?.length)
+      scope.append(node('p', m.name + ' · ' + m.landings.length + ' landings scoped to interior stairs.'));
     if (m.damaged || m.excluded.length) {
       scope.append(
         node(
@@ -1004,6 +1030,9 @@ $('#save').onclick = () => {
         project,
         unrepresented,
         unrepresentedIds,
+        assembled,
+        landings,
+        backup,
         emptyParts,
         damaged,
         excluded,
@@ -1020,6 +1049,9 @@ $('#save').onclick = () => {
         project,
         unrepresented,
         unrepresentedIds,
+        assembled,
+        landings,
+        backup,
         emptyParts,
       }),
     ),

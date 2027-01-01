@@ -25,6 +25,7 @@ const projects = {
   },
   dental_clinic: {
     arc: 'b90fe57b8aa9329d762a564770e697d4f7357677484e3a78ede4ab6d2163c0c0',
+    intact: '42891896e8b538ef9ad2b37fa9e22c8958724fb5c15e1735b100adcc440a9f06',
     mep: '72bdbfeb104d044bcd1ae644f9a5c6e72fd7750c2fd15fe98de2c53a04850e8d',
   },
   west_riverside_hospital: {
@@ -34,9 +35,10 @@ const projects = {
 };
 // Current contacts, both-plane candidates, modelled voids and unverified union.
 const expected = {
-  digital_hub: [103, 28, 10, 4],
-  dental_clinic: [200, 25, 0, 0],
-  west_riverside_hospital: [101, 12, 34, 0],
+  digital_hub: [103, 28, 10, 0],
+  dental_clinic: [242, 29, 0, 0],
+  damaged: [201, 25, 0, 0],
+  west_riverside_hospital: [110, 12, 34, 0],
   '61bd4d6a': [53, 24, 4, 53],
   '242213df': [53, 24, 4, 53],
   '3ee9f833': [17, 9, 0, 56],
@@ -48,8 +50,17 @@ for (const [name, models] of Object.entries(projects)) {
   const files = [];
   for (const [file, digest] of Object.entries(models))
     files.push(await check(join(root, name, file + '.ifc'), digest));
+  if (name === 'dental_clinic')
+    cases.push({ name: 'damaged', files: [files[0], files.pop()], snapshot: true });
   cases.push({ name, files, snapshot: true });
 }
+// Representative IFC sections. The conductivities are benchmark inputs,
+// not material properties inferred from names or field measurements.
+const scenarios = {
+  digital_hub: ['23Np8uMAvEN9H6Ds49debS', [1.7]],
+  dental_clinic: ['3LbNSBzHHBSuzhUUvuwAbw', [0.04, 0.18, 0.13, 0.12, 0.25]],
+  west_riverside_hospital: ['3eq15PZlbCi8$6xdXFtxz7', [0.8]],
+};
 const history = [];
 for (const [revision, digest] of versions)
   history.push(await check(join(salon, revision.slice(0, 8) + '.ifc'), digest));
@@ -104,7 +115,14 @@ try {
       const report = JSON.parse(raw);
       assert.equal(report.format, 'coordproof-envelope-v1');
       assert.equal(report.snapshot, snapshot);
-      assert.equal(report.partial, true);
+      assert.equal(report.partial, !scenarios[name]);
+      if (scenarios[name]) {
+        for (const m of report.models) {
+          assert.equal(m.excluded.length + m.emptyParts + m.unrepresented, 0);
+          assert.ok(!m.damaged);
+        }
+      }
+      if (name === 'damaged') assert.equal(report.models[1].excluded.length, 5660);
       const { changes, schedule } = report;
       const active = changes.filter(
         (c) => c.detail.points[1] && (c.depths[1].mm === null || c.depths[1].mm > 0.1),
@@ -115,6 +133,7 @@ try {
       const count = (f) => active.filter((r) => r.detail.points[1][f]).length;
       summary = {
         name,
+        assemblies: report.models[0].assembled.length,
         hosts: hosts.length,
         exterior: hosts.filter((r) => r.current.external).length,
         areas: hosts.filter((r) => r.current.areaM2).length,
@@ -138,15 +157,59 @@ try {
       if (run) assert.deepEqual(summary, reference);
       else {
         reference = summary;
+        let thermal;
+        if (scenarios[name]) {
+          const [id, conductivities] = scenarios[name];
+          await page.click('#performanceOpen');
+          const value = await page
+            .locator('#sectionHost option')
+            .filter({ hasText: id })
+            .getAttribute('value');
+          await page.selectOption('#sectionHost', value);
+          const fields = page.getByLabel('Conductivity in W/mK', { exact: true });
+          assert.equal(await fields.count(), conductivities.length);
+          for (const [i, k] of conductivities.entries()) await fields.nth(i).fill(String(k));
+          await page.fill('#strip', '40');
+          await page.fill('#stripK', '15');
+          await page.click('#simulate');
+          assert.equal(await page.textContent('#thermalError'), '');
+          thermal = await download('#thermalSave');
+          const { host, solution } = JSON.parse(thermal);
+          assert.equal(host.id, id);
+          assert.ok(solution.imbalance < 1e-6 && solution.psi > 0);
+          await page.keyboard.press('Escape');
+          const bcf = await download('#bcf');
+          await page.setInputFiles('#bcfFile', {
+            name: 'review.bcf',
+            mimeType: 'application/zip',
+            buffer: bcf,
+          });
+          await page.waitForSelector('#importNote:not(:empty)');
+          assert.ok(
+            (await page.textContent('#importNote')).startsWith(changes.length + ' linked · 0 skipped'),
+          );
+        }
         await page.click('#schedule');
         const csv = await download('#takeoff');
         assert.match(csv.toString(), /Panel area estimate/);
         if (process.env.COORDPROOF_ENVELOPE) {
           const dest = join(process.env.COORDPROOF_ENVELOPE, name);
           await writeFile(dest + '.json', raw);
+          if (thermal) await writeFile(dest + '.thermal.json', thermal);
           await writeFile(dest + '.csv', csv);
           if (summary.exterior) await writeFile(dest + '.hbjson', await download('#context'));
         }
+      }
+      if (!run && name === 'damaged') {
+        await page.keyboard.press('Escape');
+        await page.context().setOffline(false);
+        await page.setInputFiles('#models input[type=file]', join(root, 'dental_clinic/intact.ifc'));
+        await page.getByText('Review backup', { exact: true }).click();
+        await page.waitForSelector('#view canvas');
+        const clean = JSON.parse(await download('#save'));
+        assert.equal(clean.partial, false);
+        assert.equal(clean.models[1].backup.replacedBytes, 655360);
+        assert.equal(clean.changes.length, expected.dental_clinic[0]);
       }
       assert.deepEqual(errors, []);
       await page.close();
