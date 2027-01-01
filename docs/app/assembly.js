@@ -1,3 +1,5 @@
+import { Vector3, Matrix4 } from './vendor/geometry.js';
+
 // Read the small subset of IFC relationships needed for fabric review. Keep
 // occurrence properties distinct from inherited type defaults.
 export const hostType = (type) =>
@@ -38,7 +40,7 @@ export function assemblyIndex(api, model, project, ids, all) {
     if (services.has(index)) return { role: 'service' };
     if (structure.test(type)) return { role: 'structure' };
   }
-  if (!all.some((id) => hostType(api.GetNameFromTypeCode(api.GetLineType(model, id))))) return member;
+
   const units = (line(project.UnitsInContext)?.Units ?? []).map(line);
   function metres(unit, depth = 0) {
     if (unit?.Name?.value === 'METRE') return unit.Prefix ? prefixes[unit.Prefix.value] : 1;
@@ -74,6 +76,16 @@ export function assemblyIndex(api, model, project, ids, all) {
   }
   const parents = new Map(),
     children = new Map();
+  relate('IFCRELDEFINESBYTYPE', (id, rel) => types.set(id, rel.RelatingType));
+  relate('IFCRELASSOCIATESMATERIAL', (id, rel) => {
+    const prev = materials.get(id);
+    materials.set(
+      id,
+      materials.has(id) && prev?.value !== rel.RelatingMaterial?.value ? null : rel.RelatingMaterial,
+    );
+  });
+  // Large services-only files can contain many unrelated property sets.
+  if (!all.some((id) => hostType(api.GetNameFromTypeCode(api.GetLineType(model, id))))) return describe;
   relate('IFCRELAGGREGATES', (id, rel) => {
     const parent = rel.RelatingObject?.value;
     if (!parent) return;
@@ -81,12 +93,10 @@ export function assemblyIndex(api, model, project, ids, all) {
     children.get(parent).push(id);
     parents.set(id, parents.has(id) ? null : parent);
   });
-  relate('IFCRELDEFINESBYTYPE', (id, rel) => types.set(id, rel.RelatingType));
   relate('IFCRELDEFINESBYPROPERTIES', (id, rel) => {
     if (!props.has(id)) props.set(id, []);
     props.get(id).push(rel.RelatingPropertyDefinition);
   });
-  relate('IFCRELASSOCIATESMATERIAL', (id, rel) => materials.set(id, rel.RelatingMaterial));
   for (const index of ofType('IFCRELVOIDSELEMENT')) {
     const rel = api.GetLine(model, index);
     voids.set(rel.RelatedOpeningElement?.value, rel.RelatingBuildingElement?.value);
@@ -136,6 +146,47 @@ export function assemblyIndex(api, model, project, ids, all) {
       };
     });
   }
+  // Compose local frames from the occurrence outwards. A layer usage
+  // locates its first face relative to the product, in project length units.
+  function layerFrame(ref, usage) {
+    const axis = usage?.LayerSetDirection?.value;
+    const sense = usage?.DirectionSense?.value;
+    const offset = usage?.OffsetFromReferenceLine?.value * scale;
+    if (
+      !ref ||
+      !['AXIS2', 'AXIS3'].includes(axis) ||
+      !['POSITIVE', 'NEGATIVE'].includes(sense) ||
+      !Number.isFinite(offset)
+    )
+      return;
+    const direction = axis === 'AXIS2' ? new Vector3(0, 1, 0) : new Vector3(0, 0, 1);
+    const start = direction.clone().multiplyScalar(offset);
+    if (sense === 'NEGATIVE') direction.negate();
+    const values = (xs) => xs?.map((x) => x?.value);
+    const vector = (xs) => (xs?.length === 3 && xs.every(Number.isFinite) ? new Vector3(...xs) : null);
+    for (let depth = 0; ref; depth++) {
+      if (depth === 32) return;
+      const placement = line(ref);
+      const frame = line(placement?.RelativePlacement);
+      const origin = vector(values(line(frame?.Location)?.Coordinates));
+      if (!origin) return;
+      const z = frame.Axis ? vector(line(frame.Axis)?.DirectionRatios) : new Vector3(0, 0, 1);
+      const x = frame.RefDirection ? vector(line(frame.RefDirection)?.DirectionRatios) : new Vector3(1, 0, 0);
+      if (!z?.length() || !x?.length()) return;
+      z.normalize();
+      const y = new Vector3().crossVectors(z, x.normalize());
+      if (y.length() < 1e-8) return;
+      y.normalize();
+      x.crossVectors(y, z);
+      const basis = new Matrix4().makeBasis(x, y, z);
+      start.applyMatrix4(basis).addScaledVector(origin, scale);
+      direction.transformDirection(basis);
+      ref = placement.PlacementRelTo;
+    }
+    // web-ifc returns Y-up coordinates. Keep start in absolute metres here.
+    const world = ({ x, y, z }) => [x, z, -y];
+    return { start: world(start), direction: world(direction) };
+  }
   function inherited(id, definition, stair = false) {
     return { ...properties(definition?.HasPropertySets, stair), ...properties(props.get(id), stair) };
   }
@@ -143,11 +194,21 @@ export function assemblyIndex(api, model, project, ids, all) {
   function describe(index, type, obj) {
     if (voids.has(index) && type.startsWith('IfcOpening'))
       return { voidHost: voids.get(index), filled: filled.has(index) };
-    if (!hostType(type)) return member(index, type);
     const typeRef = types.get(index);
+    const assignment = materials.get(materials.has(index) ? index : typeRef?.value);
+    if (!hostType(type)) {
+      const result = member(index, type);
+      if (result && assignment) {
+        const names = layers(assignment)
+          .map((l) => l.name)
+          .filter(Boolean);
+        if (names.length) result.materials = names;
+      }
+      return result;
+    }
     const definition = line(typeRef);
     const values = inherited(index, definition);
-    const stack = layers(materials.get(index) ?? materials.get(typeRef?.value));
+    const stack = layers(assignment);
     const predefined = obj.PredefinedType?.value ?? definition?.PredefinedType?.value;
     const parent = parents.get(index);
     // Only the explicitly internal stair's own landing belongs outside
@@ -166,10 +227,15 @@ export function assemblyIndex(api, model, project, ids, all) {
     }
     const insulated = predefined === 'INSULATION' || stack.some((l) => l.insulation);
     if (type === 'IfcCovering' && !insulated) return;
+    const layerOrigin = insulated && stack.length > 1 && layerFrame(obj.ObjectPlacement, line(assignment));
     const parts = !obj.Representation && children.get(index);
     const components = parts?.length && parts.every((child) => parents.get(child) === index) ? parts : null;
     return {
       ...(stair && { stair }),
+      ...(layerOrigin && { layerOrigin }),
+      ...(insulated &&
+        (predefined === 'INSULATION' ||
+          (assignment?.value && classOf(assignment.value) === 'IfcMaterial')) && { insulationBody: true }),
       ...(components && { components }),
       assembly: {
         external: values.IsExternal ?? null,

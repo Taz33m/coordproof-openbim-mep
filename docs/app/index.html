@@ -106,6 +106,7 @@
                 <option>Opening</option>
                 <option>Shift</option>
                 <option>Bridge risk</option>
+                <option>Bridge candidate</option>
                 <option>Insulation</option>
                 <option>Structural</option>
               </select>
@@ -208,7 +209,9 @@
       <p>
         Through means triangle contacts at both outer panel planes. Shift estimates movement of the contact
         centre. Opening means an overlap with a linked void. Check intent and sealing details. Bridge risk
-        flags structural or through contacts with solid fabric. Insulation uses IFC types and material names.
+        flags structural or through contacts with solid fabric. Bridge candidate narrows these to crossings
+        through both faces of an exterior panel with located insulation. See Envelope schedule for gaps
+        between insulation layers on adjoining assemblies. Insulation uses IFC types and material names.
         These clues cannot establish continuity, heat loss or airtightness. Depth measures separation,
         including void overlaps, rather than wall thickness.
       </p>
@@ -379,8 +382,9 @@
       <div class="actions">
         <input type="search" id="hostSearch" placeholder="Find host, material or ID" aria-label="Find host" />
         <label><input type="checkbox" id="flagOnly" /> Needs checking</label>
+        <label><input type="checkbox" id="gapOnly" /><span id="gapCount">Insulation gaps</span></label>
       </div>
-      <p>Select an assembly to inspect it in 3D.</p>
+      <p id="jointNote"></p>
       <div class="actions">
         <button id="older" aria-label="Previous hosts">←</button><span id="hostPages"></span>
         <button id="more" aria-label="Next hosts">→</button>

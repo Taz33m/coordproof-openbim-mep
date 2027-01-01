@@ -135,7 +135,7 @@ export function validate(oldModel, newModel, checkFullModels) {
 
 // Index only the candidate side. Split by centre spread, so that long ducts
 // or a stack of identical floor plans cannot force a scan of an entire axis.
-function spatialIndex(items) {
+export function spatialIndex(items) {
   const box = new Box3(),
     centres = new Box3(),
     point = new Vector3();

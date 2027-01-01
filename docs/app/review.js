@@ -29,7 +29,7 @@ export function groupPairs(rows, itemsFor, decision, origin, single) {
       row.detail?.role,
       row.detail?.insulated,
       row.detail?.shiftMm,
-      row.detail?.points.map((p) => [p?.through, p?.solid, !!p?.openings]),
+      row.detail?.points.map((p) => [p?.through, p?.solid, !!p?.openings, p?.bridge]),
       decision(row),
     ]);
     if (!groups.has(key)) groups.set(key, []);

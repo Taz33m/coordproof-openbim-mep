@@ -410,7 +410,7 @@ async function compare({ files, layout, sample, filters = [], rules, envelope = 
       })
     : checks;
   if (envelope) {
-    prepareEnvelope(models);
+    prepareEnvelope(models, limits.origin.toArray());
     if (!models.some((m) => m.hosts.length))
       throw Error('No exterior or unclassified walls, slabs, roofs or insulation with geometry.');
   }
@@ -468,10 +468,24 @@ async function compare({ files, layout, sample, filters = [], rules, envelope = 
     }
   });
   const schedule = envelope ? fabric(models, layout, snapshot) : null;
+  const joints =
+    envelope &&
+    layout[1].flatMap((idx, side) => {
+      const collect = (i) => new Map(models[i].gaps.map((g) => [g.ids.join('/'), g]));
+      const current = collect(idx),
+        baseline = snapshot ? new Map() : collect(layout[0][side]);
+      return Array.from(new Set([...current.keys(), ...baseline.keys()]), (key) => ({
+        side,
+        ids: key.split('/'),
+        baseline: baseline.get(key),
+        current: current.get(key),
+      }));
+    });
   const uncertain = envelope && models.some((m) => m.hosts.some((h) => h.assembly.external == null));
   for (const model of models) {
     if (envelope) model.unrepresentedIds = model.unrepresented;
     model.unrepresented = model.unrepresented.length;
+    delete model.gaps;
     delete model.panels;
     delete model.hosts;
     delete model.members;
@@ -501,7 +515,7 @@ async function compare({ files, layout, sample, filters = [], rules, envelope = 
         sample,
         scope,
         matrix,
-        ...(envelope && { schedule, snapshot }),
+        ...(envelope && { schedule, snapshot, joints }),
         partial:
           uncertain || models.some((m) => m.damaged || m.excluded.length || m.emptyParts || m.unrepresented),
         bytes: limits.bytes,

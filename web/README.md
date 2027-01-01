@@ -113,6 +113,13 @@ IfcProject ID, as in Digital Hub, provided loaded elements have distinct
 GlobalIds across disciplines. Keep each discipline on the same row.
 Saved rules remember the review type. Approvals are separate from clash mode.
 
+A changed GlobalId can make the same penetration appear twice. When one
+element keeps its identity, its old partner disappears and a new partner
+has overlapping bounds with the old one, both records stay **Unverified**.
+This check uses the detected pairs before tolerance filtering. It keeps the
+original IDs separate. Check the export history before counting new work.
+If both partners change IDs, this check cannot link them.
+
 ### Inspect a crossing
 
 1. Choose **Through** to see contact edges at both estimated outer planes
@@ -131,8 +138,14 @@ Saved rules remember the review type. Approvals are separate from clash mode.
 3. Choose **Bridge risk** for structural overlaps with solid fabric or
    contacts across both panel faces. Check conductive connections and
    thermal breaks. **Insulation** selects contacts on hosts with insulation
-   clues. These tests screen geometry. They cannot calculate thermal bridge
-   coefficients, prove airtightness or see gaps in unmodeled layers.
+   clues. **Bridge candidate** narrows the list to a single complete member
+   mesh contacting both faces of an exterior panel with located insulation.
+   Both meshes must pass the closed-edge test and have positive SAT or
+   section depth. An opening or a surface estimate alone does not qualify.
+   Check the member material, insulation thickness and section in 3D.
+   A mesh can include disconnected pieces. Even a crossing through both
+   faces may have a thermal break. Confirm the construction detail before
+   modeling heat flow.
 4. Export filtered pairs to BCF. **All JSON** includes the entire schedule,
    contact evidence, exclusions and ignored pairs as `coordproof-envelope-v1`.
    Keep this separate from browser v2 clash reports used by the CLI gate.
@@ -161,13 +174,35 @@ Insulation is inferred from the IFC covering type or material names and
 categories. Check the original specification, especially for abbreviations,
 translated names, missing assignments or ambiguous materials.
 
+Choose **Insulation gaps** to compare adjoining hosts in the same IFC file.
+Select a joint to section both panels at its measured centre. Toggle revisions
+to review the same pair of IDs. A gap reported on just one side can also
+mean the other export lacks usable edges. No closure is inferred.
+
+- A single insulating body can supply both face positions. For layered
+  panels, the browser follows the local placement, offset, AXIS2 or AXIS3
+  and direction sense of IfcMaterialLayerSetUsage. Both stack ends must
+  match the measured panel within 0.5 mm. Missing thickness, separated
+  insulation layers, uncertain exposure and incomplete geometry limit coverage.
+- The screen compares full rectangular mesh ends in line or against the
+  face of a perpendicular panel. It reports separations over 0.5 mm through
+  50 mm across at least 100 mm of shared length and 2 mm of shared depth.
+  A third insulated host or linked opening whose bounds cross the seam can
+  suppress a result. Oblique joints, partial edges, larger separations,
+  missing layers and insulation in another file can be missed.
+- A joint is a potential linear thermal bridge. A penetration is a separate
+  candidate. Neither establishes thermal performance, leakage or design intent.
+  Check coverage even if no gaps appear. JSON stores joint measurements in
+  `joints`, per-host edge coverage in `continuity` and penetration evidence
+  in `detail.points[].bridge`. BCF covers member contacts only.
 - **All quantities CSV** lists each scoped host by revision. Area is the
   smaller triangulated area at opposite extremes along the largest triangle's
   normal on a single mesh. The two areas must agree within 10%. Verify the
   estimate on complex, stepped or curved panels. U comes from the IFC
   ThermalTransmittance property with supported SI units. U × area is a
   per-panel estimate in W/K. Blank means unknown. Check overlapping hosts
-  and layered models before summing quantities.
+  and layered models before summing quantities. Each joint appears on both
+  neighbouring records. Count unique pairs in JSON for totals.
 - **Honeybee context** exports current explicitly exterior meshes with complete
   parts as [HBJSON ShadeMesh objects](https://www.ladybug.tools/honeybee-schema/model.html)
   in project metres, with IFC IDs in user data. Load as surrounding shading

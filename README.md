@@ -37,8 +37,10 @@ A missing issue stays **Absent** until you check why it disappeared.
 <summary>Optional building envelope review</summary>
 
 [Try the facade example](https://taz33m.github.io/coordproof-openbim-mep/app/?envelope&sample).
-Select **Shift** to see a duct move 600 mm. Check the **Envelope schedule**
-for a 40 mm insulation reduction. Open **Heat flow & airtightness** to
+Select **Shift** to see a duct move 600 mm or **Bridge candidate** to
+inspect a steel beam crossing the insulation. In **Envelope schedule**,
+choose **Insulation gaps** to see a 20 mm joint open between revisions.
+Open **Heat flow & airtightness** to
 simulate a 2D section or check measured blower-door data against a target.
 Field performance requires physical verification.
 

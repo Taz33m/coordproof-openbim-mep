@@ -344,10 +344,10 @@ and host pairs at 0.1 mm. The two face and linked opening columns can overlap.
 
 | Snapshot | Recovered assemblies | Exterior hosts | Contacts | Both faces | Linked opening | Median |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Digital Hub | 3 | 107 | 103 | 28 | 10 | 2.338 s |
-| Dental Clinic, intact | 31 | 103 | 242 | 29 | 0 | 3.340 s |
-| West Riverside Hospital | 202 | 407 | 110 | 12 | 34 | 3.341 s |
-| Dental Clinic, damaged control | 31 | 103 | 201 | 25 | 0 | 4.324 s |
+| Digital Hub | 3 | 107 | 103 | 28 | 10 | 2.849 s |
+| Dental Clinic, intact | 31 | 103 | 242 | 29 | 0 | 4.937 s |
+| West Riverside Hospital | 202 | 407 | 110 | 12 | 34 | 3.855 s |
+| Dental Clinic, damaged control | 31 | 103 | 201 | 25 | 0 | 3.836 s |
 
 The three intact snapshots have **zero unrepresented elements, excluded
 elements or empty mesh parts in scope**. All 455 contacts have a depth
@@ -375,6 +375,29 @@ model, missed contacts and design intent remain unknown.
   both estimated faces and **82 of 82** service contacts across 25 distinct
   openings. These positive checks establish intersection only. They do not
   validate traversal, depth accuracy, recall, sealing or thermal performance.
+
+### Insulation continuity and thermal bridge screening
+
+| Current snapshot | Insulation clues | Located insulation | At least one usable end | Penetration candidates | Gap candidates |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Digital Hub | 20 | 14 | 14 | 0 | 0 |
+| Dental Clinic, intact | 80 | 76 | 74 | 29 | 0 |
+| West Riverside Hospital | 2 | 0 | 0 | 0 | 0 |
+
+The clinic's 29 service crossings reach both faces of insulated exterior walls.
+[IfcOpenShell](envelope_check.py) independently checked the intersections,
+projected each member and wall onto the wall's local Y axis and confirmed the
+first layer is 42 mm of insulation. Member conductivity and thermal breaks
+are unknown. No heat loss was inferred. The two hospital roof stacks lack
+directional usage. Zero findings on unsupported geometry convey no assurance.
+
+**Controlled gap test.** No qualifying gaps appeared in the untouched snapshots.
+In memory, the [runner](../web/envelope.mjs) moves Digital Hub insulation wall
+`3POx7FYsP3ahzOj_4LrJ9X` by 25 mm along negative X. Both expected corner gaps
+measure 25 mm wide over 820 mm at X = 6.8625 m and Z = −0.41 m. The two
+Y coordinates are 6.775 and 26.825 m. The original file stays unchanged.
+The [geometry tests](../web/test/geometry.mjs) also cover rotation, cut ends,
+a filling board and an intervening opening. Real defect recall remains unknown.
 
 ### Thermal sections and blower-door calculations
 
@@ -408,6 +431,25 @@ covers the single-reading calculation only.
 
 ### Successive enclosure reviews
 
+We compared [Digital Hub](https://github.com/RWTH-E3D/DigitalHub) architecture
+V1 to the first V2, then V2 to the update adding spaces. Each architectural
+export has the same IfcProject ID and 107 explicitly exterior hosts.
+The two V2 services files stay fixed because the published V1 services have
+a different project ID. No identities or geometry were rewritten.
+
+| Architecture | Persistent | New | Resolved | Unverified | Median |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| V1 → V2 | 92 | 0 | 0 | 22 | 2.850 s |
+| V2 → spaces update | 103 | 0 | 0 | 0 | 3.867 s |
+
+V1 has four empty mesh parts and the first comparison remains partial.
+Eleven services contacted an IfcSlab in V1 and an IfcRoof with a different
+GlobalId in V2. The original comparison counted the 11 roof contacts as new. Both records for
+each service now require review. The independent audit confirms the
+exterior flags and the same 11 service IDs, plus mesh intersections for
+all 30, 28 and 28 both-face candidates respectively. Neither interval
+provides a confirmed new or resolved penetration.
+
 The [six Salon Studios revisions](#successive-project-revisions) exercise
 incomplete evidence. The contacted walls lack exterior flags. Every pair
 in the union of both revisions stayed unverified, including contacts that
@@ -415,16 +457,16 @@ disappeared. The first interval also flagged a material change.
 
 | From | To | Current contacts | Unverified across both | Median |
 | --- | --- | ---: | ---: | ---: |
-| 1c4c5919 | 61bd4d6a | 53 | 53 | 0.833 s |
-| 61bd4d6a | 242213df | 53 | 53 | 0.834 s |
-| 242213df | 3ee9f833 | 17 | 56 | 0.829 s |
-| 3ee9f833 | b8945ba3 | 11 | 14 | 0.272 s |
-| b8945ba3 | e4db2ddc | 11 | 11 | 0.284 s |
+| 1c4c5919 | 61bd4d6a | 53 | 53 | 0.848 s |
+| 61bd4d6a | 242213df | 53 | 53 | 0.842 s |
+| 242213df | 3ee9f833 | 17 | 56 | 0.824 s |
+| 3ee9f833 | b8945ba3 | 11 | 14 | 0.348 s |
+| b8945ba3 | e4db2ddc | 11 | 11 | 0.343 s |
 
 The [controlled tests](../web/test/envelope.mjs) exercise verified changes,
 including a new drain, a 600 mm exhaust shift and a reduction from 120 to
-80 mm of modeled insulation. Verified change detection still needs testing
-on successive production exports with reliable exterior flags.
+80 mm of modeled insulation. A labeled production revision with known
+added and removed penetrations would test recall.
 
 ### Reproduce the envelope measurements
 
@@ -442,6 +484,10 @@ for Dental Clinic and West Riverside Hospital credits.
 - `digital_hub/` — `arc.ifc`, `ventilation.ifc`, `plumbing.ifc`
 - `dental_clinic/` — `arc.ifc`, `mep.ifc`
 - `west_riverside_hospital/` — `arc_ifc4.ifc`, `mech_ifc4.ifc`
+
+In `digital_hub/` also save RWTH's [V1 architecture](https://raw.githubusercontent.com/RWTH-E3D/DigitalHub/36565d529b4dadeca625de2b793d7e16700171e9/Version_1/FM_ARC_DigitalHub_v1.ifc)
+as `arc_v1.ifc` and [initial V2 architecture](https://raw.githubusercontent.com/RWTH-E3D/DigitalHub/f8d9f2a39a13ecf5c8542a95e52fe8712746696f/Version_2/DigitalHub_FM-ARC_v2.ifc)
+as `arc_v2.ifc`. The existing `arc.ifc` is the V2 update with spaces.
 
 Keep the damaged `dental_clinic/mep.ifc` as downloaded above. Also extract
 `NBU_MedicalClinic/NBU_MedicalClinic_Eng-MEP-Optimized.ifc` from the

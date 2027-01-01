@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { once } from 'node:events';
-import { spawn } from 'node:child_process';
+import { serve } from '../serve.mjs';
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
 import { zipSync, strToU8 } from 'fflate';
@@ -51,25 +50,15 @@ const markup = (n, body = '', status = 'Open') =>
   `<Markup><Topic Guid="${guid(n)}" TopicStatus="${status}"><Title>Duct</Title>${body}</Topic></Markup>`;
 const entry = (n, body) => ({ [guid(n) + '/markup.bcf']: body });
 test('offline BCF review across versions, metadata changes, filtered CSV, full JSON and invalid exports', async (t) => {
-  const server = spawn('python3', [
-    '-u',
-    '-m',
-    'http.server',
-    '0',
-    '--bind',
-    '127.0.0.1',
-    '--directory',
-    '../docs',
-  ]);
-  t.after(() => server.kill());
-  const [line] = await once(server.stdout, 'data');
+  const server = await serve();
+  t.after(() => server.close());
   const browser = await chromium.launch({ channel: 'chrome' });
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 375, height: 812 } });
   page.setDefaultTimeout(5000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto('http://127.0.0.1:' + line.toString().match(/port (\d+)/)[1] + '/app/bcf.html');
+  await page.goto(server.url + 'bcf.html');
   await page.context().setOffline(true);
   const choose = async (id, buffer) =>
     page.setInputFiles('#' + id, { name: id + '.bcfzip', mimeType: 'application/zip', buffer });

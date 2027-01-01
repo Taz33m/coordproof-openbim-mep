@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { once } from 'node:events';
+import { serve } from '../serve.mjs';
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
 import { unzipSync, strFromU8 } from 'fflate';
@@ -64,25 +63,16 @@ test('fabric tracks lost insulation separately from missing or added assemblies'
 });
 
 test('offline envelope comparison, snapshot, BCF, material changes and energy context', async (t) => {
-  const server = spawn('python3', [
-    '-u',
-    '-m',
-    'http.server',
-    '0',
-    '--bind',
-    '127.0.0.1',
-    '--directory',
-    '../docs',
-  ]);
-  t.after(() => server.kill());
-  const [msg] = await once(server.stdout, 'data');
+  const server = await serve();
+  t.after(() => server.close());
   const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] });
   t.after(() => browser.close());
   const page = await browser.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto('http://127.0.0.1:' + msg.toString().match(/port (\d+)/)[1] + '/app/?envelope');
-  await page.waitForSelector('body[data-ready]');
+  await page.goto(server.url + '?envelope');
+  await page.waitForSelector('body[data-ready], #notice:not(:empty)');
+  assert.equal(await page.textContent('#notice'), '');
   await page.context().setOffline(true);
   async function download(button) {
     const pending = page.waitForEvent('download');
@@ -142,8 +132,22 @@ test('offline envelope comparison, snapshot, BCF, material changes and energy co
   assert.deepEqual(shifted.detail.points[1].xyzM, [1, 0, 1.93]);
   assert.equal(data.changes.filter((c) => c.detail.points[1].through).length, 3);
   assert.equal(data.changes.filter((c) => c.findings.includes('Bridge risk')).length, 3);
+  const beam = data.changes.find((c) => c.current[0].type === 'IfcBeam');
+  assert.deepEqual(beam.detail.points[1].bridge, {
+    kind: 'penetration',
+    insulationMm: 80,
+    materials: ['Steel'],
+  });
+  assert.equal(beam.detail.points[0].bridge.insulationMm, 120);
+  assert.equal(data.joints.length, 1);
+  assert.equal(data.joints[0].baseline, undefined);
+  assert.deepEqual(data.joints[0].current.xyzM, [3.01, -0.11, 1.6]);
+  assert.equal(data.joints[0].current.widthMm, 20);
+  assert.equal(data.joints[0].current.spanMm, 3200);
   assert.equal(data.schedule[0].current.areaM2, 18.95);
   assert.ok(data.schedule[0].flags.includes('Insulation reduced by 40 mm'));
+  await page.selectOption('#risk', 'Bridge candidate');
+  assert.equal(await page.locator('#list .row').count(), 3);
   await page.selectOption('#risk', 'Opening');
   assert.equal(await page.locator('#list .row').count(), 1);
   assert.match(await page.textContent('#list'), /Supply duct/);
@@ -165,12 +169,21 @@ test('offline envelope comparison, snapshot, BCF, material changes and energy co
   await page.click('#schedule');
   assert.match((await download('#takeoff')).toString(), /Mineral wool 80 mm/);
   const hb = JSON.parse(await download('#context'));
-  assert.equal(hb.shade_meshes.length, 1);
+  assert.equal(hb.shade_meshes.length, 2);
   const mesh = hb.shade_meshes[0].geometry;
   assert.ok(mesh.faces.length > 12);
   assert.equal(Math.max(...mesh.vertices.map((v) => v[2])), 3.2);
   await page.click('.assembly');
   assert.equal(await page.textContent('#state'), 'Garden facade');
+  await page.click('#schedule');
+  await page.check('#gapOnly');
+  assert.match(await page.textContent('#assemblies'), /20 mm gap over 3200 mm/);
+  assert.match((await download('#takeoff')).toString(), /20 mm over 3200 mm/);
+  await page.click('.assembly');
+  assert.match(await page.textContent('#evidence'), /Linear bridge candidate/);
+  assert.equal(await page.getAttribute('#section', 'aria-pressed'), 'true');
+  await page.click('#revision button:first-child');
+  assert.match(await page.textContent('#evidence'), /No comparable gap/);
   async function run(a, b) {
     // Each reset loads a fresh local worker and WASM before choosing any file.
     await page.context().setOffline(false);
@@ -190,6 +203,8 @@ test('offline envelope comparison, snapshot, BCF, material changes and energy co
   const revised = example(true).replace('LAYER(#14,80.', 'LAYER(#14,70.');
   const changed = await run(example(false), revised);
   assert.equal(changed.changes.find((r) => r.detail.shiftMm).decision, 'reopened');
+  assert.equal(changed.joints.length, 0);
+  assert.ok(changed.changes.every((c) => !c.detail.points[1]?.bridge));
   const snapshot = await run(example(true));
   assert.equal(await page.inputValue('#testRef'), '');
   assert.ok(snapshot.snapshot && snapshot.changes.every((c) => c.status === 'present'));
@@ -204,6 +219,14 @@ test('offline envelope comparison, snapshot, BCF, material changes and energy co
   assert.match(await page.textContent('#list'), /Filled opening/);
   const unknown = await run(example(false), example(true).replace("'IsExternal'", "'Unknown'"));
   assert.ok(unknown.partial && unknown.changes.every((c) => c.status === 'unverified'));
+  assert.equal(unknown.joints.length, 0);
+  assert.ok(unknown.changes.every((c) => !c.detail.points[1]?.bridge));
+  const rekeyed = await run(
+    example(true),
+    example(true).replace('0CPenvelope00000000030', '0CPenvelope00000000230'),
+  );
+  assert.ok(rekeyed.changes.length === 8 && rekeyed.changes.every((c) => c.status === 'unverified'));
+  assert.equal(rekeyed.changes.filter((c) => c.reason.includes('replacement')).length, 4);
   const missing = await run(
     example(true),
     example(true).replace('0CPenvelope00000000060', '0CPenvelope00000000260'),
