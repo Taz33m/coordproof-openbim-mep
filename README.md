@@ -4,6 +4,7 @@
 
 <p align="center">
   <a href="https://taz33m.github.io/coordproof-openbim-mep/app/"><strong>Open the app ↗</strong></a> ·
+  <a href="https://taz33m.github.io/coordproof-openbim-mep/app/bcf.html">Compare BCF exports</a> ·
   <a href="https://taz33m.github.io/coordproof-openbim-mep/app/?sample">Try sample IFCs</a> ·
   <a href="https://taz33m.github.io/coordproof-openbim-mep/film.html">Watch the film</a> ·
   <a href="web/README.md">Browser guide</a> ·
@@ -23,6 +24,12 @@ CoordProof is an open-source tool for **IFC clash detection and revision compari
 in BIM and MEP coordination. Review new, resolved, persistent and unverified pairs
 in 3D. **IFC files stay in your browser.** Import and export BCF 3.0 issues,
 or run the Python CLI with IfcOpenShell to check clearances and flag new clashes in CI.
+
+**Already have issue reports?** [Compare two BCF exports](https://taz33m.github.io/coordproof-openbim-mep/app/bcf.html)
+without IFC files or uploads. Review changes to statuses, owners and comments.
+A missing issue stays **Absent** until you check why it disappeared.
+[Try the weekly review](https://taz33m.github.io/coordproof-openbim-mep/app/bcf.html?sample) ·
+[See the project benchmarks](benchmarks/README.md#bcf-revision-comparison)
 
 [Quick start](#quick-start) · [Self-host](#self-host) · [Offline example](#compare-reports-without-installing) · [Agent skill](#agent-skill) · [CLI](#installable-cli) · [Evidence packages](#build-and-verify-a-delivery) · [Documentation](#documentation) · [Contribute](#contributing)
 
