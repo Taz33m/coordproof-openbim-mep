@@ -6,7 +6,25 @@ export const hostType = (type) =>
   );
 const structure = /^Ifc(Beam|Column|Member|Pile|Footing|Plate|BuildingElementPart)(StandardCase)?$/;
 const insulation = /insulat|dämm|isolant|isolatie|isolierung|mineral wool|rockwool|\b(EPS|XPS|PIR)\b/i;
-const prefixes = { MILLI: 0.001, CENTI: 0.01, DECI: 0.1, KILO: 1000 };
+// IfcSIPrefix, shared by project length units and conversion factors.
+const prefixes = {
+  EXA: 1e18,
+  PETA: 1e15,
+  TERA: 1e12,
+  GIGA: 1e9,
+  MEGA: 1e6,
+  KILO: 1e3,
+  HECTO: 1e2,
+  DECA: 1e1,
+  DECI: 1e-1,
+  CENTI: 1e-2,
+  MILLI: 1e-3,
+  MICRO: 1e-6,
+  NANO: 1e-9,
+  PICO: 1e-12,
+  FEMTO: 1e-15,
+  ATTO: 1e-18,
+};
 
 export function assemblyIndex(api, model, project, ids, all) {
   let work = 0;
@@ -109,12 +127,14 @@ export function assemblyIndex(api, model, project, ids, all) {
       return { voidHost: voids.get(index), filled: filled.has(index) };
     if (!hostType(type)) return member(index, type);
     const typeRef = types.get(index);
+    const definition = line(typeRef);
     const values = {
-      ...properties(line(typeRef)?.HasPropertySets),
+      ...properties(definition?.HasPropertySets),
       ...properties(props.get(index)),
     };
     const stack = layers(materials.get(index) ?? materials.get(typeRef?.value));
-    const insulated = obj.PredefinedType?.value === 'INSULATION' || stack.some((l) => l.insulation);
+    const predefined = obj.PredefinedType?.value ?? definition?.PredefinedType?.value;
+    const insulated = predefined === 'INSULATION' || stack.some((l) => l.insulation);
     if (type === 'IfcCovering' && !insulated) return;
     return {
       assembly: {

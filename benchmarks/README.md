@@ -346,9 +346,9 @@ intersect a linked opening. The counts overlap.
 
 | Snapshot | Exterior / scheduled hosts | Contacts | Both faces | Linked opening | Unverified | Median |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Digital Hub | 104 / 104 | 103 | 28 | 10 | 4 | 2.339 s |
-| Dental Clinic | 80 / 83 | 200 | 25 | 0 | 0 | 4.340 s |
-| West Riverside Hospital | 230 / 230 | 101 | 12 | 34 | 0 | 3.340 s |
+| Digital Hub | 104 / 104 | 103 | 28 | 10 | 4 | 2.323 s |
+| Dental Clinic | 80 / 83 | 200 | 25 | 0 | 0 | 3.924 s |
+| West Riverside Hospital | 230 / 230 | 101 | 12 | 34 | 0 | 3.323 s |
 
 All three reports have partial coverage. The architecture files contain
 3, 31 and 202 elements without representations respectively. Dental Clinic
@@ -361,9 +361,12 @@ Only the 104 Digital Hub hosts supplied U-values. Honeybee Core 1.64.99
 loaded all three HBJSON files and matched all 414 exterior GlobalIds as context
 meshes. These meshes have no thermal zones or assigned constructions.
 
-IfcOpenShell found solid intersections for **65 of 65** pairs flagged as
-reaching both faces, using a 0.1 mm tolerance. This positive check only
-tests intersection. It cannot establish full traversal, missed contacts,
+IfcOpenShell found mesh intersections for **65 of 65** pairs flagged as
+reaching both faces, using a 0.1 mm tolerance. It also confirmed **82 of 82**
+service-to-opening mesh intersections and their links to the host walls.
+Ten contacts shared one Digital Hub opening. At the hospital, 34 service
+and wall pairs involved 72 contacts across 24 distinct openings.
+These checks on positive results cannot establish full traversal, missed contacts,
 thermal performance or airtightness. For Dental Clinic, IfcOpenShell could
 not read the project from the original MEP file. The audit removed one
 damaged STEP line containing a 655,360-byte NUL block from a temporary copy.
@@ -378,11 +381,11 @@ disappeared. The first interval also flagged a material change.
 
 | From | To | Current contacts | Unverified across both | Median |
 | --- | --- | ---: | ---: | ---: |
-| 1c4c5919 | 61bd4d6a | 53 | 53 | 0.832 s |
-| 61bd4d6a | 242213df | 53 | 53 | 0.839 s |
-| 242213df | 3ee9f833 | 17 | 56 | 0.823 s |
-| 3ee9f833 | b8945ba3 | 11 | 14 | 0.277 s |
-| b8945ba3 | e4db2ddc | 11 | 11 | 0.340 s |
+| 1c4c5919 | 61bd4d6a | 53 | 53 | 0.831 s |
+| 61bd4d6a | 242213df | 53 | 53 | 0.833 s |
+| 242213df | 3ee9f833 | 17 | 56 | 0.831 s |
+| 3ee9f833 | b8945ba3 | 11 | 14 | 0.253 s |
+| b8945ba3 | e4db2ddc | 11 | 11 | 0.259 s |
 
 The [controlled tests](../web/test/envelope.mjs) exercise verified changes,
 including a new drain, a 600 mm exhaust shift and a reduction from 120 to
@@ -408,13 +411,14 @@ for Dental Clinic and West Riverside Hospital credits.
 
 Use Node 24, Chrome and Python 3.11. The first runner downloads Salon Studios.
 The second writes review files locally when COORDPROOF_ENVELOPE is set.
-Run the optional Python audit in an environment with IfcOpenShell and
-Honeybee Core as listed above.
+Run the optional Python audit in a fresh virtual environment.
 
 ```sh
 npm ci --prefix web --ignore-scripts
 mkdir -p build/envelope
 (cd web && node successive.mjs ../build/salon 1 --download)
 (cd web && COORDPROOF_ENVELOPE="$PWD/../build/envelope" node envelope.mjs ../build/projects ../build/salon 3)
-python benchmarks/envelope_check.py build/projects build/envelope --honeybee
+python3.11 -m venv build/audit-env
+build/audit-env/bin/python -m pip install ifcopenshell==0.8.5 honeybee-core==1.64.99
+build/audit-env/bin/python benchmarks/envelope_check.py build/projects build/envelope --honeybee
 ```

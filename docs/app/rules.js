@@ -42,7 +42,7 @@ export function installRules($, node, resize, update, rules, envelope, setEnvelo
     r.mm <= 10000 &&
     Number(r.mm.toFixed(2)) === r.mm;
   const summary = (r) =>
-    (r.envelope
+    (r.envelope === true
       ? 'Envelope · ' + r.classes.length + ' model(s)'
       : r.classes.map((c) => c || 'All supported').join(' × ')) +
     ' · Ignore ≤ ' +

@@ -617,9 +617,10 @@ function apply(retain) {
   $('#clearApprovals').hidden = !ledger.size;
   page = 0;
   const term = $('#search').value.trim().toLowerCase();
+  const risk = $('#risk').value.toLowerCase();
   matches = result.rows.filter(
     (row) =>
-      (!row.detail || !$('#risk').value || tags(row).join(' ').includes($('#risk').value)) &&
+      (!row.detail || !risk || tags(row).some((tag) => tag.toLowerCase().includes(risk))) &&
       (filter === 'all' || row.status === filter) &&
       (saved === 'all' ||
         (saved === 'pending'

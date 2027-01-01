@@ -7,7 +7,34 @@ import { chromium } from 'playwright-core';
 import { unzipSync, strFromU8 } from 'fflate';
 import { example } from '../../docs/app/envelope-example.js';
 import { takeoff } from '../../docs/app/energy.js';
+import { assemblyIndex } from '../../docs/app/assembly.js';
 import { fabric } from '../../docs/app/envelope.js';
+
+test('insulation coverings can inherit a type and use prefixed length units', () => {
+  const ref = (value) => ({ value });
+  const records = {
+    1: { Units: [ref(2)] },
+    2: { UnitType: ref('LENGTHUNIT'), Name: ref('METRE'), Prefix: ref('MICRO') },
+    3: { RelatedObjects: [ref(10)], RelatingType: ref(4) },
+    4: { PredefinedType: ref('INSULATION') },
+    5: { RelatedObjects: [ref(4)], RelatingMaterial: ref(6) },
+    6: { MaterialLayers: [ref(7)] },
+    7: { LayerThickness: ref(80000), Material: ref(8) },
+    8: { Name: ref('Board') },
+  };
+  const ids = (_, type) => ({ IFCRELDEFINESBYTYPE: [3], IFCRELASSOCIATESMATERIAL: [5] })[type] ?? [];
+  const api = {
+    GetLine: (_, id) => records[id],
+    GetTypeCodeFromName: (name) => name,
+    GetNameFromTypeCode: () => 'IfcCovering',
+    GetLineType: () => 1,
+  };
+  const describe = assemblyIndex(api, 0, { UnitsInContext: ref(1) }, ids, [10]);
+  const { assembly } = describe(10, 'IfcCovering', {});
+  assert.equal(assembly.insulated, true);
+  assert.equal(assembly.layers[0].mm, 80);
+  assert.equal(describe(10, 'IfcCovering', { PredefinedType: ref('CEILING') }), undefined);
+});
 
 test('fabric tracks lost insulation separately from missing or added assemblies', () => {
   const host = {
@@ -129,6 +156,14 @@ test('offline envelope comparison, snapshot, BCF, material changes and energy co
   const snapshot = await run(example(true));
   assert.ok(snapshot.snapshot && snapshot.changes.every((c) => c.status === 'present'));
   assert.ok(await page.isHidden('#revision'));
+  const filled = example(true).replace(
+    'ENDSEC;\nEND-ISO',
+    "#90=IFCRELFILLSELEMENT('0CPenvelope00000000090',$,$,$,#40,#50);\nENDSEC;\nEND-ISO",
+  );
+  await run(filled);
+  await page.selectOption('#risk', 'Opening');
+  assert.equal(await page.locator('#list .row').count(), 1);
+  assert.match(await page.textContent('#list'), /Filled opening/);
   const unknown = await run(example(false), example(true).replace("'IsExternal'", "'Unknown'"));
   assert.ok(unknown.partial && unknown.changes.every((c) => c.status === 'unverified'));
   const missing = await run(
