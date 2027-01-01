@@ -25,8 +25,15 @@ export function example(current) {
     '#13=IFCRELDEFINESBYPROPERTIES(' + guid(13) + ',$,$,$,(#30),#12);',
     "#14=IFCMATERIAL('Mineral wool',$,'Insulation');",
     '#15=IFCMATERIALLAYER(#14,' + (current ? 80 : 120) + '.,$,$,$,$,$);',
-    "#16=IFCMATERIALLAYERSET((#15),'Insulation',$);",
-    '#17=IFCRELASSOCIATESMATERIAL(' + guid(17) + ',$,$,$,(#30),#16);',
+    "#16=IFCMATERIALLAYERSET((#15,#20),'Facade',$);",
+    '#17=IFCRELASSOCIATESMATERIAL(' + guid(17) + ',$,$,$,(#30),#21);',
+    "#19=IFCMATERIAL('Concrete',$,$);",
+    '#20=IFCMATERIALLAYER(#19,' + (current ? 220 : 180) + '.,$,$,$,$,$);',
+    '#21=IFCMATERIALLAYERSETUSAGE(#16,.AXIS2.,.POSITIVE.,-150.,$);',
+    "#22=IFCMATERIAL('Steel',$,$);",
+    '#23=IFCRELASSOCIATESMATERIAL(' + guid(23) + ',$,$,$,(#70),#22);',
+    '#24=IFCRELDEFINESBYPROPERTIES(' + guid(24) + ',$,$,$,(#100),#12);',
+    '#25=IFCRELASSOCIATESMATERIAL(' + guid(25) + ',$,$,$,(#100),#21);',
     '#18=IFCRELVOIDSELEMENT(' + guid(18) + ',$,$,$,#30,#40);',
   ];
   function box(id, type, name, x, y, z, width, length, height) {
@@ -46,5 +53,6 @@ export function example(current) {
   box(60, 'IFCDUCTSEGMENT', 'Exhaust duct', current ? 1000 : 400, 0, 1800, 400, 2100, 260);
   box(70, 'IFCBEAM', 'Canopy beam', 2100, 0, 2500, 160, 2350, 240);
   box(80, 'IFCPIPESEGMENT', 'Drain line', -400, current ? 0 : -1500, 550, 100, 1800, 100);
+  box(100, 'IFCWALL', 'Facade return', current ? 3770 : 3750, 0, 0, 1500, 300, 3200);
   return [...lines, 'ENDSEC;', 'END-ISO-10303-21;', ''].join('\n');
 }

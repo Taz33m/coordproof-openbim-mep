@@ -1,8 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { once } from 'node:events';
-import { spawn } from 'node:child_process';
+import { serve } from '../serve.mjs';
 import { chromium } from 'playwright-core';
 import { IfcAPI } from 'web-ifc';
 import { axisPolylines, circleSegments, isSolidType } from '../../docs/app/placement.js';
@@ -132,20 +131,9 @@ test('an axial reference surface offset leaves the solid and both port centres i
 });
 
 test('local IFC comparison in Chrome', { timeout: 90000 }, async (t) => {
-  const server = spawn('python3', [
-    '-u',
-    '-m',
-    'http.server',
-    '0',
-    '--bind',
-    '127.0.0.1',
-    '--directory',
-    '../docs',
-  ]);
-  t.after(() => server.kill());
-  const [message] = await once(server.stdout, 'data');
-  const port = message.toString().match(/port (\d+)/)[1];
-  const url = process.env.COORDPROOF_APP_URL || 'http://127.0.0.1:' + port + '/app/';
+  const server = await serve();
+  t.after(() => server.close());
+  const url = process.env.COORDPROOF_APP_URL || server.url;
   const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] });
   t.after(() => browser.close());
   const page = await browser.newPage();

@@ -12,6 +12,8 @@ from pathlib import Path
 import ifcopenshell
 import ifcopenshell.geom as geom
 import ifcopenshell.util.element as element
+import ifcopenshell.util.placement as placement
+import ifcopenshell.util.shape as shape
 
 
 @dataclass(frozen=True)
@@ -74,7 +76,7 @@ def check_host_data(report, model, expected):
     return len(hosts)
 
 
-def check_contacts(report, models, expected):
+def check_contacts(report, models, expected, rev=1):
     # Count unique member/host and member/opening contacts separately.
     through = set()
     cutouts = set()
@@ -82,7 +84,9 @@ def check_contacts(report, models, expected):
         member, host = row["ids"]
         side, host_side = row["sides"]
         assert host_side == 0 and side > 0
-        point = row["detail"]["points"][1]
+        point = row["detail"]["points"][rev]
+        if not point:
+            continue
         if point["through"]:
             through.add((side, member, host))
         for opening in point.get("openings", []):
@@ -116,6 +120,81 @@ def check_contacts(report, models, expected):
         assert frozenset((member, target)) in found, (member, target)
 
 
+def check_clinic_layers(report, models):
+    # Both exports use metres. Independently project the IFC shapes into
+    # the wall's local Y coordinate system and check the first layer.
+    settings = geom.settings()
+    settings.set("use-world-coords", True)
+
+    def extent(obj, frame):
+        mesh = geom.create_shape(settings, obj)
+        distances = (shape.get_vertices(mesh.geometry) - frame[:3, 3]) @ frame[:3, 1]
+        return distances.min(), distances.max()
+
+    count = 0
+    for row in report["changes"]:
+        bridge = row["detail"]["points"][1].get("bridge")
+        if not bridge:
+            continue
+        member, host = row["ids"]
+        wall = models[0].by_guid(host)
+        usage = element.get_material(wall)
+        assert usage.LayerSetDirection == "AXIS2"
+        layer = usage.ForLayerSet.MaterialLayers[0]
+        assert "Insulation" in layer.Material.Name
+        assert abs(layer.LayerThickness * 1000 - bridge["insulationMm"]) < 0.001
+        frame = placement.get_local_placement(wall.ObjectPlacement)
+        sign = 1 if usage.DirectionSense == "POSITIVE" else -1
+        start = usage.OffsetFromReferenceLine
+        finish = start + sign * sum(part.LayerThickness for part in usage.ForLayerSet.MaterialLayers)
+        low, high = extent(wall, frame)
+        assert abs(low - min(start, finish)) < 0.0005 and abs(high - max(start, finish)) < 0.0005
+        left, right = extent(models[1].by_guid(member), frame)
+        assert left <= low + 0.0005 and right >= high - 0.0005
+        count += 1
+    assert count == 29
+    print(f"Dental Clinic — {count} insulated wall and member extents confirmed")
+
+
+def check_revisions(args, services):
+    directory = args.projects / "digital_hub"
+    v1, v2, latest = [
+        ifcopenshell.open(directory / (name + ".ifc")) for name in ("arc_v1", "arc_v2", "arc")
+    ]
+    for name, pair in (("hub_revisions", (v1, v2)), ("hub_spaces", (v2, latest))):
+        report = json.loads((args.results / (name + ".json")).read_text())
+        assert (
+            pair[0].by_type("IfcProject")[0].GlobalId == pair[1].by_type("IfcProject")[0].GlobalId
+        )
+        for rev, (model, key) in enumerate(zip(pair, ("baseline", "current"), strict=True)):
+            hosts = [r for r in report["schedule"] if key in r]
+            assert len(hosts) == 107
+            for row in hosts:
+                obj = model.by_guid(row["id"])
+                assert row[key]["external"] and any(
+                    p.get("IsExternal") is True
+                    for k, p in element.get_psets(obj).items()
+                    if k.startswith("Pset_") and k.endswith("Common")
+                )
+            if model != latest:
+                expected = Project((), 107, 30 if model == v1 else 28, 1, 10)
+                check_contacts(report, [model, *services], expected, rev)
+        if name == "hub_revisions":
+            lost, added = [
+                {
+                    tuple(c["ids"])
+                    for c in report["changes"]
+                    if c["status"] == "unverified" and c["detail"]["points"][rev]
+                }
+                for rev in (0, 1)
+            ]
+            assert len(lost) == len(added) == 11
+            assert {m for m, _ in lost} == {m for m, _ in added}
+            assert all(v1.by_guid(h).is_a("IfcSlab") for _, h in lost)
+            assert all(v2.by_guid(h).is_a("IfcRoof") for _, h in added)
+    print("Digital Hub — exterior flags, both-face contacts and 11 slab/roof ID changes confirmed")
+
+
 def check(args, name, expected):
     report = json.loads((args.results / (name + ".json")).read_text())
     paths = [args.projects / name / (f + ".ifc") for f in expected.files]
@@ -126,6 +205,10 @@ def check(args, name, expected):
     check_aggregates(report, models[0])
     count = check_host_data(report, models[0], expected.hosts)
     check_contacts(report, models, expected)
+    if name == "dental_clinic":
+        check_clinic_layers(report, models)
+    if name == "digital_hub":
+        check_revisions(args, models[1:])
     if args.honeybee:
         from honeybee.model import Model
 

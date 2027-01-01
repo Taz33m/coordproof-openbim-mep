@@ -7,7 +7,7 @@ import { classify } from './engine.js';
 import { installRules } from './rules.js';
 import { createViewer } from './viewer.js';
 import { example } from './envelope-example.js';
-import { flags, fabricView } from './fabric-view.js';
+import { flags, fabricView, gapText } from './fabric-view.js';
 
 const $ = (s) => document.querySelector(s);
 function node(tag, text, cls) {
@@ -374,8 +374,10 @@ function review(data, slots) {
     clearFabric = fabricView(data, $, node, download, (record) => {
       select(undefined);
       inspecting = record;
+      if (record.joint) section = true;
       revision = record.current ? 1 : 0;
       draw(true);
+      if (matchMedia('(max-width: 800px)').matches) $('.stage').scrollIntoView();
     });
   }
   result.scenes = data.layout.map((indices) => indices.flatMap((index) => data.models[index].items));
@@ -838,7 +840,9 @@ function select(row) {
 }
 function draw(reframe) {
   const pair = inspecting
-    ? [null, maps[result.layout[revision][inspecting.side]].get(inspecting.id)]
+    ? (inspecting.ids ?? [null, inspecting.id]).map((id) =>
+        maps[result.layout[revision][inspecting.side]].get(id),
+      )
     : selected
       ? elements(selected, revision)
       : [];
@@ -898,6 +902,7 @@ function draw(reframe) {
           : result.partial
             ? 'Partial comparison · Local approval disabled.'
             : '');
+  const gap = inspecting?.joint && inspecting[revision ? 'current' : 'baseline'];
   if (result.schedule) {
     const contact = selected?.detail.points[revision];
     $('#evidence').textContent = '';
@@ -905,6 +910,13 @@ function draw(reframe) {
       $('#state').textContent = pair[1]?.name || 'Host outside this revision';
       $('#depth').textContent = inspecting.id;
       $('#evidence').textContent = inspecting.flags.join(' · ');
+      if (inspecting.joint) {
+        $('#state').textContent = inspecting.name;
+        $('#depth').textContent = inspecting.ids.join(' / ');
+        $('#evidence').textContent = gap
+          ? 'Linear bridge candidate · ' + gapText(gap) + ' · XYZ ' + gap.xyzM.join(', ') + ' m'
+          : 'No comparable gap reported in this revision';
+      }
     } else if (selected) {
       if (!selected.reason || active)
         $('#state').textContent =
@@ -914,6 +926,11 @@ function draw(reframe) {
         $('#evidence').textContent = [
           ...flags(selected, revision),
           contact.xyzM && 'XYZ ≈ ' + contact.xyzM.join(', ') + ' m',
+          contact.bridge &&
+            'Both faces · ' +
+              contact.bridge.insulationMm +
+              ' mm insulation · ' +
+              (contact.bridge.materials.join(', ') || 'Member material unknown'),
           contact.openings && 'Check opening and seal',
           contact.solid && 'Check thermal continuity',
         ]
@@ -921,9 +938,10 @@ function draw(reframe) {
           .join(' · ');
     }
   }
-  const point = selected?.detail?.points[revision]?.xyzM;
+  const joint = inspecting?.joint && (gap ?? inspecting.current ?? inspecting.baseline);
+  const point = joint?.xyzM ?? selected?.detail?.points[revision]?.xyzM;
   const center = point && [point[0], point[2], -point[1]].map((v, i) => v - result.origin[i]);
-  viewer?.show(items, pair, isolated, reframe, section, center);
+  viewer?.show(items, pair, isolated, reframe, section, center, joint?.viewFrom);
 }
 [...$('#revision').children].forEach(
   (button, i) =>
@@ -1010,6 +1028,7 @@ $('#save').onclick = () => {
     format: result.schedule ? 'coordproof-envelope-v1' : 'coordproof-browser-v2',
     ...(result.schedule && {
       schedule: result.schedule,
+      joints: result.joints,
       snapshot: result.snapshot,
       coordinates: 'IFC XYZ metres',
     }),

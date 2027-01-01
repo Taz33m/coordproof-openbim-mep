@@ -7,6 +7,11 @@ and uses semantic versioning for source and evidence-contract releases.
 
 ### Added
 
+- Screen exterior panels for insulation gaps and potential thermal bridges.
+  Inspect both sides of a joint in 3D and compare measurements across revisions.
+  Flag possible replacement IDs for review when a contact appears to move
+  to a different element in the same place.
+
 - Compare BCF issue exports locally without IFC files. Match topic GUIDs,
   inspect status, assignee and comment changes, and download CSV or JSON.
   Keep topics absent from an export separate from explicit closures.

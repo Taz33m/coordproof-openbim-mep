@@ -1,8 +1,7 @@
 // Run from web/. See benchmarks/README.md for the pinned inputs.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { spawn } from 'node:child_process';
-import { once } from 'node:events';
+import { serve } from './serve.mjs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { chromium } from 'playwright-core';
@@ -35,6 +34,9 @@ const projects = {
 };
 // Current contacts, both-plane candidates, modelled voids and unverified union.
 const expected = {
+  hub_revisions: [103, 28, 10, 22],
+  hub_spaces: [103, 28, 10, 0],
+  hub_control: [38, 0, 38, 0],
   digital_hub: [103, 28, 10, 0],
   dental_clinic: [242, 29, 0, 0],
   damaged: [201, 25, 0, 0],
@@ -54,6 +56,36 @@ for (const [name, models] of Object.entries(projects)) {
     cases.push({ name: 'damaged', files: [files[0], files.pop()], snapshot: true });
   cases.push({ name, files, snapshot: true });
 }
+// Use the two published architectural versions, then the commit adding
+// spaces. Keep the same services on each side. Their V1 project IDs differ.
+const [latest, vent, plumbing] = cases.find((c) => c.name === 'digital_hub').files;
+const hub = join(root, 'digital_hub');
+const v1 = await check(
+  join(hub, 'arc_v1.ifc'),
+  'eff9b18a0a2fce6180d8f25c8cfe0e986d4d2e4a7a3ee69f375a105b20ca593c',
+);
+const v2 = await check(
+  join(hub, 'arc_v2.ifc'),
+  '7e5a7a0df3f07834daaaffebe6537634ed26631e464fc9d3bc8a0dc69901aba0',
+);
+cases.push(
+  { name: 'hub_revisions', files: [v1, v2, vent, null, plumbing], snapshot: false },
+  { name: 'hub_spaces', files: [v2, latest, vent, null, plumbing], snapshot: false },
+);
+// Controlled movement in memory only. Shift one board 25 mm along -X.
+const original = await readFile(latest);
+const moved = Buffer.from(
+  original
+    .toString('latin1')
+    .replace('#219299= IFCCARTESIANPOINT((6.774954', '#219299= IFCCARTESIANPOINT((6.749954'),
+  'latin1',
+);
+assert.ok(!moved.equals(original));
+cases.push({
+  name: 'hub_control',
+  files: [latest, { name: 'control.ifc', mimeType: 'application/octet-stream', buffer: moved }],
+  snapshot: false,
+});
 // Representative IFC sections. The conductivities are benchmark inputs,
 // not material properties inferred from names or field measurements.
 const scenarios = {
@@ -66,20 +98,10 @@ for (const [revision, digest] of versions)
   history.push(await check(join(salon, revision.slice(0, 8) + '.ifc'), digest));
 for (let i = 1; i < history.length; i++)
   cases.push({ name: versions[i][0].slice(0, 8), files: history.slice(i - 1, i + 1), snapshot: false });
-const server = spawn('python3', [
-  '-u',
-  '-m',
-  'http.server',
-  '0',
-  '--bind',
-  '127.0.0.1',
-  '--directory',
-  '../docs',
-]);
+const server = await serve();
 let browser;
 try {
-  const [msg] = await once(server.stdout, 'data');
-  const url = 'http://127.0.0.1:' + msg.toString().match(/port (\d+)/)[1] + '/app/?envelope';
+  const url = server.url + '?envelope';
   browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] });
   console.log(browser.version());
   for (const { name, files, snapshot } of cases) {
@@ -92,12 +114,12 @@ try {
       await page.goto(url);
       await page.waitForSelector('body[data-ready]');
       await page.context().setOffline(true);
-      if (snapshot) {
+      if (snapshot || files.length > 2) {
         await page.click('#mode button:last-child');
-        if (files.length === 3) await page.click('#addModel');
+        if (files.length >= 3) await page.click('#addModel');
       }
       for (const [i, file] of files.entries())
-        await page.setInputFiles('#slot' + (snapshot ? 2 * i : i) + ' input', file);
+        if (file) await page.setInputFiles('#slot' + (snapshot ? 2 * i : i) + ' input', file);
       const start = performance.now();
       await page.click('#run');
       await page.waitForSelector('#view canvas, #notice:not(:empty)', { timeout: 130000 });
@@ -115,7 +137,7 @@ try {
       const report = JSON.parse(raw);
       assert.equal(report.format, 'coordproof-envelope-v1');
       assert.equal(report.snapshot, snapshot);
-      assert.equal(report.partial, !scenarios[name]);
+      assert.equal(report.partial, !scenarios[name] && !['hub_spaces', 'hub_control'].includes(name));
       if (scenarios[name]) {
         for (const m of report.models) {
           assert.equal(m.excluded.length + m.emptyParts + m.unrepresented, 0);
@@ -143,6 +165,10 @@ try {
         ).length,
         contacts: active.length,
         through: count('through'),
+        bridges: count('bridge'),
+        located: hosts.filter((r) => r.current.continuity?.located).length,
+        usable: hosts.filter((r) => r.current.continuity?.ends).length,
+        gaps: report.joints.length,
         void: count('openings'),
         risks: active.filter((c) => c.findings.includes('Bridge risk')).length,
         statuses: ['present', 'new', 'persistent', 'resolved', 'unverified'].map(
@@ -154,6 +180,27 @@ try {
         [summary.contacts, summary.through, summary.void, summary.statuses[4]],
         expected[name],
       );
+      assert.equal(summary.bridges, name === 'dental_clinic' ? 29 : name === 'damaged' ? 25 : 0);
+      assert.equal(summary.gaps, name === 'hub_control' ? 2 : 0);
+      if (name === 'hub_control') {
+        for (const joint of report.joints) {
+          assert.ok(!joint.baseline && joint.current.corner);
+          assert.deepEqual([joint.current.widthMm, joint.current.spanMm], [25, 820]);
+        }
+        assert.deepEqual(report.joints.map((j) => j.current.xyzM).sort(), [
+          [6.8625, 26.825, -0.41],
+          [6.8625, 6.775, -0.41],
+        ]);
+      }
+      if (name.startsWith('hub_')) {
+        assert.equal(summary.exterior, 107);
+        assert.equal(summary.statuses[2], name === 'hub_revisions' ? 92 : summary.contacts);
+        assert.equal(summary.statuses[1] + summary.statuses[3], 0);
+        if (name === 'hub_revisions') {
+          assert.equal(report.models[0].emptyParts, 4);
+          assert.equal(changes.filter((c) => c.reason?.includes('replacement')).length, 11);
+        }
+      }
       if (run) assert.deepEqual(summary, reference);
       else {
         reference = summary;
@@ -220,5 +267,5 @@ try {
   }
 } finally {
   await browser?.close();
-  server.kill();
+  server.close();
 }

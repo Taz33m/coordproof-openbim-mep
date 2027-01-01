@@ -1132,11 +1132,22 @@ dialog :is(input, textarea, select) {
 }
 #fabric label {
   display: flex;
+  flex: none;
   gap: 6px;
   align-items: center;
+  white-space: nowrap;
 }
 #fabric input[type='search'] {
-  flex: 1;
+  flex: 1 1 210px;
+  min-width: 0;
+}
+@media (max-width: 550px) {
+  #fabric {
+    padding: 16px;
+  }
+  #fabric input[type='search'] {
+    flex-basis: 100%;
+  }
 }
 #fabric button.assembly {
   white-space: normal;

@@ -1,7 +1,8 @@
 // Envelope findings are member/host pairs. A modelled void may remove
 // every wall triangle at the crossing, so test voids separately.
+import { insulationBand, screenJoints } from './continuity.js';
 import { Box3, Vector3 } from './vendor/geometry.js';
-import { detect, changes, revisionBudget } from './engine.js';
+import { detect, changes, revisionBudget, spatialIndex } from './engine.js';
 
 const round = (x) => +x.toFixed(5);
 export function projectPoint([x, y, z], origin) {
@@ -83,7 +84,7 @@ function trace(profile, origin, budget) {
   };
 }
 
-export function prepareEnvelope(models) {
+export function prepareEnvelope(models, origin) {
   const { world } = revisionBudget();
   for (const model of models) {
     model.panels = new Map();
@@ -92,12 +93,48 @@ export function prepareEnvelope(models) {
     for (const host of model.hosts) {
       const profile = panel(host, world);
       if (profile) {
+        profile.band = insulationBand(host, profile, origin);
         model.panels.set(host.id, profile);
         host.assembly.areaM2 = profile.areaM2;
         host.assembly.thicknessMm = profile.thicknessMm;
       }
+      delete host.layerOrigin;
+      delete host.insulationBody;
+    }
+    model.gaps = screenJoints(model, world, (point) => projectPoint(point, origin));
+  }
+}
+
+// Preserve both identities. Replacing a slab with a roof in an export
+// can look like a new penetration against the same pipe (or vice versa).
+function replacements(before, after, sides, lookups) {
+  const suspect = new Set();
+  for (const changed of [0, 1]) {
+    const lost = new Map();
+    const side = sides[changed];
+    for (const { ids } of before.values()) {
+      if (lookups[1][side].has(ids[changed])) continue;
+      const item = lookups[0][side].get(ids[changed]);
+      const peer = ids[1 - changed];
+      if (!lost.has(peer)) lost.set(peer, []);
+      lost.get(peer).push(item);
+    }
+    // A pair of lost walls may bracket a genuinely new wall. Test their
+    // individual bounds, never the union across an entire pipe run.
+    for (const [peer, items] of lost) lost.set(peer, spatialIndex(items));
+    function intersects(node, box) {
+      if (!node?.box.intersectsBox(box)) return false;
+      return node.items
+        ? node.items.some((item) => box.intersectsBox(item.box))
+        : intersects(node.left, box) || intersects(node.right, box);
+    }
+    for (const [key, { ids }] of after) {
+      if (lookups[0][side].has(ids[changed])) continue;
+      const index = lost.get(ids[1 - changed]);
+      if (intersects(index, lookups[1][side].get(ids[changed]).box)) suspect.add(key);
     }
   }
+  return suspect;
 }
 
 export function contacts(memberModel, hostModel, origin, budget) {
@@ -105,9 +142,21 @@ export function contacts(memberModel, hostModel, origin, budget) {
   const pairs = detect(memberModel.members, hostModel.hosts, null, budget, (host) =>
     trace(hostModel.panels.get(host.id), origin, budget),
   );
-  for (const pair of pairs.values()) pair.contact.solid = true;
+
   const hosts = new Map(hostModel.hosts.map((h) => [h.id, h]));
   const members = new Map(memberModel.members.map((m) => [m.id, m]));
+  for (const { ids, contact, depth } of pairs.values()) {
+    contact.solid = true;
+    const member = members.get(ids[0]);
+    const band = hostModel.panels.get(ids[1])?.band;
+    if (contact.through && band && !member.incomplete && member.parts.length === 1 && depth.mm > 0) {
+      contact.bridge = {
+        kind: 'penetration',
+        insulationMm: +((band[1] - band[0]) * 1000).toFixed(2),
+        materials: member.materials ?? [],
+      };
+    }
+  }
   const openings = new Map(hostModel.voids.map((v) => [v.id, v]));
   const hits = detect(memberModel.members, hostModel.voids, null, budget, (v) =>
     trace(hostModel.panels.get(v.host), origin, budget),
@@ -130,6 +179,7 @@ export function contacts(memberModel, hostModel, origin, budget) {
 }
 
 export function envelopeRows(before, after, sides, lookups) {
+  const ambiguous = before === after ? new Set() : replacements(before, after, sides, lookups);
   return changes(before, after).map((row) => {
     const key = row.ids.join('/');
     const points = [before.get(key)?.contact ?? null, after.get(key)?.contact ?? null];
@@ -140,6 +190,8 @@ export function envelopeRows(before, after, sides, lookups) {
     const shiftMm = a && b ? +(1000 * Math.hypot(...a.map((v, i) => v - b[i]))).toFixed(2) : null;
     const insulated = hosts.map((h) => h?.assembly?.insulated ?? null);
     const detail = { role, points, shiftMm, insulated };
+    if (ambiguous.has(key))
+      row.reason = 'Possible replacement ID at an existing contact. Verify the revision.';
     if (hosts.some((h) => h && h.assembly?.external !== true))
       row.reason = 'Check exterior designation or a change of host class';
     if (members.some((m) => m && m.role !== role)) row.reason = 'Member class changed';

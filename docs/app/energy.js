@@ -14,7 +14,29 @@ function cell(value) {
   const text = String(value ?? '').replace(/[\r\n\t]/g, ' ');
   return '"' + (/^\s*[=+@-]/.test(text) ? "'" : '') + text.replaceAll('"', '""') + '"';
 }
-export function takeoff({ schedule, snapshot, partial }) {
+export function takeoff({ schedule, snapshot, partial, joints = [] }) {
+  const gaps = new Map();
+  for (const joint of joints)
+    for (const key of ['baseline', 'current']) {
+      const gap = joint[key];
+      if (!gap) continue;
+      for (const [i, id] of joint.ids.entries()) {
+        const k = key + id;
+        if (!gaps.has(k)) gaps.set(k, []);
+        gaps
+          .get(k)
+          .push(
+            joint.ids[1 - i] +
+              ' · ' +
+              gap.widthMm +
+              ' mm over ' +
+              gap.spanMm +
+              ' mm at XYZ ' +
+              gap.xyzM.join(' ') +
+              ' m',
+          );
+      }
+    }
   const rows = [
     [
       'Revision',
@@ -31,6 +53,8 @@ export function takeoff({ schedule, snapshot, partial }) {
       'Materials',
       'Review',
       'Coverage',
+      'Usable insulation ends',
+      'Linear bridge candidates (neighbour and gap)',
     ],
   ];
   for (const record of schedule) {
@@ -52,6 +76,8 @@ export function takeoff({ schedule, snapshot, partial }) {
         layers(a),
         record.flags.join(' / '),
         partial ? 'Partial' : 'Scoped',
+        a.continuity?.located ? a.continuity.ends : null,
+        gaps.get(key + record.id)?.join(' / '),
       ]);
     }
   }

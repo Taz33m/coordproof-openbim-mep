@@ -88,6 +88,7 @@ export function createViewer(host, setAvailable) {
     focus = new Box3(),
     all = new Box3();
   let frame,
+    jointView,
     full = false;
   function redraw() {
     if (!frame)
@@ -238,7 +239,9 @@ export function createViewer(host, setAvailable) {
     camera.near = distance / 2500;
     camera.far = Math.max(distance * 100, all.getSize(new Vector3()).length() * 5);
     camera.updateProjectionMatrix();
-    camera.position.set(0.85, 0.71, 1.25).setLength(distance).add(center);
+    if (jointView && !full) camera.position.set(jointView[0], jointView[2], -jointView[1]);
+    else camera.position.set(0.85, 0.71, 1.25);
+    camera.position.setLength(distance).add(center);
     controls.target.copy(center);
     controls.minDistance = distance / 250;
     controls.maxDistance = camera.far / 2;
@@ -272,7 +275,8 @@ export function createViewer(host, setAvailable) {
   };
   return {
     fit,
-    show(items, pair, isolated, reframe, section, contactCenter) {
+    show(items, pair, isolated, reframe, section, contactCenter, viewFrom) {
+      jointView = section && viewFrom;
       clear();
       const selected = pair.filter(Boolean);
       surroundings(items, selected, isolated);
