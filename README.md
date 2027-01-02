@@ -127,7 +127,8 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory docs
 ```
 
 Open [127.0.0.1:8000/app/](http://127.0.0.1:8000/app/) in a browser with WebAssembly
-and WebGL 2. For confidential models, use a trusted local checkout.
+and WebGL 2. To skip Git or pin a version, download `coordproof-1.2.0-browser.zip`
+from the [release](https://github.com/Taz33m/coordproof-openbim-mep/releases/tag/v1.2.0). For confidential models, use a trusted local checkout.
 [Run the browser tests](web/README.md#development).
 
 ## Compare reports without installing
@@ -149,8 +150,7 @@ The review prints a JSON summary. Both reports contain three clashes, but one is
 {"approved": 0, "engine": "cli", "new": 1, "partial": false, "persistent": 2, "resolved": 1, "unverified": 0}
 ```
 
-Use the current branch for `coordproof review`. The v1.1.0 release includes
-`compare` and predates `review`. See the [source map and tests](AGENTS.md)
+`coordproof review` needs v1.2.0 or later. See the [source map and tests](AGENTS.md)
 or the [plain-text documentation index](https://taz33m.github.io/coordproof-openbim-mep/llms.txt).
 
 ## Agent skill
@@ -178,9 +178,8 @@ contains no setup script. Start a fresh agent session.
 
 Prepare a trusted [local CLI](#installable-cli) yourself before starting
 the agent. Activate its environment and verify `coordproof review --help`
-works in the agent's shell. The tagged v1.1.0 release lacks this command,
-but a newer source build can report the same version. Check the command
-itself. The skill stops if the CLI is missing and performs no downloads or installs.
+works in the agent's shell. The command needs v1.2.0 or later. The skill stops
+if the CLI is missing and performs no downloads or installs.
 
 Try this from the checkout with that CLI available.
 
