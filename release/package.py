@@ -85,8 +85,10 @@ def browser_files() -> dict[str, bytes]:
         raise ValueError(f"Browser app loads unpackaged assets {sorted(missing)}")
     for name in NOTICES:
         files[f"{prefix}/{name}"] = (ROOT / name).read_bytes()
-    readme = (ROOT / "release/browser.md").read_text(encoding="utf-8")
-    files[f"{prefix}/README.md"] = readme.replace("@VERSION@", VERSION).encode()
+    # The app's logo links to its parent folder, so give that folder a page.
+    for source, target in (("browser.md", "README.md"), ("start.html", "website/index.html")):
+        text = (ROOT / "release" / source).read_text(encoding="utf-8")
+        files[f"{prefix}/{target}"] = text.replace("@VERSION@", VERSION).encode()
     return files
 
 

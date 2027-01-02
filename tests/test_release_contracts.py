@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import json
+import posixpath
 import re
 import tarfile
 import tomllib
 import zipfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 import pytest
 from jsonschema import Draft202012Validator
@@ -66,17 +67,20 @@ def test_browser_archive_is_stable_and_contains_everything_the_app_loads(tmp_pat
     with zipfile.ZipFile(built[0]) as bundle:
         names = set(bundle.namelist())
         app = f"{prefix}/website/app"
-        for page in ("index.html", "bcf.html"):
-            text = bundle.read(f"{app}/{page}").decode()
+        for page in ("index.html", "app/index.html", "app/bcf.html"):
+            address = PurePosixPath(prefix, "website", page)
+            text = bundle.read(str(address)).decode()
+            assert "@VERSION@" not in text
             local = [
                 link
                 for link in re.findall(r'(?:href|src)="([^"#?]+)', text)
-                if not link.startswith("http") and not link.endswith("/")
+                if not link.startswith("http")
             ]
             assert local
             for link in local:
-                parent = f"{prefix}/website" if link.startswith("../") else app
-                assert f"{parent}/{link.removeprefix('../')}" in names
+                target = posixpath.normpath(address.parent / link)
+                # A folder link needs a page, or the server lists its files.
+                assert (f"{target}/index.html" if link.endswith("/") else target) in names, link
         for module in (name for name in names if name.endswith(".js") and "/vendor/" not in name):
             for target in re.findall(r"from '\./([^']+)'", bundle.read(module).decode()):
                 assert f"{app}/{target}" in names, (module, target)
