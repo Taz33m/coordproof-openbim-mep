@@ -100,10 +100,16 @@ and uses semantic versioning for source and evidence-contract releases.
 - Measure rotated box-shaped parts exactly at any distance from the model
   origin. Beyond about 30 m, rounding made the browser treat them as
   irregular and sample the depth, which could read low or high. On four
-  real projects, 101 of 14,359 depths changed, by up to 12 mm. No clash was
-  added or removed.
-- Compare BCF comment and due dates as instants. The same time written with
-  `Z`, an offset or extra decimals no longer counts as a change.
+  real projects, 101 of 14,359 depths changed, by up to 12 mm. The detected
+  pairs and the counts above 0.1 and 10 mm stayed the same.
+- Compare BCF comment and due times that state a zone as instants. The same
+  time written with `Z`, an offset or extra decimals no longer counts as a
+  change. Dates without a zone still compare as text.
+- Report lost IFC records instead of trusting the result. An element whose
+  placement or geometry refers to a missing record is excluded and its pairs
+  stay unverified. It used to move to the origin and show false new and
+  resolved clashes. A file that ends early or lacks unit definitions is
+  refused. A lost millimetre record used to make every clash look resolved.
 
 ## [1.1.0] - 2026-12-28
 

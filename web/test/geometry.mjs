@@ -461,5 +461,6 @@ test('rounding allowance keeps an L-shaped solid out of the convex depth', () =>
   assert.equal(detect([notched], [inNotch]).size, 0);
   const through = turned('pipe', [0.1, 3, 0.1], 0, 0, [1001, 1000.5, 0.5]);
   const [pair] = detect([notched], [through]).values();
-  assert.notEqual(pair.depth.method, 'sat');
+  // The pipe leaves through the nearer end cap: 0.5 m plus its half width.
+  assert.deepEqual(pair.depth, { mm: 550, method: 'section' });
 });

@@ -55,6 +55,8 @@ test('one instant written two ways is not a change, and a real or unknown shift 
   assert.equal(compare('2015-04-16T08:12:30Z', '2015-04-16T08:12:31Z')[0], 'Changed');
   // Without a zone the two could be hours apart.
   assert.equal(compare('2015-04-16T08:12:30Z', '2015-04-16T08:12:30')[0], 'Changed');
+  assert.equal(compare('2024-02-30T00:00:00Z', '2024-03-01T00:00:00Z')[0], 'Changed');
+  assert.equal(compare('2024-02-29T00:00:00Z', '2024-02-29T01:00:00+01:00')[0], 'Unchanged');
   assert.equal(compare('2027-02-01T00:00:00Z', '2027-02-01T01:00:00+01:00', 'due')[0], 'Unchanged');
   assert.equal(compare('2027-02-01', '2027-02-02', 'due')[0], 'Changed');
 });
