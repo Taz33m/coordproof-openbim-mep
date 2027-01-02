@@ -4,6 +4,7 @@ import { changes, detect, revisionBudget, validate } from './engine.js';
 
 import { axisPolylines, circleSegments, definition, isSolidType, place } from './placement.js';
 import { elbow, usesDegrees } from './elbow.js';
+import { complete, referenceScan } from './step.js';
 
 import { assemblyIndex, assemble } from './assembly.js';
 import { prepareEnvelope, contacts, envelopeRows, fabric } from './envelope.js';
@@ -82,9 +83,11 @@ function lineIds(model, type, includeInherited = false) {
 // of allocating a second, file-sized buffer alongside the WASM heap.
 function fileSource(file, integrity) {
   const reader = new FileReaderSync();
+  const scan = integrity && referenceScan();
   let start = 0,
+    scanned = 0,
     bytes = new Uint8Array();
-  return (offset, size) => {
+  function source(offset, size) {
     const end = Math.min(file.size, offset + size);
     if (offset >= end) return new Uint8Array();
     if (offset < start || end > start + bytes.length) {
@@ -92,15 +95,28 @@ function fileSource(file, integrity) {
       const chunk = file.slice(start, Math.max(end, start + windowBytes));
       bytes = new Uint8Array(reader.readAsArrayBuffer(chunk));
       if (integrity && bytes.includes(0)) integrity.damaged = true;
+      // The parser reads front to back once. Scan each byte on that pass.
+      if (scan && start <= scanned && start + bytes.length > scanned) {
+        scan.push(bytes.subarray(scanned - start));
+        scanned = start + bytes.length;
+      }
     }
     return bytes.subarray(offset - start, end - start);
+  }
+  source.dangling = () => {
+    while (scanned < file.size) source(scanned, windowBytes);
+    return scan.dangling();
   };
+  return source;
 }
 
 function openModel(file, integrity) {
   const source = fileSource(file, integrity);
   if (!new TextDecoder().decode(source(0, 128)).trimStart().startsWith('ISO-10303-21;'))
     throw Error('Expected an IFC STEP file. Unzip compressed models first.');
+  const tail = Math.min(file.size, 256);
+  if (!complete(new TextDecoder().decode(source(file.size - tail, tail)).replace(/\0+$/, '')))
+    throw Error('The file ends early. Copy or export it again.');
   const model = api.OpenModelFromCallback(source, {
     COORDINATE_TO_ORIGIN: false,
     CIRCLE_SEGMENTS: circleSegments,
@@ -109,6 +125,7 @@ function openModel(file, integrity) {
     MEMORY_LIMIT: 512 * 1024 * 1024,
   });
   if (model < 0) throw Error('Cannot open this IFC. Use an uncompressed IFC STEP export.');
+  if (integrity) integrity.dangling = source.dangling();
   return model;
 }
 
@@ -169,15 +186,50 @@ function integrityCheck(model) {
   return missing;
 }
 
+// The mesher assumes metres and radians when a unit record is lost. A
+// millimetre model then grows a thousandfold and every old clash looks
+// resolved. A lost record cannot say which unit it held, so refuse the file.
+function checkUnits(model, project, missing) {
+  const reference = project.UnitsInContext?.value;
+  const units = reference && !missing(reference) ? (api.GetLine(model, reference).Units ?? []) : [];
+  if (!units.some((unit) => unit?.value && api.GetLine(model, unit.value)?.UnitType?.value === 'LENGTHUNIT'))
+    throw Error('The unit definitions are missing. Export the model again.');
+}
+
+const lostShape = (line, missing) =>
+  (line.Representation && missing(line.Representation.value)) ||
+  (line.ObjectPlacement && missing(line.ObjectPlacement.value));
+
+// A wall is meshed solid when the record that describes its opening is lost.
+// A pipe through that opening would then look like a new clash.
+function excludeUncut(model, expected, excluded, missing) {
+  for (const index of lineIds(model, api.GetTypeCodeFromName('IFCRELVOIDSELEMENT'))) {
+    const relation = api.GetLine(model, index);
+    const host = expected.get(relation?.RelatingBuildingElement?.value),
+      opening = relation?.RelatedOpeningElement?.value;
+    if (!host || !opening) continue;
+    const line = api.GetRawLineData(model, opening)?.arguments ? api.GetLine(model, opening) : null;
+    const lost = line ? lostShape(line, missing) : opening;
+    if (!lost) continue;
+    const expressId = relation.RelatingBuildingElement.value;
+    excluded.push({ id: host.id, type: host.type, expressId, missing: lost });
+    expected.delete(expressId);
+  }
+}
+
 function read(file, limits, filter, baseline, envelope) {
   const integrity = { damaged: false, excluded: [] };
-  const model = openModel(file, integrity);
+  const opened = { damaged: false, dangling: false };
+  const model = openModel(file, opened);
+  integrity.damaged = opened.damaged;
   try {
     const projects = lineIds(model, IFCPROJECT);
     if (projects.length !== 1) throw Error('Each file needs one IfcProject.');
     const projectLine = api.GetLine(model, projects[0]);
     const project = idOf(projectLine);
-    const missing = integrity.damaged ? integrityCheck(model) : null;
+    const broken = integrityCheck(model);
+    checkUnits(model, projectLine, broken);
+    const missing = opened.damaged || opened.dangling ? broken : null;
     if (missing) status(file.name + ' · Checking damaged geometry references');
     const previous = new Map(baseline?.items.map((item) => [item.id, item]));
     const typeCode = filter ? api.GetTypeCodeFromName(filter.toUpperCase()) : IFCELEMENT;
@@ -213,10 +265,9 @@ function read(file, limits, filter, baseline, envelope) {
         continue;
       }
       if (missing) {
-        const broken =
-          missing(line.Representation.value) || (line.ObjectPlacement && missing(line.ObjectPlacement.value));
-        if (broken) {
-          integrity.excluded.push({ id, type, expressId: index, missing: broken });
+        const lost = lostShape(line, missing);
+        if (lost) {
+          integrity.excluded.push({ id, type, expressId: index, missing: lost });
           continue;
         }
       }
@@ -229,18 +280,14 @@ function read(file, limits, filter, baseline, envelope) {
       const type = api.GetNameFromTypeCode(api.GetLineType(model, index));
       if (!/^Ifc(Door|Window)(StandardCase)?$/.test(type)) continue;
       const line = api.GetLine(model, index);
-      if (
-        !line?.Representation ||
-        (missing &&
-          (missing(line.Representation.value) ||
-            (line.ObjectPlacement && missing(line.ObjectPlacement.value))))
-      )
-        continue;
+      if (!line?.Representation || (missing && lostShape(line, missing))) continue;
       const id = idOf(line);
       if (ids.has(id)) throw Error('Duplicate element GlobalId. Check the export.');
       ids.add(id);
       expected.set(index, { type, id, infill: true, parts: [], box: new Box3() });
     }
+    // Envelope review keeps such a host visible and marks it below instead.
+    if (missing && !envelope) excludeUncut(model, expected, integrity.excluded, missing);
     const openingHosts = new Map();
     for (const [index, host] of openings) {
       const panel = expected.get(host) ?? groups.get(host);
