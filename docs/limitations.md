@@ -26,6 +26,8 @@ addresses that question.
   exports with no elements in common. It cannot detect a reused ID or a
   misaligned model.
 - A file with missing or damaged geometry produces a **partial** comparison.
+  This covers records that a file refers to but does not contain. It cannot
+  detect an element the exporter left out without a trace.
   Affected pairs stay **Unverified** and approvals are disabled.
 - Approvals and saved rules live in one browser profile. They are not shared
   between reviewers, and local approvals do not satisfy the CI gate.

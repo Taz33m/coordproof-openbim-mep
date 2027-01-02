@@ -521,8 +521,11 @@ includes every pair.
    in metres relative to a common origin. There is no map conversion or automatic registration.
    Openings, virtual elements and feature geometry are excluded. Elements with
    no representation and empty submeshes are counted under **Models and scope**.
-   If a read window contains NUL bytes, the worker checks placement and
-   representation references before meshing. **Partial comparison** identifies
+   [One pass over the bytes](../docs/app/step.js) finds references to records
+   that the file does not contain. If there are any, or a read window contains
+   NUL bytes, the worker checks each element's placement and representation
+   before meshing. A file that ends early or lacks unit definitions is
+   refused, since the mesher would assume metres. **Partial comparison** identifies
    incomplete files. **All JSON** lists excluded elements with the first
    broken STEP reference or the reason. A usable counterpart remains visible. A missing ID
    in the damaged file cannot establish a new or resolved clash. This cannot
