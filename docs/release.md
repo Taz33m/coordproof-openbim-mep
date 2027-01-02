@@ -1,6 +1,6 @@
-# Use CoordProof 1.2.0
+# Use CoordProof 1.2.1
 
-Start with the [release files](https://github.com/Taz33m/coordproof-openbim-mep/releases/tag/v1.2.0).
+Start with the [release files](https://github.com/Taz33m/coordproof-openbim-mep/releases/tag/v1.2.1).
 The electrical sample has 16 occurrences and 24 ports. The mechanical
 sample has 40 occurrences and 51 ports. Each directory contains a project
 contract, an IFC model, a summary, two reports and a manifest.
@@ -12,8 +12,8 @@ directory. GitHub's automatic source code links are separate. With the GitHub
 CLI, the following command downloads just the named assets.
 
 ```sh
-gh release download v1.2.0 --repo Taz33m/coordproof-openbim-mep --dir coordproof-1.2.0
-cd coordproof-1.2.0
+gh release download v1.2.1 --repo Taz33m/coordproof-openbim-mep --dir coordproof-1.2.1
+cd coordproof-1.2.1
 shasum -a 256 -c SHA256SUMS
 ```
 
@@ -22,23 +22,23 @@ nine lines say `OK`. The checksums detect damaged downloads. They establish
 authenticity only if you already trust the checksum file.
 
 ```sh
-tar -xzf coordproof-1.2.0-electrical-evidence.tar.gz
-tar -xzf coordproof-1.2.0-mechanical-evidence.tar.gz
-tar -xzf coordproof-1.2.0-revision-review.tar.gz
-unzip -q coordproof-1.2.0-browser.zip
+tar -xzf coordproof-1.2.1-electrical-evidence.tar.gz
+tar -xzf coordproof-1.2.1-mechanical-evidence.tar.gz
+tar -xzf coordproof-1.2.1-revision-review.tar.gz
+unzip -q coordproof-1.2.1-browser.zip
 ```
 
 Keep each directory free of extra files, including hidden desktop metadata.
 
 ## Run the browser app offline
 
-`coordproof-1.2.0-browser.zip` holds the same app as the
+`coordproof-1.2.1-browser.zip` holds the same app as the
 [hosted version](https://taz33m.github.io/coordproof-openbim-mep/app/) at this
 release. Use it for confidential models or to keep one version through a
 project. It needs Python 3.11 or later to serve the files.
 
 ```sh
-python3 -m http.server 8000 --bind 127.0.0.1 --directory coordproof-1.2.0-browser/website
+python3 -m http.server 8000 --bind 127.0.0.1 --directory coordproof-1.2.1-browser/website
 ```
 
 Open <http://127.0.0.1:8000/> and try the sample models. Expect one new, one
@@ -47,7 +47,7 @@ The hosted app follows `main` and can change between releases.
 
 ## Review the revision example
 
-Open `coordproof-1.2.0-revision-review/review.html` in any modern browser.
+Open `coordproof-1.2.1-revision-review/review.html` in any modern browser.
 Select **New** and expand the pump skid pair. The same archive includes
 the baseline and current clash reports and the machine-readable comparison.
 This example runs offline. Only the two six-file evidence directories go
@@ -60,9 +60,9 @@ for x86-64 Linux. Run the following commands from the download directory.
 
 ```sh
 platform=macos-arm64
-tar -xzf "coordproof-verify-1.2.0-$platform.tar.gz"
-verifier="./coordproof-verify-1.2.0-$platform/coordproof-verify"
-"$verifier" --batch coordproof-1.2.0-*-evidence
+tar -xzf "coordproof-verify-1.2.1-$platform.tar.gz"
+verifier="./coordproof-verify-1.2.1-$platform/coordproof-verify"
+"$verifier" --batch coordproof-1.2.1-*-evidence
 ```
 
 Expect two `OK` lines with project IDs and manifest digests, in the order
@@ -71,7 +71,7 @@ check one delivery against a manifest SHA-256 received separately from a
 trusted sender, set `EXPECTED` to that lowercase digest and run this command.
 
 ```sh
-"$verifier" coordproof-1.2.0-electrical-evidence --manifest-sha256 "$EXPECTED"
+"$verifier" coordproof-1.2.1-electrical-evidence --manifest-sha256 "$EXPECTED"
 ```
 
 The Rust verifier checks file inventory, hashes, lengths and project summary
@@ -85,12 +85,12 @@ index. The portable wheel needs neither a Rust toolchain nor desktop CAD.
 
 ```sh
 python3.11 -m venv .venv
-.venv/bin/python -m pip install -r coordproof-1.2.0-requirements.txt coordproof_openbim_mep-1.2.0-py3-none-any.whl
+.venv/bin/python -m pip install -r coordproof-1.2.1-requirements.txt coordproof_openbim_mep-1.2.1-py3-none-any.whl
 .venv/bin/python -m pip check
 .venv/bin/coordproof --version
 export SOURCE_DATE_EPOCH=0
-.venv/bin/coordproof verify coordproof-1.2.0-electrical-evidence --rebuild
-.venv/bin/coordproof verify coordproof-1.2.0-mechanical-evidence --rebuild
+.venv/bin/coordproof verify coordproof-1.2.1-electrical-evidence --rebuild
+.venv/bin/coordproof verify coordproof-1.2.1-mechanical-evidence --rebuild
 ```
 
 Both checks must report `byte-identical rebuild`. This exercises the
@@ -104,7 +104,7 @@ After installing the wheel, regenerate the example review in the download
 directory. Both source reports contain three clashes.
 
 ```sh
-sample=coordproof-1.2.0-revision-review
+sample=coordproof-1.2.1-revision-review
 .venv/bin/coordproof compare "$sample/baseline.json" "$sample/current.json" -o review.html
 cmp review.html "$sample/review.html"
 ```
@@ -120,7 +120,7 @@ matching requirements and CI exit codes.
 | Portable Python CLI | CPython 3.11 and 3.12. Use POSIX directory handles on Linux or macOS. Publication on Windows is unsupported. |
 | ProjectSpec | [v1 schema](../spec/project.schema.json) and semantic rules. Millimetres, supported IFC classes, geometry and port hosts. Breaking contract changes require a new major version. |
 | Evidence | Format 1, exactly [six filenames](../README.md#installable-cli), SHA-256 over the five payloads and project-scoped identities. Require exit code 0. Human-readable diagnostics can change. |
-| Reproduction | Match the generator, IfcOpenShell and timestamp. The release samples use CoordProof 1.2.0, IfcOpenShell 0.8.5 and epoch 0. Byte identity across generator versions is outside the contract. |
+| Reproduction | Match the generator, IfcOpenShell and timestamp. The release samples use CoordProof 1.2.1, IfcOpenShell 0.8.5 and epoch 0. Byte identity across generator versions is outside the contract. |
 | Report JSON | `coordproof review` reads CLI comparison schema 1.0 and `coordproof-browser-v2`. A new format identifier marks an incompatible change. |
 | Browser app | Tested in Chrome, with WebKit spot checks. Envelope, thermal and field report formats are previews and can change in a minor release. |
 | Offline binary | Apple Silicon macOS and glibc Linux x86-64, tested on macOS 15 and Ubuntu 24.04. A 64 KiB manifest limit applies. See the [verifier](../verifier/README.md) for details. |
