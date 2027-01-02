@@ -1,6 +1,6 @@
 // Positions are in the shared metre frame. Compute only after the triangle
 // intersection or containment test. Never substitute a bounding-box depth.
-import { Vector3 } from './vendor/geometry.js';
+import { Matrix4, Vector3 } from './vendor/geometry.js';
 
 import { surfaceDepth } from './surface.js';
 const precision = 0.000005; // 0.005 mm, half a displayed unit
@@ -16,11 +16,56 @@ function direction(list, v) {
   if (!list.some((axis) => Math.abs(axis.dot(v)) > 1 - 1e-12)) list.push(v);
 }
 
+// World positions are float32, so a corner 100 m from the shared origin can be
+// off by 0.004 mm. Place the local mesh in double precision instead and return
+// a bound on the rounding that remains in each point.
+function placed(part) {
+  const { geometry, matrix } = part.source ?? {};
+  const positions = geometry?.positions ?? part.positions;
+  const transform = geometry && new Matrix4().fromArray(matrix);
+  const point = (index) => {
+    const p = new Vector3().fromArray(positions, index * 3);
+    return transform ? p.applyMatrix4(transform) : p;
+  };
+  let extent = 0;
+  for (const value of positions) extent = Math.max(extent, Math.abs(value));
+  return { point, rounding: extent * 2 ** -23 * (transform?.getMaxScaleOnAxis() ?? 1) };
+}
+
+// Rounding tilts the plane of a sliver far more than that of a compact
+// triangle. Scale the allowance by the barycentric weights at each vertex, so
+// only a distance that rounding cannot explain counts as being off the plane.
+function supports([a, b, c], points, rounding) {
+  const u = b.clone().sub(a),
+    v = c.clone().sub(a);
+  const normal = u.clone().cross(v),
+    area = normal.length();
+  if (!area) return true;
+  normal.divideScalar(area);
+  const offset = normal.dot(a),
+    w = new Vector3();
+  let above = false,
+    below = false;
+  for (const p of points) {
+    const distance = normal.dot(p) - offset;
+    if (Math.abs(distance) <= precision) continue;
+    w.copy(p).sub(a);
+    const s = w.clone().cross(v).dot(normal) / area,
+      t = u.clone().cross(w).dot(normal) / area;
+    const weight = 1 + Math.abs(1 - s - t) + Math.abs(s) + Math.abs(t);
+    if (Math.abs(distance) <= precision + rounding * weight) continue;
+    if (distance > 0) above = true;
+    else below = true;
+    if (above && below) return false;
+  }
+  return true;
+}
+
 // IFC exporters can split each corner by face normal. Weld identical positions
 // for the closed-edge test without changing display or BVH indices.
 function profile(part) {
   const { indices, positions } = part;
-
+  const { point, rounding } = placed(part);
   const points = [],
     vertices = new Map(),
     edges = new Map(),
@@ -30,7 +75,7 @@ function profile(part) {
   const welded = new Int32Array(positions.length / 3).fill(-1);
   function vertex(index) {
     if (welded[index] !== -1) return welded[index];
-    const p = new Vector3().fromArray(positions, index * 3);
+    const p = point(index);
     const key = p.toArray().join(',');
     if (!vertices.has(key)) vertices.set(key, points.push(p) - 1);
     return (welded[index] = vertices.get(key));
@@ -72,13 +117,8 @@ function profile(part) {
   let convex = normals.length <= 64 && directions.length <= 64 && points.length <= 256;
   // Every face plane of a convex solid must support all of its vertices.
   for (let i = 0; convex && i < indices.length; i += 3) {
-    const a = points[vertex(indices[i])],
-      b = points[vertex(indices[i + 1])],
-      c = points[vertex(indices[i + 2])];
-    const normal = b.clone().sub(a).cross(c.clone().sub(a)).normalize();
-    const offset = normal.dot(a),
-      [min, max] = project(points, normal);
-    if (min < offset - precision && max > offset + precision) convex = false;
+    const corners = [0, 1, 2].map((j) => points[vertex(indices[i + j])]);
+    convex = supports(corners, points, rounding);
   }
   return {
     points,

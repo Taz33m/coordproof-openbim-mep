@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Box3 } from '../../docs/app/vendor/geometry.js';
+import { Box3, Matrix4, Vector3 } from '../../docs/app/vendor/geometry.js';
 import { classify, changes, detect, validate } from '../../docs/app/engine.js';
 import { surfaceDepth } from '../../docs/app/surface.js';
+import { definition, place } from '../../docs/app/placement.js';
 
 function cube(id, x, y = 0, z = 0, width = 1) {
   const positions = new Float32Array(
@@ -366,4 +367,99 @@ test('an open sheet can cross both host faces without qualifying as a bridge', a
     assert.ok(pair.contact.through && pair.depth.mm > 0, JSON.stringify({ open, pair }));
     assert.equal(!!pair.contact.bridge, !open);
   }
+});
+
+// A long duct and a beam, both turned away from the axes, as the worker places
+// them: one local mesh per part and a double precision transform.
+function turned(id, size, yaw, tilt, at) {
+  const local = cube(id, -0.5, -0.5, -0.5).parts[0];
+  const vertices = [];
+  for (let i = 0; i < local.positions.length; i += 3)
+    vertices.push(...[0, 1, 2].map((k) => local.positions[i + k] * size[k]), 0, 0, 1);
+  const spin = new Matrix4().set(
+    Math.cos(yaw),
+    -Math.sin(yaw),
+    0,
+    0,
+    Math.sin(yaw),
+    Math.cos(yaw),
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+  );
+  const lean = new Matrix4().set(
+    1,
+    0,
+    0,
+    0,
+    0,
+    Math.cos(tilt),
+    -Math.sin(tilt),
+    0,
+    0,
+    Math.sin(tilt),
+    Math.cos(tilt),
+    0,
+    0,
+    0,
+    0,
+    1,
+  );
+  const transform = spin.multiply(lean);
+  at.forEach((value, i) => (transform.elements[12 + i] = value));
+  const limits = { bytes: 0, origin: new Vector3() };
+  const mesh = definition(limits, vertices, local.indices, 'solid');
+  const part = place(limits, mesh, transform.elements);
+  return { id, box: part.box.clone(), parts: [part] };
+}
+test('depth does not depend on the distance from the model origin', () => {
+  const measured = [0, 30, 100, 1000, 5000].map((x) => {
+    const duct = turned('duct', [6, 0.4, 0.3], 0.41, 0.17, [x, -x, 3]);
+    const beam = turned('beam', [0.2, 5, 0.35], 0.36, -0.08, [x + 0.3, -x + 0.2, 3.2]);
+    const [pair] = detect([duct], [beam]).values();
+    return pair.depth;
+  });
+  assert.equal(measured[0].method, 'sat');
+  for (const depth of measured) assert.deepEqual(depth, measured[0]);
+});
+test('rounding allowance keeps an L-shaped solid out of the convex depth', () => {
+  // A 20 mm notch in a 2 m block, 1 km from the origin.
+  const section = [
+    [0, 0],
+    [2, 0],
+    [2, 1],
+    [1.98, 1],
+    [1.98, 1.02],
+    [0, 1.02],
+  ];
+  const points = [0, 1].flatMap((z) => section.map(([x, y]) => [x, y, z]));
+  const vertices = points.flatMap((p) => [...p, 0, 0, 1]);
+  const faces = [];
+  for (const [a, b, c] of [
+    [0, 1, 2],
+    [0, 2, 3],
+    [0, 3, 4],
+    [0, 4, 5],
+  ])
+    faces.push(a, c, b, a + 6, b + 6, c + 6);
+  for (let i = 0; i < 6; i++) {
+    const j = (i + 1) % 6;
+    faces.push(i, j, j + 6, i, j + 6, i + 6);
+  }
+  const limits = { bytes: 0, origin: new Vector3() };
+  const mesh = definition(limits, vertices, new Uint16Array(faces), 'solid');
+  const part = place(limits, mesh, new Matrix4().makeTranslation(1000, 1000, 0).elements);
+  const notched = { id: 'notched', box: part.box.clone(), parts: [part] };
+  const inNotch = turned('pin', [0.01, 0.01, 2], 0, 0, [1001.992, 1001.012, 0.5]);
+  assert.equal(detect([notched], [inNotch]).size, 0);
+  const through = turned('pipe', [0.1, 3, 0.1], 0, 0, [1001, 1000.5, 0.5]);
+  const [pair] = detect([notched], [through]).values();
+  assert.notEqual(pair.depth.method, 'sat');
 });

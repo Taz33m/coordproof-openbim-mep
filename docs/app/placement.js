@@ -170,6 +170,8 @@ export function placementCache(capacity = 32 * 1024 * 1024) {
       box: part.box,
       kind,
       bytes,
+      // Shape tests need more precision than the float32 world positions.
+      source: part,
     };
     writePositions(part, placed.positions);
     if (fits) {
