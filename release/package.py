@@ -8,6 +8,7 @@ import io
 import json
 import os
 import platform
+import re
 import subprocess
 import sys
 import tarfile
@@ -19,6 +20,16 @@ ROOT = Path(__file__).resolve().parents[1]
 VERSION = (ROOT / "VERSION").read_text().strip()
 VERIFIER = ROOT / "verifier"
 NOTICES = ("LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md")
+# The only site files the app loads from outside docs/app.
+APP_ASSETS = (
+    "grain.svg",
+    "ibm-plex-mono-LICENSE.txt",
+    "ibm-plex-mono.woff2",
+    "mark.svg",
+    "michroma-LICENSE.txt",
+    "michroma.woff2",
+    "room.png",
+)
 EXAMPLES = {
     "electrical": ROOT / "examples/electrical_room/electrical_room.project.json",
     "mechanical": ROOT / "spec/mechanical_room.project.json",
@@ -51,6 +62,45 @@ def archive(destination: Path, entries: dict[str, bytes], executable: str | None
             info.size = len(data)
             info.mode = 0o755 if name == executable else 0o644
             tar.addfile(info, io.BytesIO(data))
+
+
+def browser_files() -> dict[str, bytes]:
+    """The static app, ready to serve from a local folder without npm."""
+    app = ROOT / "docs/app"
+    prefix = f"coordproof-{VERSION}-browser"
+    files = {
+        f"{prefix}/website/app/{path.relative_to(app).as_posix()}": path.read_bytes()
+        for path in app.rglob("*")
+        if path.is_file() and not path.name.startswith(".")
+    }
+    for name in APP_ASSETS:
+        files[f"{prefix}/website/assets/{name}"] = (ROOT / "docs/assets" / name).read_bytes()
+    referenced = {
+        name.decode()
+        for path, data in files.items()
+        if path.endswith((".html", ".css", ".js")) and "/vendor/" not in path
+        for name in re.findall(rb"\.\./assets/([\w.-]+)", data)
+    }
+    if missing := referenced - set(APP_ASSETS):
+        raise ValueError(f"Browser app loads unpackaged assets {sorted(missing)}")
+    for name in NOTICES:
+        files[f"{prefix}/{name}"] = (ROOT / name).read_bytes()
+    readme = (ROOT / "release/browser.md").read_text(encoding="utf-8")
+    files[f"{prefix}/README.md"] = readme.replace("@VERSION@", VERSION).encode()
+    return files
+
+
+def pack_browser(output: Path) -> None:
+    """Write a zip that opens without extra tools on Windows, macOS and Linux."""
+    destination = output / f"coordproof-{VERSION}-browser.zip"
+    with zipfile.ZipFile(destination, "x") as package:
+        for name, data in sorted(browser_files().items()):
+            # A fixed time and mode keep the archive identical across builds.
+            info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+            info.create_system = 3
+            info.external_attr = 0o100644 << 16
+            info.compress_type = zipfile.ZIP_DEFLATED
+            package.writestr(info, data, compresslevel=9)
 
 
 def pack_python(stage: Path, output: Path) -> None:
@@ -98,6 +148,7 @@ def pack_python(stage: Path, output: Path) -> None:
         files = {f"{directory.name}/{p.name}": p.read_bytes() for p in directory.iterdir()}
         archive(output / f"{directory.name}.tar.gz", files)
     pack_review(cli, stage, output)
+    pack_browser(output)
 
 
 def pack_review(cli: Path, stage: Path, output: Path) -> None:

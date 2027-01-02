@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import json
+import re
 import tarfile
 import tomllib
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -10,6 +12,7 @@ from jsonschema import Draft202012Validator
 
 import coordproof
 from coordproof import _source_tree_version
+from release import package
 from release.package import archive
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -48,6 +51,49 @@ def test_release_archive_is_stable_and_keeps_execute_permissions(tmp_path: Path)
 def test_release_archive_rejects_unsafe_paths(tmp_path: Path, name: str) -> None:
     with pytest.raises(ValueError, match="Unexpected release member"):
         archive(tmp_path / "example.tar.gz", {name: b"example"})
+
+
+def test_browser_archive_is_stable_and_contains_everything_the_app_loads(tmp_path: Path) -> None:
+    version = (ROOT / "VERSION").read_text().strip()
+    prefix = f"coordproof-{version}-browser"
+    built = []
+    for name in ("first", "second"):
+        directory = tmp_path / name
+        directory.mkdir()
+        package.pack_browser(directory)
+        built.append(directory / f"{prefix}.zip")
+    assert built[0].read_bytes() == built[1].read_bytes()
+    with zipfile.ZipFile(built[0]) as bundle:
+        names = set(bundle.namelist())
+        app = f"{prefix}/website/app"
+        for page in ("index.html", "bcf.html"):
+            text = bundle.read(f"{app}/{page}").decode()
+            local = [
+                link
+                for link in re.findall(r'(?:href|src)="([^"#?]+)', text)
+                if not link.startswith("http") and not link.endswith("/")
+            ]
+            assert local
+            for link in local:
+                parent = f"{prefix}/website" if link.startswith("../") else app
+                assert f"{parent}/{link.removeprefix('../')}" in names
+        for module in (name for name in names if name.endswith(".js") and "/vendor/" not in name):
+            for target in re.findall(r"from '\./([^']+)'", bundle.read(module).decode()):
+                assert f"{app}/{target}" in names, (module, target)
+        readme = bundle.read(f"{prefix}/README.md").decode()
+        assert f"/blob/v{version}/web/README.md" in readme
+        assert "@VERSION@" not in readme
+        for notice in package.NOTICES:
+            assert bundle.read(f"{prefix}/{notice}") == (ROOT / notice).read_bytes()
+    with pytest.raises(FileExistsError):
+        package.pack_browser(tmp_path / "first")
+
+
+def test_browser_archive_rejects_an_asset_the_package_leaves_out(monkeypatch) -> None:
+    kept = tuple(name for name in package.APP_ASSETS if name != "room.png")
+    monkeypatch.setattr(package, "APP_ASSETS", kept)
+    with pytest.raises(ValueError, match="room.png"):
+        package.browser_files()
 
 
 def test_observed_formats_schema_rejects_duplicates() -> None:
