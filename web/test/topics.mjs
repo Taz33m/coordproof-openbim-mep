@@ -31,6 +31,33 @@ test('issue membership is independent of workflow, with no title-based matches',
   assert.throws(() => compareTopics(snapshot([null, 'Active']), snapshot(['Active'])), /No shared/);
   assert.throws(() => compareTopics(a, { ...b, source: { projectId: 'elsewhere' } }), /project IDs differ/);
 });
+test('one instant written two ways is not a change, and a real or unknown shift is', () => {
+  const compare = (from, to, key = 'comments') => {
+    const a = snapshot(['Open']),
+      b = snapshot(['Open']);
+    for (const [side, date] of [
+      [a, from],
+      [b, to],
+    ])
+      side.topics.get(guid(0))[key] = key === 'due' ? date : [{ guid: guid(9), text: 'Move', date }];
+    const [row] = compareTopics(a, b).rows;
+    return [row.kind, key === 'due' ? row.after.due : row.after.comments[0].date];
+  };
+  // Spellings in the benchmark archives, and an offset without a colon.
+  for (const same of [
+    '2015-04-16T08:12:30Z',
+    '2015-04-16T10:12:30+02:00',
+    '2015-04-16T08:12:30.1234567Z',
+    '2015-04-16T03:12:30-0500',
+  ])
+    assert.deepEqual(compare('2015-04-16T08:12:30.000Z', same), ['Unchanged', same]);
+  assert.equal(compare('2015-04-16T08:12:30Z', '2015-04-16T08:12:30+02:00')[0], 'Changed');
+  assert.equal(compare('2015-04-16T08:12:30Z', '2015-04-16T08:12:31Z')[0], 'Changed');
+  // Without a zone the two could be hours apart.
+  assert.equal(compare('2015-04-16T08:12:30Z', '2015-04-16T08:12:30')[0], 'Changed');
+  assert.equal(compare('2027-02-01T00:00:00Z', '2027-02-01T01:00:00+01:00', 'due')[0], 'Unchanged');
+  assert.equal(compare('2027-02-01', '2027-02-02', 'due')[0], 'Changed');
+});
 test('spreadsheet output quotes untrusted fields and keeps missing topics distinct', () => {
   const a = snapshot(['Open', 'Open']),
     b = snapshot(['Open']);

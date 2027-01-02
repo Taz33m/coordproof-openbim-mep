@@ -63,7 +63,8 @@ zero shared GUIDs stop comparison. No automatic matches by title or location.
 
 The comparison checks title, status, type, assignee, priority, due date,
 stage, description, labels and comments. Comment identity, text, author,
-date and legacy status fields are compared. Label and comment ordering,
+date and legacy status fields are compared. Dates with a zone match when they
+name the same second. Label and comment ordering,
 topic timestamps, attachments, cameras and geometry are ignored. This path
 runs independently of [BCF 3.0 exchange with IFC models](#share-issues).
 It reads UTF-8 XML locally and skips attachment payloads. Per export the
