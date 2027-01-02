@@ -7,7 +7,7 @@
 cadquery==2.5.2
 cadquery-ocp==7.7.2
 defusedxml==0.7.1
-ifcopenshell==0.8.5
+ifcopenshell==0.9.0.post1
 ezdxf==1.4.5
 reportlab==5.2.0
 # requirements.txt selects the checksum-pinned source for this development build.
