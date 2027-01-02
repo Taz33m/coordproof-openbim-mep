@@ -2,38 +2,96 @@ import { unzipSync } from './vendor/archive.js';
 import { maxTopics, maxBytes, maxXmlBytes, maxEntries, resources, collectResources } from './bcf.js';
 
 const guid = /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i;
-export function unpack(bytes, { include, entries = maxEntries } = {}) {
-  const names = new Set();
-  let size = 0;
-  return unzipSync(bytes, {
-    filter(entry) {
-      const { name, originalSize } = entry;
-      if (
-        names.size >= entries ||
-        name.length > 300 ||
-        !name ||
-        name.includes('//') ||
-        names.has(name.toLowerCase()) ||
-        /(^|\/)\.\.?(\/|$)|^\/|[\\:\0]/.test(name)
-      )
-        throw Error('Unsafe or duplicate BCF entry.');
-      names.add(name.toLowerCase());
-      if (name.endsWith('/') || Object.hasOwn(Object.prototype, name)) return false;
-      if (include && !include(name)) return false;
-      // The file itself has already passed the compressed size check.
-      const length = entry.compression === 0 ? entry.size : originalSize;
-      size += length;
-      if (!Number.isSafeInteger(length) || size > maxBytes)
-        throw Error('BCF contents exceed the 16 MiB import limit.');
-      return true;
-    },
-  });
+const damaged = () => Error('The BCF archive is damaged. Export or download it again.');
+
+// The unzip library skips checksums, so corruption could change a status or a
+// comment without an error. Compare each entry with its stored CRC-32.
+const crcTable = Uint32Array.from({ length: 256 }, (_, n) => {
+  for (let k = 0; k < 8; k++) n = n & 1 ? (n >>> 1) ^ 0xedb88320 : n >>> 1;
+  return n;
+});
+function crc32(bytes) {
+  let crc = ~0;
+  for (const byte of bytes) crc = crcTable[(crc ^ byte) & 255] ^ (crc >>> 8);
+  return ~crc >>> 0;
+}
+// Stored sums in directory order. Large ZIP64 directories have none here.
+function checksums(bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let end = bytes.length - 22;
+  while (end >= 0 && view.getUint32(end, true) !== 0x06054b50) end--;
+  if (end < 0) throw damaged();
+  const sums = [],
+    count = view.getUint16(end + 10, true);
+  let offset = view.getUint32(end + 16, true);
+  if (count === 0xffff || offset === 0xffffffff) return sums;
+  for (let i = 0; i < count; i++) {
+    if (offset + 46 > end || view.getUint32(offset, true) !== 0x02014b50) throw damaged();
+    sums.push(view.getUint32(offset + 16, true));
+    const extra = [28, 30, 32].reduce((sum, field) => sum + view.getUint16(offset + field, true), 46);
+    offset += extra;
+  }
+  return sums;
+}
+
+export function unpack(bytes, { include, entries = maxEntries, listed = [] } = {}) {
+  const names = new Set(),
+    sums = checksums(bytes),
+    expected = new Map();
+  let size = 0,
+    index = 0,
+    refused,
+    files;
+  const refuse = (message) => (refused = Error(message));
+  try {
+    files = unzipSync(bytes, {
+      filter(entry) {
+        const { name, originalSize } = entry,
+          sum = sums[index++];
+        if (
+          names.size >= entries ||
+          name.length > 300 ||
+          !name ||
+          name.includes('//') ||
+          names.has(name.toLowerCase()) ||
+          /(^|\/)\.\.?(\/|$)|^\/|[\\:\0]/.test(name)
+        )
+          throw refuse('Unsafe or duplicate BCF entry.');
+        names.add(name.toLowerCase());
+        listed.push(name);
+        if (name.endsWith('/') || Object.hasOwn(Object.prototype, name)) return false;
+        if (include && !include(name)) return false;
+        // The file itself has already passed the compressed size check.
+        const length = entry.compression === 0 ? entry.size : originalSize;
+        size += length;
+        if (!Number.isSafeInteger(length) || size > maxBytes)
+          throw refuse('BCF contents exceed the 16 MiB import limit.');
+        expected.set(name, sum);
+        return true;
+      },
+    });
+  } catch {
+    throw refused ?? damaged();
+  }
+  for (const [name, sum] of expected) if (sum !== undefined && crc32(files[name]) !== sum) throw damaged();
+  return files;
+}
+
+// XML files without a byte order mark are UTF-8. Some tools write UTF-16.
+function decode(bytes) {
+  const mark = (bytes[0] << 8) | bytes[1];
+  const encoding = mark === 0xfffe ? 'utf-16le' : mark === 0xfeff ? 'utf-16be' : 'utf-8';
+  try {
+    return new TextDecoder(encoding, { fatal: true }).decode(bytes);
+  } catch {
+    throw Error('BCF XML is not valid UTF-8 or UTF-16 text.');
+  }
 }
 
 export function parse(bytes, tag) {
   if (!bytes) throw Error('Missing BCF ' + tag + '.');
   if (bytes.length > maxXmlBytes) throw Error('BCF XML exceeds 1 MiB.');
-  const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  const text = decode(bytes);
   if (/<!DOCTYPE|<!ENTITY|\0/i.test(text)) throw Error('Unsupported XML in BCF.');
   const doc = new DOMParser().parseFromString(text, 'application/xml');
   if (doc.querySelector('parsererror') || doc.documentElement.localName !== tag)

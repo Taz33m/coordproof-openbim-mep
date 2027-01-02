@@ -78,6 +78,21 @@ function archive(entries, version = '2.1') {
 const markup = (n, body = '', status = 'Open') =>
   `<Markup><Topic Guid="${guid(n)}" TopicStatus="${status}"><Title>Duct</Title>${body}</Topic></Markup>`;
 const entry = (n, body) => ({ [guid(n) + '/markup.bcf']: body });
+// Change one byte of a file body and leave the directory as it was.
+function corrupt(zip, text) {
+  const stored = text
+    ? Buffer.from(
+        zipSync(
+          { 'bcf.version': strToU8('<Version VersionId="2.1"/>'), ...bytesOf(entry(0, markup(0))) },
+          { level: 0 },
+        ),
+      )
+    : Buffer.from(zip);
+  const at = text ? stored.indexOf(text) : stored.indexOf('markup.bcf') + 'markup.bcf'.length + 40;
+  stored[at] ^= 1;
+  return stored;
+}
+const bytesOf = (files) => Object.fromEntries(Object.entries(files).map(([k, v]) => [k, strToU8(v)]));
 test('offline BCF review across versions, metadata changes, filtered CSV, full JSON and invalid exports', async (t) => {
   const server = await serve();
   t.after(() => server.close());
@@ -167,12 +182,40 @@ test('offline BCF review across versions, metadata changes, filtered CSV, full J
     ],
     [archive(entry(3, markup(3))), /No shared/],
     [archive({ '../markup.bcf': markup(0) }), /Unsafe/],
+    // A deflated or stored entry that no longer matches its checksum.
+    [corrupt(archive(entry(0, markup(0)))), /archive is damaged/],
+    [corrupt(archive(entry(0, markup(0))), 'Duct'), /archive is damaged/],
+    [archive(entry(0, markup(0))).subarray(0, 300), /archive is damaged/],
+    [Buffer.from('not a zip'), /archive is damaged/],
+    [archive({ ...entry(0, markup(0)), [guid(1) + '/viewpoint.bcfv']: 'x' }), /no markup.bcf.*000000000001/],
+    [
+      Buffer.from(
+        zipSync({
+          'bcf.version': strToU8('<Version VersionId="2.1"/>'),
+          [guid(0) + '/markup.bcf']: new Uint8Array([60, 77, 255, 62]),
+        }),
+      ),
+      /not valid UTF-8 or UTF-16/,
+    ],
   ]) {
     await choose('current', invalid);
     await page.click('#run');
     await page.waitForSelector('#run:enabled');
     assert.match(await page.textContent('#notice'), expected);
     assert.ok(await page.isHidden('#results'));
+  }
+  // XML allows UTF-16 with a byte order mark. Some Windows tools write it.
+  for (const swap of [false, true]) {
+    const utf16 = Buffer.from('\uFEFF' + markup(0, '<AssignedTo>Zo\u00eb</AssignedTo>'), 'utf16le');
+    if (swap) utf16.swap16();
+    const files = { ...bytesOf({ 'bcf.version': '<Version VersionId="2.1"/>' }) };
+    await choose('current', Buffer.from(zipSync({ ...files, [guid(0) + '/markup.bcf']: utf16 })));
+    await page.click('#run');
+    await page.waitForSelector('#results:visible');
+    const report = JSON.parse(await download('json'));
+    assert.equal(report.rows.find((r) => r.guid === guid(0)).after.assigned, 'Zo\u00eb');
+    await page.click('#reset');
+    await choose('baseline', base);
   }
   const legacy = (text) =>
     `<Markup><Topic Guid="${guid(0)}"><Title/></Topic><Comment Guid="${guid(9)}"><Status>Closed</Status><Comment>${text}</Comment><Topic Guid="${guid(0)}"/></Comment></Markup>`;
