@@ -1,6 +1,80 @@
 # Limitations
 
-This project is a technical CAD/BIM asset pipeline, not a stamped engineering design.
+CoordProof supports coordination review. It does not replace engineering
+judgement, a stamped design or a field test.
+
+- [Browser clash review](#browser-clash-review)
+- [BCF comparison](#bcf-comparison)
+- [Building envelope review](#building-envelope-review)
+- [Heat flow, EnergyPlus and field readings](#heat-flow-energyplus-and-field-readings)
+- [Command line and reference package](#command-line-and-reference-package)
+
+**No independent coordinator has completed a trial.** The benchmarks use
+public models. They show that results repeat and agree with other geometry
+engines on those files. They cannot show how much time a team saves or how
+many actionable clashes it would miss. The [field test](roadmap.md#next-field-test)
+addresses that question.
+
+## Browser clash review
+
+- The browser uses its own mesh engine. Results can differ from the
+  IfcOpenShell CLI on coplanar contacts, open shells and thin parts.
+- Depths marked **≈** are estimates of the distance needed to separate two
+  parts. The [independent check](../benchmarks/README.md#independent-depth-check)
+  covers 2,087 Sixty5 pairs, not every pair the app can report.
+- Matching relies on stable project and element GlobalIds. The app rejects
+  exports with no elements in common. It cannot detect a reused ID or a
+  misaligned model.
+- A file with missing or damaged geometry produces a **partial** comparison.
+  Affected pairs stay **Unverified** and approvals are disabled.
+- Approvals and saved rules live in one browser profile. They are not shared
+  between reviewers, and local approvals do not satisfy the CI gate.
+- File, element, geometry and time [budgets](../web/README.md#review-limits)
+  apply. They limit ordinary use and do not sandbox a hostile file.
+- The real successive revisions tested so far are architectural working
+  files with incomplete geometry. No successive MEP issue set has been tested.
+
+## BCF comparison
+
+- Topics match by GUID only. In the
+  [Schependomlaan exports](../benchmarks/README.md#bcf-revision-comparison),
+  four of ten revision pairs shared no IDs and could not be compared.
+- **Absent** means a topic is missing from the later export. A filter, a
+  tolerance change or a new ID can all cause that. It is never a closure.
+- A changed topic status does not establish that the model was fixed.
+
+## Building envelope review
+
+- Exterior hosts need an explicit `IsExternal` property. Without it the
+  contacts stay **Unverified**.
+- A crossing is a mesh contact at both estimated faces of a panel. It does
+  not confirm a route, a sleeve, a seal or a fire rating.
+- Insulation gaps and bridge candidates are geometric screens. The gap check
+  found both gaps introduced in a controlled edit. Its recall on real
+  defects is unknown.
+- Revision tracking has controlled tests and public revisions. None of those
+  public intervals contained a confirmed added or removed penetration.
+
+## Heat flow, EnergyPlus and field readings
+
+- The 2D and 3D studies are steady-state. The 3D study models one centred
+  rectangular inclusion in a 1 × 1 m panel. Round pipes, voids, clusters
+  of fixings and irregular junctions need a separate detail model.
+- Most public IFC files contain no conductivities. The benchmark walls use
+  assumed values, so they test the solver and not those buildings.
+- The EnergyPlus export is a test cell with one exposed wall, or a copy of
+  an existing model with one wall construction replaced. Neither creates
+  thermal zones from IFC or predicts a building's energy use. EnergyPlus
+  runs separately on your computer.
+- Blower-door and heat-flux checks repeat the arithmetic and screen for
+  missing or unstable readings. Calibration, sensor placement, test setup
+  and certification remain with the tester.
+- None of the benchmark IFC models has matching field measurements.
+
+## Command line and reference package
+
+The reference package is a technical CAD/BIM asset pipeline, not a stamped
+engineering design.
 
 The mechanical room layout is illustrative and is not intended for construction.
 
@@ -77,7 +151,9 @@ files, performs only A-versus-B checks, assumes a shared coordinate frame,
 rejects ambiguous shared selected GlobalIds, and filters by IFC class rather
 than a selector-query language. It does not support intra-model checks,
 federation alignment transforms, multi-model rulesets, snapshots, or an
-interactive assignment/approval workflow. Resource counts are bounded, but the
+interactive assignment/approval workflow. The [browser app](#browser-clash-review)
+covers one-model checks, up to four disciplines and local approvals with a
+separate engine. Resource counts are bounded, but the
 triangle gate is checked only after each selected element has been tessellated,
 so these limits are not a peak-memory or hostile-input sandbox. The pilot does
 not yet impose a wall-clock deadline. JSON output needs no optional package; BCF
