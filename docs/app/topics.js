@@ -81,7 +81,9 @@ function readTopic(bytes, version) {
 
 export async function readExport(file) {
   if (!file.size || file.size > limit) throw Error('Choose a non-empty BCF archive up to 128 MiB.');
+  const listed = [];
   const files = unpack(new Uint8Array(await file.arrayBuffer()), {
+    listed,
     entries: 20000,
     include: (name) => /(^|\/)(bcf\.version|project\.bcfp|markup\.bcf)$/i.test(name),
   });
@@ -97,6 +99,13 @@ export async function readExport(file) {
   // All other markups and the optional project record must agree with it.
   const prefix = markups[0].split('/').slice(0, -2);
   const root = versions[0]?.slice(0, -'bcf.version'.length) ?? (prefix.length ? prefix.join('/') + '/' : '');
+  // A topic folder without its markup would otherwise look absent.
+  const folders = new Set(markups.map((path) => lower(path.slice(0, -'markup.bcf'.length))));
+  const orphan = listed.find((path) => {
+    const [folder, child] = path.slice(root.length).split('/');
+    return path.startsWith(root) && child && uuid.test(folder) && !folders.has(lower(root + folder + '/'));
+  });
+  if (orphan) throw Error('A topic folder has no markup.bcf. Export the issues again. ' + orphan);
   const v3 = version === '3.0';
   const projectPaths = paths.filter((n) => /(^|\/)project\.bcfp$/i.test(n));
   let projectId = '';
