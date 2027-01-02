@@ -49,4 +49,5 @@ jobs:
             ${{ runner.temp }}/native/*.tar.gz
             ${{ runner.temp }}/python/*.tar.gz
             ${{ runner.temp }}/python/*.whl
+            ${{ runner.temp }}/python/*.zip
             ${{ runner.temp }}/python/*-requirements.txt

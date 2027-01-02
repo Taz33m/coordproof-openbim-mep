@@ -625,4 +625,6 @@ lockfile. Commit regenerated files when updating packages. Preserve the
 triangle rejection, containment, identity matching, actual IFC parsing,
 file drops, the sample's equality with the CLI pair sets, offline mode and
 export. Set `COORDPROOF_APP_URL` to a deployed app URL ending in `/` to test
-that deployment with the synthetic fixtures.
+that deployment with the synthetic fixtures. Set `COORDPROOF_SITE` to the
+`website` folder of an extracted release package to run every browser page
+from that copy.
