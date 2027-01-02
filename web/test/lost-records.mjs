@@ -42,11 +42,16 @@ test('finds the first number that two records share', () => {
   assert.equal(repeated('#1=A(#2);#2=A(#1,#1);#40000=A();#2 = B();#1=A();'), 2);
 });
 
-test('IDs too sparse to track request the slower check within a fixed memory limit', () => {
-  const records = (count, gap) =>
-    Array.from({ length: count }, (_, i) => '#' + (i * gap + 1) + '=IFCDIRECTION($);').join('');
-  assert.equal(dangling(records(30000, 40000)), true);
-  assert.equal(dangling(records(30000, 20000)), false);
+test('IDs too sparse to track are reported instead of passing unchecked', () => {
+  const sparse = (count, gap) => {
+    const scan = referenceScan();
+    for (let i = 0; i < count; i++) scan.push(Buffer.from('#' + (i * gap + 1) + '=IFCDIRECTION($);'));
+    // A repeat after the limit can no longer be found.
+    scan.push(Buffer.from('#1=IFCDIRECTION($);'));
+    return [scan.sparse(), scan.repeated()];
+  };
+  assert.deepEqual(sparse(30000, 40000), [true, 0]);
+  assert.deepEqual(sparse(30000, 20000), [false, 1]);
 });
 
 test('a file without its closing keyword was cut off', () => {

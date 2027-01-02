@@ -105,7 +105,7 @@ function fileSource(file, integrity) {
   }
   source.references = () => {
     while (scanned < file.size) source(scanned, windowBytes);
-    return { dangling: scan.dangling(), repeated: scan.repeated() };
+    return { sparse: scan.sparse(), dangling: scan.dangling(), repeated: scan.repeated() };
   };
   return source;
 }
@@ -220,6 +220,7 @@ function read(file, limits, filter, baseline, envelope) {
   const model = openModel(file, opened);
   integrity.damaged = opened.damaged;
   try {
+    if (opened.sparse) throw Error('The record numbers are too far apart to check. Export the model again.');
     // Parsers disagree about which of the two records counts.
     if (opened.repeated)
       throw Error('Record #' + opened.repeated + ' is defined twice. Export the model again.');

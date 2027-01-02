@@ -525,7 +525,9 @@ includes every pair.
    that the file does not contain. If there are any, or a read window contains
    NUL bytes, the worker checks each element's placement and representation
    before meshing. A file that ends early or lacks unit definitions is
-   refused, since the mesher would assume metres. **Partial comparison** identifies
+   refused, since the mesher would assume metres. So is a file that uses one
+   record number twice or spreads its numbers too thinly to check, over more
+   than 20,000 blocks of 32,768. **Partial comparison** identifies
    incomplete files. **All JSON** lists excluded elements with the first
    broken STEP reference or the reason. A usable counterpart remains visible. A missing ID
    in the damaged file cannot establish a new or resolved clash. This cannot
