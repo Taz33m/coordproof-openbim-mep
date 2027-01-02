@@ -103,9 +103,9 @@ function fileSource(file, integrity) {
     }
     return bytes.subarray(offset - start, end - start);
   }
-  source.dangling = () => {
+  source.references = () => {
     while (scanned < file.size) source(scanned, windowBytes);
-    return scan.dangling();
+    return { dangling: scan.dangling(), repeated: scan.repeated() };
   };
   return source;
 }
@@ -125,7 +125,7 @@ function openModel(file, integrity) {
     MEMORY_LIMIT: 512 * 1024 * 1024,
   });
   if (model < 0) throw Error('Cannot open this IFC. Use an uncompressed IFC STEP export.');
-  if (integrity) integrity.dangling = source.dangling();
+  if (integrity) Object.assign(integrity, source.references());
   return model;
 }
 
@@ -216,10 +216,13 @@ function* lostOpenings(model, missing) {
 
 function read(file, limits, filter, baseline, envelope) {
   const integrity = { damaged: false, excluded: [] };
-  const opened = { damaged: false, dangling: false };
+  const opened = { damaged: false };
   const model = openModel(file, opened);
   integrity.damaged = opened.damaged;
   try {
+    // Parsers disagree about which of the two records counts.
+    if (opened.repeated)
+      throw Error('Record #' + opened.repeated + ' is defined twice. Export the model again.');
     const projects = lineIds(model, IFCPROJECT);
     if (projects.length !== 1) throw Error('Each file needs one IfcProject.');
     const projectLine = api.GetLine(model, projects[0]);
