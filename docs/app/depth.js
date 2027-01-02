@@ -66,6 +66,10 @@ function supports([a, b, c], points, rounding) {
 function profile(part) {
   const { indices, positions } = part;
   const { point, rounding } = placed(part);
+  // Sampling reads these too. At 64 m a float32 corner can be 0.004 mm off,
+  // enough to close the gap between two faces that only touch.
+  const exact = new Float64Array(positions.length);
+  for (let i = 0; i < positions.length; i += 3) point(i / 3).toArray(exact, i);
   const points = [],
     vertices = new Map(),
     edges = new Map(),
@@ -75,7 +79,7 @@ function profile(part) {
   const welded = new Int32Array(positions.length / 3).fill(-1);
   function vertex(index) {
     if (welded[index] !== -1) return welded[index];
-    const p = point(index);
+    const p = new Vector3().fromArray(exact, index * 3);
     const key = p.toArray().join(',');
     if (!vertices.has(key)) vertices.set(key, points.push(p) - 1);
     return (welded[index] = vertices.get(key));
@@ -122,6 +126,8 @@ function profile(part) {
   }
   return {
     points,
+    exact,
+    range: [0, 1, 2].map((k) => project(points, new Vector3().setComponent(k, 1))),
     normals,
     directions,
     convex,
@@ -175,11 +181,10 @@ function convexDepth(a, b) {
 // Cast a whole grid of parallel rays together. Project each triangle once
 // and test only sample centres inside its footprint. Signed areas give
 // both the inside test and the barycentric height along the ray.
-function grid(part, k, xs, ys) {
+function grid(p, indices, k, xs, ys) {
   const u = (k + 1) % 3,
     v = (k + 2) % 3;
   const result = Array.from({ length: xs.length * ys.length }, () => []);
-  const { positions: p, indices } = part;
   let hits = 0;
   for (let i = 0; i < indices.length; i += 3) {
     const a = 3 * indices[i],
@@ -252,8 +257,8 @@ function sections(left, right, a, b, budget, resolution, sample, coalesce = fals
   let complete = a.orthogonal && b.orthogonal;
   const points = complete ? [...a.points, ...b.points] : [];
   const samples = [0, 1, 2].map((k) => {
-    const low = Math.max(left.box.min.getComponent(k), right.box.min.getComponent(k));
-    const high = Math.min(left.box.max.getComponent(k), right.box.max.getComponent(k));
+    const low = Math.max(a.range[k][0], b.range[k][0]);
+    const high = Math.min(a.range[k][1], b.range[k][1]);
     const cuts = [
       low,
       ...new Set(points.map((p) => p.getComponent(k)).filter((x) => x > low && x < high)),
@@ -281,8 +286,8 @@ function sections(left, right, a, b, budget, resolution, sample, coalesce = fals
       return null;
     }
     budget.rays += count;
-    const first = grid(left, k, samples[u], samples[v]),
-      second = grid(right, k, samples[u], samples[v]);
+    const first = grid(a.exact, left.indices, k, samples[u], samples[v]),
+      second = grid(b.exact, right.indices, k, samples[u], samples[v]);
     if (!first || !second) return null;
     const ranges = [];
     for (let point = 0; point < count; point++) {
@@ -306,12 +311,21 @@ function sections(left, right, a, b, budget, resolution, sample, coalesce = fals
 // refine inconclusive closed solids. Require two positive estimates within
 // 0.1 mm with a separate per-revision cap so retries cannot starve other pairs.
 function sectionDepth(left, right, a, b, budget, sample) {
+  // Flush faces can differ by a few micrometres after rounding. Sampling
+  // inside such a sliver measures how far a door must move to leave its frame,
+  // although nothing overlaps. Merge those cuts first. An overlap that is
+  // nowhere wider than two precision steps is a contact.
+  if (a.orthogonal && b.orthogonal) {
+    const merged = sections(left, right, a, b, budget, 7, sample, true);
+    if (merged > 0 || budget.rays > sampleLimit) return merged;
+    if (merged === 0 && sample.complete) {
+      const thin = sections(left, right, a, b, budget, 7, sample);
+      sample.complete = true;
+      return thin !== null && thin <= 2 * precision ? thin : 0;
+    }
+  }
   const initial = sections(left, right, a, b, budget, 7, sample);
   if (initial !== null || budget.rays > sampleLimit) return initial;
-  if (a.orthogonal && b.orthogonal) {
-    const check = sections(left, right, a, b, budget, 7, sample, true);
-    if (check !== null || budget.rays > sampleLimit) return check;
-  }
   const retries = (budget.retries ??= { rays: 0 });
   let previous = null;
   for (const resolution of [15, 31, 63, 127]) {
