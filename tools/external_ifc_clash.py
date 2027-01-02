@@ -14,6 +14,7 @@ import importlib.metadata
 import json
 import math
 import os
+import re
 import sys
 import tempfile
 import uuid
@@ -260,6 +261,75 @@ def _select_elements(
     return elements, by_guid
 
 
+_LOST_REFERENCE = re.compile(
+    r"Instance reference #(\d+) used by instance #(\d+) at attribute index (\d+) not found"
+)
+# The same positions in every supported IFC schema.
+_PLACEMENT, _REPRESENTATION, _RELATED_OPENING = 5, 6, 5
+LostReferences = dict[int, dict[int, int]]
+
+
+def _check_ending(path: Path, label: str) -> None:
+    """A STEP file closes with a fixed keyword, so one without it was cut off."""
+    with path.open("rb") as handle:
+        handle.seek(max(0, path.stat().st_size - 256))
+        tail = handle.read()
+    if not re.search(rb"END-ISO-10303-21\s*;[\s\x00]*\Z", tail):
+        raise ClashInputError(f"side {label} IFC ends early; copy or export it again")
+
+
+def _lost_references(log: str) -> LostReferences:
+    """Map instance and attribute index to the record that the file lacks."""
+    lost: LostReferences = {}
+    for target, user, index in _LOST_REFERENCE.findall(log):
+        lost.setdefault(int(user), {})[int(index)] = int(target)
+    return lost
+
+
+def _check_records(
+    model: ifcopenshell.file, elements: list[Any], lost: LostReferences, label: str
+) -> None:
+    """Refuse lost placement, geometry or units instead of measuring defaults.
+
+    IfcOpenShell reads a lost placement as the origin and a lost unit as metres.
+    Either one can hide every clash in an otherwise successful report.
+    """
+
+    def below(instance: Any) -> int | None:
+        if instance is None or not lost:
+            return None
+        broken = (lost[i.id()] for i in model.traverse(instance) if i.id() in lost)
+        return next((target for refs in broken for target in refs.values()), None)
+
+    def shape(product: Any) -> int | None:
+        own = lost.get(product.id(), {})
+        return (
+            own.get(_PLACEMENT)
+            or own.get(_REPRESENTATION)
+            or below(product.ObjectPlacement)
+            or below(product.Representation)
+        )
+
+    for project in model.by_type("IfcProject"):
+        units = project.UnitsInContext
+        kinds = {getattr(unit, "UnitType", None) for unit in units.Units or ()} if units else set()
+        if "LENGTHUNIT" not in kinds or below(units):
+            raise ClashInputError(
+                f"side {label} IFC lacks complete unit definitions; export the model again"
+            )
+    for element in elements if lost else ():
+        target = shape(element)
+        for relation in getattr(element, "HasOpenings", ()):
+            opening = relation.RelatedOpeningElement
+            target = target or lost.get(relation.id(), {}).get(_RELATED_OPENING)
+            target = target or (shape(opening) if opening else None)
+        if target:
+            raise ClashInputError(
+                f"side {label} {element.is_a()} {element.GlobalId} needs record #{target}, "
+                "which the file does not contain; export the model again or exclude its class"
+            )
+
+
 def _load_side(
     raw_path: str | Path,
     label: str,
@@ -267,13 +337,18 @@ def _load_side(
     limits: ClashLimits,
 ) -> _LoadedSide:
     path, size, digest = _preflight_path(Path(raw_path), label, limits)
+    _check_ending(path, label)
     try:
+        # Opening appends to one process-wide log. Reading it also clears it.
+        ifcopenshell.get_log()
         model = ifcopenshell.open(str(path))
+        lost = _lost_references(ifcopenshell.get_log())
     except Exception as exc:
         raise ClashInputError(f"side {label} is not a readable IFC STEP file") from exc
     if not isinstance(model, ifcopenshell.file):
         raise ClashInputError(f"side {label} did not load as an IFC model")
     elements, by_guid = _select_elements(model, classes, label, limits)
+    _check_records(model, elements, lost, label)
     project_ids = sorted(
         project.GlobalId
         for project in model.by_type("IfcProject")
