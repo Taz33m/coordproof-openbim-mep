@@ -1,6 +1,6 @@
 # Roadmap
 
-## Delivered through v1.1
+## Delivered through v1.2
 
 | Version | Result |
 | --- | --- |
@@ -10,8 +10,13 @@
 | 0.6 | [Batch verification](../benchmarks/README.md#batch-verification) with ordered results and bounded parallelism |
 | 1.0 | [Tested release packages and compatibility policy](release.md) for the portable workflow |
 | 1.1 | [Compare clash reports](../examples/revisions/README.md), filter an offline review and flag new pairs in CI |
+| 1.2 | [Browser app](../web/README.md) for IFC revisions, BCF exports and envelope review, [`coordproof review`](../README.md#check-a-browser-review-in-ci) for CI and an [agent skill](../skills/ifc-clash-review/SKILL.md) |
 
 ## Next field test
+
+The features above were built from public models and our own assumptions.
+No coordinator outside the project has completed a trial. New features wait
+for the results below. Fixes, tests and compatibility work continue.
 
 **Hypothesis.** An MEP coordinator preparing the weekly issue list loses time
 matching last week's clashes to this week's export. The expensive mistake is
@@ -19,6 +24,14 @@ missing a new conflict because the total stayed flat. The
 [cabinet example](../examples/revisions/README.md) and
 [controlled Sixty5 edit](../benchmarks/README.md#controlled-revision-check)
 show how that can happen. Neither tells us how often it happens on a job.
+
+**Start with BCF.** Ask three coordinators to
+[compare their last two issue exports](https://taz33m.github.io/coordproof-openbim-mep/app/bcf.html).
+It needs no models and takes one sitting. Record whether the topic GUIDs
+survived between exports, which changes they had missed, and whether they
+open it again the following week without a reminder.
+
+Then test the full IFC workflow with teams that want it.
 
 1. Ask a coordinator to walk through the last issue they reopened. Where did
    they spend time, what did they send to the trade, and how did the recipient
@@ -36,6 +49,14 @@ Pursue this workflow if it shortens that handoff without increasing misses
 or mistaken closures. If IDs change too often, test how to detect unreliable
 matches first. If the team already finds changes quickly, observe what
 delays assignment or confirmation before building more review features.
+
+## Decide whether envelope review stays
+
+[Envelope review](../web/README.md#building-envelope-review) was built before
+anyone asked for it. Ask an enclosure consultant to try it on one real project
+and name a decision it changed. Keep it in the main app if they would use it
+on the next project. Otherwise move it to a separate page so that the clash
+workflow stays simple. Hold further thermal and energy work until then.
 
 ## Changes since 0.2
 
@@ -112,7 +133,6 @@ clear validation error identifying the intended override contract.
 - Multi-platform external-tool adapters and containerized portable builds
 - AP242/IFC geometry and semantic round-trip inspection
 - SBOMs and artifact signatures
-- Browser-based review once the OpenCAD backend and topology contracts mature
 
 ## OpenCAD promotion criteria
 
