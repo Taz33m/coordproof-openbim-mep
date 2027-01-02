@@ -145,7 +145,11 @@ function transition(a, b) {
 // Tools write one instant with Z, an offset or extra decimals. Compare whole
 // seconds when both the time and zone are known. Keep any other text as is.
 function instant(value) {
-  if (!/T\d.*(?:Z|[+-]\d\d:?\d\d)$/i.test(value)) return value;
+  const parts = /^(\d{4})-(\d\d)-(\d\d)T\d.*(?:Z|[+-]\d\d:?\d\d)$/i.exec(value);
+  if (!parts) return value;
+  // Date.parse rolls 30 February into March. Keep an impossible day as text.
+  const [year, month, day] = parts.slice(1).map(Number);
+  if (new Date(Date.UTC(year, month - 1, day)).getUTCDate() !== day) return value;
   const time = Date.parse(value);
   return Number.isFinite(time) ? Math.floor(time / 1000) : value;
 }
