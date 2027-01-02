@@ -17,6 +17,11 @@ and uses semantic versioning for source and evidence-contract releases.
 - Measure the real overlap when a door is pushed into its wall. Beyond 64 m
   from the model origin the result could be the distance needed to leave the
   opening. This affected earlier versions too.
+- Recover when a local web server drops a connection during loading. The
+  page looked normal but no button worked. In a test of 30 openings from the
+  offline start page, the app never started in 8. It now reloads up to three
+  times and then explains the problem. The documented server command adds
+  `--protocol HTTP/1.1`, which avoided the dropped connections in that test.
 - Update the [Salon Studios comparison](benchmarks/README.md#successive-project-revisions).
   Per interval, 1 to 35 pairs that only touch have left the review list.
   New and resolved counts are unchanged.
