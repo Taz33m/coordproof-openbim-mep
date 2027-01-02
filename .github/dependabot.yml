@@ -6,12 +6,25 @@ updates:
       interval: monthly
     open-pull-requests-limit: 5
   - package-ecosystem: pip
-    directories:
-      - "/"
-      - "/release"
+    directory: "/"
     schedule:
       interval: monthly
     open-pull-requests-limit: 5
+    groups:
+      # CadQuery pins its OCP build. Neither package installs alone.
+      cadquery:
+        patterns: ["cadquery", "cadquery-ocp"]
+  - package-ecosystem: pip
+    directory: "/release"
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    ignore:
+      # These need Python 3.12. The release pins also support 3.11.
+      - dependency-name: numpy
+        versions: [">=2.5"]
+      - dependency-name: rpds-py
+        versions: [">=2026.12"]
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
