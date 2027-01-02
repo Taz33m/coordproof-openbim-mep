@@ -5,7 +5,14 @@ and uses semantic versioning for source and evidence-contract releases.
 
 ## [Unreleased]
 
+## [1.2.0] - 2027-01-01
+
 ### Added
+
+- Download the browser app as `coordproof-1.2.0-browser.zip` and run it
+  offline. The release build packs it and checks that no asset is missing.
+- Use the `ifc-clash-review` [agent skill](skills/ifc-clash-review/SKILL.md)
+  with Codex or Claude Code to compare successive clash reports.
 
 - Solve idealized 3D point bridges, export EnergyPlus test cells, import
   hourly results and apply equivalent wall resistance to existing epJSON.
@@ -74,6 +81,9 @@ and uses semantic versioning for source and evidence-contract releases.
 
 ### Changed
 
+- Rewrite the [limitations](docs/limitations.md) to cover the browser app,
+  BCF comparison, envelope review and thermal studies. The
+  [roadmap](docs/roadmap.md) now puts coordinator trials before new features.
 - Select IFC classes before meshing, read large files in windows and reuse
   unchanged geometry between revisions. See the [browser benchmarks](benchmarks/README.md#browser-comparison).
 - Compress the example IFCs and reduce the size of the launch film.
@@ -259,7 +269,8 @@ and uses semantic versioning for source and evidence-contract releases.
 - The development test range starts at pytest 9.0.3, which fixes
   CVE-2025-71176 temporary-directory handling on UNIX.
 
-[Unreleased]: https://github.com/Taz33m/coordproof-openbim-mep/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/Taz33m/coordproof-openbim-mep/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/Taz33m/coordproof-openbim-mep/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/Taz33m/coordproof-openbim-mep/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/Taz33m/coordproof-openbim-mep/compare/v0.6.0...v1.0.0
 [0.6.0]: https://github.com/Taz33m/coordproof-openbim-mep/compare/v0.5.0...v0.6.0
