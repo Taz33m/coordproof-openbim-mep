@@ -11,13 +11,13 @@ WebAssembly and WebGL 2.
    macOS or Linux
 
    ```sh
-   python3 -m http.server 8000 --bind 127.0.0.1 --directory website
+   python3 -m http.server 8000 --bind 127.0.0.1 --protocol HTTP/1.1 --directory website
    ```
 
    Windows
 
    ```bat
-   py -3 -m http.server 8000 --bind 127.0.0.1 --directory website
+   py -3 -m http.server 8000 --bind 127.0.0.1 --protocol HTTP/1.1 --directory website
    ```
 
 3. Open <http://127.0.0.1:8000/> and try the sample models. Expect one new,

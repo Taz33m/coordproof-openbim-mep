@@ -28,7 +28,7 @@ To check raw IFC geometry, use the [installed CLI](README.md#use-your-own-ifc-mo
 | Revision matching and review gate | `src/coordproof/revisions.py`, `src/coordproof/review.py` | `.venv/bin/python -m pytest tests/test_revision_comparison.py tests/test_review.py` |
 | ProjectSpec and reproducible evidence | `spec/`, `tools/project_spec.py`, `src/coordproof/evidence.py` | `make validate` and `make preflight` |
 
-Serve the site with `python3 -m http.server 8000 --bind 127.0.0.1 --directory docs`.
+Serve the site with `python3 -m http.server 8000 --bind 127.0.0.1 --protocol HTTP/1.1 --directory docs`.
 Open `http://127.0.0.1:8000/app/?sample` to exercise real IFC input.
 Rebuild browser dependencies with `npm run build` from `web/`. Avoid editing generated vendor files.
 

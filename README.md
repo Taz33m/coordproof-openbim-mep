@@ -118,12 +118,12 @@ element. CoordProof marked all 702 **Unverified** and reported zero resolutions.
 
 ## Self-host
 
-Serve the checked-in app on your computer. No package install, cloud account or API key is needed.
+Serve the checked-in app on your computer with Python 3.11 or later. No package install, cloud account or API key is needed.
 
 ```sh
 git clone https://github.com/Taz33m/coordproof-openbim-mep.git
 cd coordproof-openbim-mep
-python3 -m http.server 8000 --bind 127.0.0.1 --directory docs
+python3 -m http.server 8000 --bind 127.0.0.1 --protocol HTTP/1.1 --directory docs
 ```
 
 Open [127.0.0.1:8000/app/](http://127.0.0.1:8000/app/) in a browser with WebAssembly

@@ -241,7 +241,11 @@ function prepare() {
   const current = new Worker(new URL('./compute.js', import.meta.url), { type: 'module' });
   worker = current;
   current.onerror = () => {
-    if (worker === current) fail('The IFC engine stopped. Reload or try a smaller export.');
+    if (worker !== current) return;
+    // Before the first start nothing is open yet, so a reload loses no work.
+    if (!document.body.dataset.ready && !files.some(Boolean))
+      dispatchEvent(new Event('coordproof-start-failed'));
+    else fail('The IFC engine stopped. Reload or try a smaller export.');
   };
   current.onmessage = ({ data }) => {
     if (current !== worker) return;

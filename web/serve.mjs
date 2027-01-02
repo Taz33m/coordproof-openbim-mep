@@ -2,9 +2,9 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { resolve } from 'node:path';
 
-// Chrome can open more parallel module requests than Python's default
-// five-connection backlog. Drain access logs during long benchmark runs.
-// An undrained log stops the server after about 8 KB, in the middle of a run.
+// Python queues five connections by default. Chrome can open more at once and
+// the rest are dropped, so a page may never start. An unread access log also
+// stops the server after about 1,800 requests.
 // COORDPROOF_SITE serves an extracted release package instead of docs/.
 export async function serve(site = process.env.COORDPROOF_SITE) {
   const server = spawn(

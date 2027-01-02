@@ -38,7 +38,7 @@ release. Use it for confidential models or to keep one version through a
 project. It needs Python 3.11 or later to serve the files.
 
 ```sh
-python3 -m http.server 8000 --bind 127.0.0.1 --directory coordproof-1.2.1-browser/website
+python3 -m http.server 8000 --bind 127.0.0.1 --protocol HTTP/1.1 --directory coordproof-1.2.1-browser/website
 ```
 
 Open <http://127.0.0.1:8000/> and try the sample models. Expect one new, one
