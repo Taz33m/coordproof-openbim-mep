@@ -422,6 +422,18 @@ def test_model_removed_after_preflight_is_an_input_error(clashing_ifcs, monkeypa
         run_external_clash(a_path, b_path)
 
 
+def test_repeated_record_number_is_refused(clashing_ifcs) -> None:
+    a_path, b_path, *_ = clashing_ifcs
+    text = b_path.read_text(encoding="latin-1")
+    record = re.search(r"#(\d+)=IFCCARTESIANPOINT\(\(0\.25[^\n]*\n", text)
+    moved = f"#{record[1]}=IFCCARTESIANPOINT((9.,9.,9.));\n"
+    end = text.rindex("ENDSEC;")
+    for changed in (text.replace(record[0], moved + record[0]), text[:end] + moved + text[end:]):
+        b_path.write_text(changed, encoding="latin-1")
+        with pytest.raises(ClashInputError, match=f"defines record #{record[1]} twice"):
+            run_external_clash(a_path, b_path)
+
+
 def test_truncated_model_is_refused_even_at_a_record_boundary(clashing_ifcs) -> None:
     a_path, b_path, *_ = clashing_ifcs
     text = b_path.read_text(encoding="latin-1")

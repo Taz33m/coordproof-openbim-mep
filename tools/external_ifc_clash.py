@@ -267,6 +267,7 @@ _LOST_REFERENCE = re.compile(
 # The same positions in every supported IFC schema.
 _PLACEMENT, _REPRESENTATION, _RELATED_OPENING = 5, 6, 5
 LostReferences = dict[int, dict[int, int]]
+_REPEATED_RECORD = re.compile(r"Overwriting instance with name #(\d+)")
 
 
 def _check_ending(path: Path, label: str) -> None:
@@ -347,13 +348,18 @@ def _load_side(
         # Opening appends to one process-wide log. Reading it also clears it.
         ifcopenshell.get_log()
         model = ifcopenshell.open(str(path))
-        lost = _lost_references(ifcopenshell.get_log())
+        log = ifcopenshell.get_log()
     except Exception as exc:
         raise ClashInputError(f"side {label} is not a readable IFC STEP file") from exc
     if not isinstance(model, ifcopenshell.file):
         raise ClashInputError(f"side {label} did not load as an IFC model")
+    if repeated := _REPEATED_RECORD.search(log):
+        # IfcOpenShell keeps the first record and other parsers keep the last.
+        raise ClashInputError(
+            f"side {label} IFC defines record #{repeated[1]} twice; export the model again"
+        )
     elements, by_guid = _select_elements(model, classes, label, limits)
-    _check_records(model, elements, lost, label)
+    _check_records(model, elements, _lost_references(log), label)
     project_ids = sorted(
         project.GlobalId
         for project in model.by_type("IfcProject")

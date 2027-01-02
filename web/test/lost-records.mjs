@@ -32,6 +32,16 @@ test('finds references to records that do not exist, wherever the chunks split',
     for (const size of [1, 2, 3, 7, text.length]) assert.equal(dangling(text, size), expected, text + size);
 });
 
+test('finds the first number that two records share', () => {
+  const repeated = (text) => {
+    const scan = referenceScan();
+    scan.push(Buffer.from(text));
+    return scan.repeated();
+  };
+  assert.equal(repeated("#1=A(#2);#2=A('#1=');/* #1=A(); */"), 0);
+  assert.equal(repeated('#1=A(#2);#2=A(#1,#1);#40000=A();#2 = B();#1=A();'), 2);
+});
+
 test('IDs too sparse to track request the slower check within a fixed memory limit', () => {
   const records = (count, gap) =>
     Array.from({ length: count }, (_, i) => '#' + (i * gap + 1) + '=IFCDIRECTION($);').join('');
@@ -128,6 +138,16 @@ ENDSEC;\nEND-ISO`,
     return [report.partial, report.models[0].excluded.map((e) => e.id)];
   };
   for (const lost of [900001, 900003, 900004]) assert.deepEqual(await hostExcluded(lost), [true, [wall[1]]]);
+
+  // web-ifc keeps the last of two records and IfcOpenShell keeps the first.
+  const moved = `#${placement(cabinet)}=IFCLOCALPLACEMENT($,$);\n`;
+  for (const repeated of [
+    current.replace('\nENDSEC;\nEND-ISO', '\n' + moved + 'ENDSEC;\nEND-ISO'),
+    current.replace('\nDATA;\n', '\nDATA;\n' + moved),
+  ]) {
+    assert.notEqual(repeated, current);
+    assert.match((await compare(repeated)).notice, new RegExp(`#${placement(cabinet)} is defined twice`));
+  }
 
   // Without the millimetre record every clash used to look resolved.
   assert.match((await compare(without(1))).notice, /unit definitions are missing/);
