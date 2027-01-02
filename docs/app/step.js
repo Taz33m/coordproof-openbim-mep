@@ -95,9 +95,9 @@ export function referenceScan() {
       }
     },
     repeated: () => repeated,
-    // IDs too sparse to track cannot be cleared, so ask for the slower check.
+    // Past the page limit neither check is complete, so refuse the file.
+    sparse: () => overflow,
     dangling() {
-      if (overflow) return true;
       for (const [key, page] of used.pages) {
         const known = defined.pages.get(key);
         if (page.some((bits, i) => bits & ~(known?.[i] ?? 0))) return true;
