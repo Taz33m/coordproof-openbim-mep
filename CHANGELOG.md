@@ -5,6 +5,17 @@ and uses semantic versioning for source and evidence-contract releases.
 
 ## [Unreleased]
 
+### Fixed
+
+- Refuse an IFC file that defines a record number twice, in the browser and
+  the CLI. The two engines picked different records, which could hide a clash
+  or show it as resolved.
+- Keep every pair on a wall unverified in envelope review when the record of
+  its opening is lost.
+- Check each BCF entry against its stored checksum, name a topic folder that
+  has no markup and read UTF-16 markup. Damaged archives now get one clear
+  message.
+
 ## [1.2.0] - 2027-01-01
 
 ### Added
