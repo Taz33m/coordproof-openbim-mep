@@ -102,8 +102,10 @@ export async function readExport(file) {
   // A topic folder without its markup would otherwise look absent.
   const folders = new Set(markups.map((path) => lower(path.slice(0, -'markup.bcf'.length))));
   const orphan = listed.find((path) => {
-    const [folder, child] = path.slice(root.length).split('/');
-    return path.startsWith(root) && child && uuid.test(folder) && !folders.has(lower(root + folder + '/'));
+    const [folder, ...inside] = path.slice(root.length).split('/');
+    // An empty folder is listed as "<guid>/".
+    if (!path.startsWith(root) || !inside.length || !uuid.test(folder)) return false;
+    return !folders.has(lower(root + folder + '/'));
   });
   if (orphan) throw Error('A topic folder has no markup.bcf. Export the issues again. ' + orphan);
   const v3 = version === '3.0';

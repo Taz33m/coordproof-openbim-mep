@@ -12,9 +12,10 @@ and uses semantic versioning for source and evidence-contract releases.
   or show it as resolved.
 - Keep every pair on a wall unverified in envelope review when the record of
   its opening is lost.
-- Check each BCF entry against its stored checksum, name a topic folder that
-  has no markup and read UTF-16 markup. Damaged archives now get one clear
-  message.
+- Check every BCF file the app reads against its stored checksum, name a
+  topic folder that has no markup and read UTF-16 markup. Damaged archives
+  now get one clear message. BCF comparison skips viewpoints and attachments,
+  so it does not check those.
 
 ## [1.2.0] - 2027-01-01
 
