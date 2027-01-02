@@ -271,9 +271,12 @@ LostReferences = dict[int, dict[int, int]]
 
 def _check_ending(path: Path, label: str) -> None:
     """A STEP file closes with a fixed keyword, so one without it was cut off."""
-    with path.open("rb") as handle:
-        handle.seek(max(0, path.stat().st_size - 256))
-        tail = handle.read()
+    try:
+        with path.open("rb") as handle:
+            handle.seek(max(0, path.stat().st_size - 256))
+            tail = handle.read()
+    except OSError as exc:
+        raise ClashInputError(f"side {label} IFC cannot be read") from exc
     if not re.search(rb"END-ISO-10303-21\s*;[\s\x00]*\Z", tail):
         raise ClashInputError(f"side {label} IFC ends early; copy or export it again")
 
@@ -310,13 +313,15 @@ def _check_records(
             or below(product.Representation)
         )
 
-    for project in model.by_type("IfcProject"):
-        units = project.UnitsInContext
-        kinds = {getattr(unit, "UnitType", None) for unit in units.Units or ()} if units else set()
-        if "LENGTHUNIT" not in kinds or below(units):
-            raise ClashInputError(
-                f"side {label} IFC lacks complete unit definitions; export the model again"
-            )
+    projects = model.by_type("IfcProject")
+    if len(projects) != 1:
+        raise ClashInputError(f"side {label} IFC needs exactly one IfcProject, found {len(projects)}")
+    units = projects[0].UnitsInContext
+    kinds = {getattr(unit, "UnitType", None) for unit in units.Units or ()} if units else set()
+    if "LENGTHUNIT" not in kinds or below(units):
+        raise ClashInputError(
+            f"side {label} IFC lacks complete unit definitions; export the model again"
+        )
     for element in elements if lost else ():
         target = shape(element)
         for relation in getattr(element, "HasOpenings", ()):
