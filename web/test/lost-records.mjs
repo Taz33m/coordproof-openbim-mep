@@ -23,10 +23,19 @@ test('finds references to records that do not exist, wherever the chunks split',
     [whole.replace('$', "'Ref #99 and it''s #98'"), false],
     [whole.replace('$', "'',#99"), true],
     ['/* was #55 */' + whole + '/* #56 = old */', false],
+    ['#1/* first */ = IFCDIRECTION($);#2 /**/=IFCLIST(#1 /* again */,#1/**/);', false],
+    ['#1/* first */ = IFCDIRECTION($);#2 /**/=IFCLIST(#3 /* again */);', true],
     ['#4294967301=IFCDIRECTION($);#2=IFCLIST(#4294967301);', false],
     ['#2=IFCLIST(#4294967301);#5=IFCDIRECTION($);', true],
   ])
     for (const size of [1, 2, 3, 7, text.length]) assert.equal(dangling(text, size), expected, text + size);
+});
+
+test('IDs too sparse to track request the slower check within a fixed memory limit', () => {
+  const records = (count, gap) =>
+    Array.from({ length: count }, (_, i) => '#' + (i * gap + 1) + '=IFCDIRECTION($);').join('');
+  assert.equal(dangling(records(30000, 40000)), true);
+  assert.equal(dangling(records(30000, 20000)), false);
 });
 
 test('a file without its closing keyword was cut off', () => {
