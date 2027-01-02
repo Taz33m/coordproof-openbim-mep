@@ -23,8 +23,10 @@
       document.querySelector('#notice').textContent =
         'Part of the app did not load. Reload the page. For a local copy, start the server with --protocol HTTP/1.1.';
     };
-    if (document.readyState === 'loading') addEventListener('DOMContentLoaded', explain);
-    else explain();
+    // The app can start without its stylesheet and clears this line when it
+    // does, so wait for its scripts to finish.
+    if (document.readyState === 'complete') explain();
+    else addEventListener('load', explain);
   }
   // Load errors do not bubble, so listen on the way down. Images can fail safely.
   addEventListener(
@@ -36,4 +38,14 @@
   );
   // The geometry worker reports its own failed modules.
   addEventListener('coordproof-start-failed', recover);
+  // A good start ends the count. If a file failed on this page, keep counting,
+  // or a stylesheet that never loads would reload the page forever.
+  addEventListener('coordproof-started', () => {
+    if (handled) return;
+    try {
+      sessionStorage.removeItem(key);
+    } catch {
+      // Nothing was stored.
+    }
+  });
 })();

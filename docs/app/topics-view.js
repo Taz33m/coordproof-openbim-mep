@@ -266,3 +266,4 @@ function example(current) {
 }
 $('#example').onclick = () => run([example(false), example(true)], true);
 if (new URLSearchParams(location.search).has('sample')) $('#example').click();
+dispatchEvent(new Event('coordproof-started'));

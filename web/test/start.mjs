@@ -62,10 +62,31 @@ test('the app recovers from dropped files and explains a lasting failure', { tim
   await review.page.waitForSelector('#results:visible');
   assert.equal(review.server.pages.length, 2);
 
-  // A file that never arrives must not reload forever.
-  const broken = await open('', { 'viewer.js': Infinity });
-  await broken.page.waitForSelector('#notice:not(:empty)');
-  assert.match(await broken.page.innerText('#notice'), /did not load.*--protocol HTTP\/1\.1/);
-  await broken.page.waitForTimeout(1200);
-  assert.equal(broken.server.pages.length, 4);
+  // Each good start restores all three attempts for the same tab.
+  for (const [path, file, started] of [
+    ['', 'viewer.js', 'body[data-ready]'],
+    ['bcf.html?sample', 'topics.js', '#results:visible'],
+  ]) {
+    const drops = { [file]: 2 };
+    const { page, server } = await open(path, drops);
+    await page.waitForSelector(started);
+    drops[file] = 2;
+    await page.reload();
+    await page.waitForSelector(started);
+    assert.equal(server.pages.length, 6, file);
+  }
+
+  // A file that never arrives must not reload forever, even when the rest of
+  // the app starts without it.
+  for (const [path, file] of [
+    ['', 'viewer.js'],
+    ['', 'app.css'],
+    ['bcf.html', 'topics.css'],
+  ]) {
+    const { page, server } = await open(path, { [file]: Infinity });
+    await page.waitForSelector('#notice:not(:empty)');
+    assert.match(await page.innerText('#notice'), /did not load.*--protocol HTTP\/1\.1/);
+    await page.waitForTimeout(1200);
+    assert.equal(server.pages.length, 4, file);
+  }
 });
