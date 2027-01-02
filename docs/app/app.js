@@ -252,6 +252,7 @@ function prepare() {
     if (data.ready) {
       ready = true;
       document.body.dataset.ready = 'true';
+      dispatchEvent(new Event('coordproof-started'));
       if (request) send();
     }
     if (data.error) fail(data.error);
