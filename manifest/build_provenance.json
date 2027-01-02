@@ -389,8 +389,8 @@
       "sha256": "54664f223fa1557e606de01efd257deb824146fa3c9e2db731efc16160a5e372"
     },
     "tools/external_ifc_clash.py": {
-      "bytes": 37585,
-      "sha256": "9ad76736fd09f4add0103d31227987d7bafc1c01141f0fcdf2116d2877b8249a"
+      "bytes": 40715,
+      "sha256": "29ab57a71121d1e1543e10a421e956dd9cf51fa08ee80a5c8dace262db027e03"
     },
     "tools/freecad_artifact_normalization.py": {
       "bytes": 27463,
