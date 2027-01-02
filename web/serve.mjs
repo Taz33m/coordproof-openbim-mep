@@ -4,8 +4,9 @@ import { resolve } from 'node:path';
 
 // Chrome can open more parallel module requests than Python's default
 // five-connection backlog. Drain access logs during long benchmark runs.
+// An undrained log stops the server after about 8 KB, in the middle of a run.
 // COORDPROOF_SITE serves an extracted release package instead of docs/.
-export async function serve() {
+export async function serve(site = process.env.COORDPROOF_SITE) {
   const server = spawn(
     'python3',
     [
@@ -18,9 +19,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), SimpleHTTPRequestHandler) as server:
     server.serve_forever()`,
     ],
     {
-      cwd: process.env.COORDPROOF_SITE
-        ? resolve(process.env.COORDPROOF_SITE)
-        : new URL('../docs/', import.meta.url),
+      cwd: site ? resolve(site) : new URL('../docs/', import.meta.url),
     },
   );
   server.stderr.resume();

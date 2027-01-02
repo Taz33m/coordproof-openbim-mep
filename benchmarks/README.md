@@ -102,11 +102,11 @@ project snapshots. They do not represent five approved MEP deliveries.
 
 | Earlier → later commit | New | Resolved | Persistent | Unverified | Missing current element | Median |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1c4c5919 → 61bd4d6a | 3 | 0 | 673 | 313 | 0 | 1.326 s |
-| 61bd4d6a → 242213df | 6 | 4 | 669 | 317 | 3 | 1.340 s |
-| 242213df → 3ee9f833 | 86 | 0 | 196 | 794 | 731 | 0.865 s |
-| 3ee9f833 → b8945ba3 | 40 | 0 | 282 | 62 | 3 | 0.830 s |
-| b8945ba3 → e4db2ddc | 1 | 1 | 316 | 53 | 5 | 0.829 s |
+| 1c4c5919 → 61bd4d6a | 3 | 0 | 666 | 285 | 0 | 1.358 s |
+| 61bd4d6a → 242213df | 6 | 4 | 662 | 289 | 3 | 1.842 s |
+| 242213df → 3ee9f833 | 86 | 0 | 198 | 757 | 702 | 1.363 s |
+| 3ee9f833 → b8945ba3 | 40 | 0 | 282 | 52 | 3 | 0.874 s |
+| b8945ba3 → e4db2ddc | 1 | 1 | 318 | 50 | 5 | 0.858 s |
 
 Each comparison is **partial**. The first three files each have 47
 represented elements without usable meshes. The last three each have two.
@@ -128,9 +128,18 @@ Tiny differences in coplanar mesh coordinates had produced a spurious
 47.63 mm penetration there. This checks the sign of the change, without
 validating penetration depths or measuring recall.
 
+Version 1.2.1 lists 1 to 35 fewer active pairs per interval than the
+figures first published here. Those parts only touch, and the older depth
+estimate was wrong or missing. All 122 pair readings that crossed 0.1 mm
+were checked on the source solids. None overlaps by more than 0.03 mm.
+Open CASCADE gave inconsistent results for five window and wall pairs,
+because each window contains a zero-volume piece. Random points placed
+where their bounds meet found none inside both parts.
+
 Each row uses three fresh offline pages in Chrome 159 on macOS arm64,
 all supported classes within one model, and a 0.1 mm threshold. The timing
-starts at Compare and ends two frames after canvas creation. The
+starts at Compare and ends two frames after canvas creation. Other work
+was running on the machine, so treat these times as upper estimates. The
 [runner](../web/successive.mjs) checks input hashes, status counts,
 coverage and repeatable pair IDs and depths. Use the browser prerequisites
 below. Only the explicit download option fetches models from GitLab.
@@ -230,7 +239,7 @@ The PVC bend `3EyhfCtvL5SRkPYszrQ1is` against wall
 section sample returned 0.09 mm. Checking projected surfaces returned
 0.19 mm, consistent with 0.18873 mm from separately tessellated IFC
 geometry and an axial sweep. This adds one active electrical pair at
-0.1 mm. Grouping those 10,331 pairs produces 4,920 review groups,
+0.1 mm. Grouping those 10,331 pairs produces 4,918 review groups,
 including singletons. This measures list length, not review time. At 10 mm,
 129 formerly unmeasured electrical pairs now fall within tolerance.
 The structural file contains 251 wall axis polylines alongside the wall
