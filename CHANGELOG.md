@@ -105,11 +105,14 @@ and uses semantic versioning for source and evidence-contract releases.
 - Compare BCF comment and due times that state a zone as instants. The same
   time written with `Z`, an offset or extra decimals no longer counts as a
   change. Dates without a zone still compare as text.
-- Report lost IFC records instead of trusting the result. An element whose
-  placement or geometry refers to a missing record is excluded and its pairs
-  stay unverified. It used to move to the origin and show false new and
-  resolved clashes. A file that ends early or lacks unit definitions is
-  refused. A lost millimetre record used to make every clash look resolved.
+- Report lost IFC records instead of trusting the result. In the browser, an
+  element whose placement, geometry or opening refers to a missing record is
+  excluded and its pairs stay unverified. It used to move to the origin and
+  show false new and resolved clashes. `coordproof clash` stops with exit
+  code 2 and names the element and record.
+- Refuse IFC files that end early or lack unit definitions, in the browser
+  and the CLI. A lost millimetre record used to report zero clashes and pass
+  `--fail-on-clash`.
 
 ## [1.1.0] - 2026-12-28
 

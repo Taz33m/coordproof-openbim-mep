@@ -153,7 +153,9 @@ files, performs only A-versus-B checks, assumes a shared coordinate frame,
 rejects ambiguous shared selected GlobalIds, and filters by IFC class rather
 than a selector-query language. It does not support intra-model checks,
 federation alignment transforms, multi-model rulesets, snapshots, or an
-interactive assignment/approval workflow. The [browser app](#browser-clash-review)
+interactive assignment/approval workflow. It stops
+when a selected element, its opening or the units refer to a record that the
+file lacks. The [browser app](#browser-clash-review)
 covers one-model checks, up to four disciplines and local approvals with a
 separate engine. Resource counts are bounded, but the
 triangle gate is checked only after each selected element has been tessellated,
