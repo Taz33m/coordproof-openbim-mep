@@ -7,9 +7,11 @@
 From the repository root, serve the static folder over HTTP and open
 [localhost](http://127.0.0.1:8000/app/). The checkout includes the runtime
 and sample files. No npm install or internet connection is needed to use it.
+The command needs Python 3.11 or later. HTTP/1.1 lets the browser reuse its
+connections, because Python's server can drop some when many open at once.
 
 ```sh
-python3 -m http.server 8000 --bind 127.0.0.1 --directory docs
+python3 -m http.server 8000 --bind 127.0.0.1 --protocol HTTP/1.1 --directory docs
 ```
 
 Use a current desktop browser with JavaScript, WebAssembly and WebGL 2.
@@ -526,8 +528,9 @@ includes every pair.
    NUL bytes, the worker checks each element's placement and representation
    before meshing. A file that ends early or lacks unit definitions is
    refused, since the mesher would assume metres. So is a file that uses one
-   record number twice or spreads its numbers too thinly to check, over more
-   than 20,000 blocks of 32,768. **Partial comparison** identifies
+   record number twice. The check tracks up to 20,000 occupied blocks of
+   32,768 numbers each, counted separately for records and for references.
+   A file that needs more is refused too. **Partial comparison** identifies
    incomplete files. **All JSON** lists excluded elements with the first
    broken STEP reference or the reason. A usable counterpart remains visible. A missing ID
    in the damaged file cannot establish a new or resolved clash. This cannot

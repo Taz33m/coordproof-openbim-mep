@@ -319,6 +319,10 @@ function sectionDepth(left, right, a, b, budget, sample) {
     const merged = sections(left, right, a, b, budget, 7, sample, true);
     if (merged > 0 || budget.rays > sampleLimit) return merged;
     if (merged === 0 && sample.complete) {
+      // The merged result is already conclusive. This pass only looks for a
+      // thin overlap to show. It is often inconclusive, because rays inside a
+      // sliver graze edges. Returning null then sends flush doors to the
+      // surface estimate, which reports the way out of the opening.
       const thin = sections(left, right, a, b, budget, 7, sample);
       sample.complete = true;
       return thin !== null && thin <= 2 * precision ? thin : 0;

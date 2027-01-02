@@ -100,6 +100,8 @@ function zip64(zip) {
   const wide = Buffer.alloc(76);
   wide.writeUInt32LE(0x06064b50, 0);
   wide.writeBigUInt64LE(44n, 4);
+  wide.writeUInt16LE(45, 12);
+  wide.writeUInt16LE(45, 14);
   wide.writeBigUInt64LE(BigInt(count), 24);
   wide.writeBigUInt64LE(BigInt(count), 32);
   wide.writeBigUInt64LE(BigInt(zip.readUInt32LE(end + 12)), 40);
