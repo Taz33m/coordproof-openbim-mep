@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import shutil
 import uuid
 import zipfile
@@ -357,6 +358,98 @@ def test_grouped_report_staging_does_not_publish_json_when_bcf_fails(
 
     assert not output.exists()
     assert not bcf.exists()
+
+
+def _drop(path: Path, pattern: str) -> int:
+    """Remove the first record whose text matches and return its STEP ID."""
+    text = path.read_text(encoding="latin-1")
+    match = re.search(rf"#(\d+)={pattern}[^\n]*\n", text)
+    assert match, pattern
+    path.write_text(text.replace(match[0], ""), encoding="latin-1")
+    return int(match[1])
+
+
+@pytest.mark.parametrize(
+    "pattern",
+    [
+        "IFCLOCALPLACEMENT",
+        "IFCPRODUCTDEFINITIONSHAPE",
+        "IFCSHAPEREPRESENTATION",
+        "IFCRECTANGLEPROFILEDEF",
+        # The wall's own position, not the shared origin.
+        r"IFCCARTESIANPOINT\(\(0\.25",
+    ],
+)
+def test_lost_records_stop_the_check(clashing_ifcs, pattern: str) -> None:
+    a_path, b_path, _, b_ids = clashing_ifcs
+    record = _drop(b_path, pattern)
+    with pytest.raises(ClashInputError, match=rf"{re.escape(b_ids['B-Wall'])} needs record #{record}"):
+        run_external_clash(a_path, b_path)
+
+
+def test_lost_units_cannot_report_a_clear_model(clashing_ifcs, tmp_path: Path) -> None:
+    a_path, b_path, *_ = clashing_ifcs
+    report = tmp_path / "clashes.json"
+    arguments = [str(a_path), str(b_path), "--output", str(report), "--fail-on-clash"]
+    for pattern in ("IFCSIUNIT", "IFCUNITASSIGNMENT"):
+        original = b_path.read_bytes()
+        _drop(b_path, pattern)
+        with pytest.raises(ClashInputError, match="lacks complete unit definitions"):
+            run_external_clash(a_path, b_path)
+        assert main(arguments) == 2
+        assert not report.exists()
+        b_path.write_bytes(original)
+
+
+def test_truncated_model_is_refused_even_at_a_record_boundary(clashing_ifcs) -> None:
+    a_path, b_path, *_ = clashing_ifcs
+    text = b_path.read_text(encoding="latin-1")
+    b_path.write_text(text[: text.index("ENDSEC;", text.index("DATA;"))], encoding="latin-1")
+    with pytest.raises(ClashInputError, match="ends early"):
+        run_external_clash(a_path, b_path)
+
+
+def test_lost_opening_stops_the_check_and_lost_metadata_does_not(clashing_ifcs) -> None:
+    a_path, b_path, _, b_ids = clashing_ifcs
+    model = ifcopenshell.open(str(b_path))
+    wall = model.by_guid(b_ids["B-Wall"])
+    # Ten metres away, so the wall keeps its whole shape.
+    beside = model.create_entity(
+        "IfcAxis2Placement3D",
+        Location=model.create_entity("IfcCartesianPoint", Coordinates=[10.0, 0.0, 0.0]),
+    )
+    opening = model.create_entity(
+        "IfcOpeningElement",
+        GlobalId=_guid("opening"),
+        ObjectPlacement=model.create_entity("IfcLocalPlacement", RelativePlacement=beside),
+        Representation=wall.Representation,
+    )
+    model.create_entity(
+        "IfcRelVoidsElement",
+        GlobalId=_guid("voids"),
+        RelatingBuildingElement=wall,
+        RelatedOpeningElement=opening,
+    )
+    value = model.create_entity(
+        "IfcPropertySingleValue", Name="Mark", NominalValue=model.create_entity("IfcLabel", "B1")
+    )
+    properties = model.create_entity(
+        "IfcPropertySet", GlobalId=_guid("properties"), Name="Site", HasProperties=[value]
+    )
+    model.create_entity(
+        "IfcRelDefinesByProperties",
+        GlobalId=_guid("defines"),
+        RelatedObjects=[wall],
+        RelatingPropertyDefinition=properties,
+    )
+    model.write(str(b_path))
+    complete = b_path.read_bytes()
+    _drop(b_path, "IFCPROPERTYSINGLEVALUE")
+    assert run_external_clash(a_path, b_path)["summary"]["clash_count"] == 1
+    b_path.write_bytes(complete)
+    record = _drop(b_path, "IFCOPENINGELEMENT")
+    with pytest.raises(ClashInputError, match=f"needs record #{record}"):
+        run_external_clash(a_path, b_path)
 
 
 def test_published_ifcclash_wrapper_agrees_when_installed(
