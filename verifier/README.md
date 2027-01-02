@@ -4,7 +4,7 @@ Check a six-file evidence directory on macOS or Linux without Python, a CAD
 application or a network connection. In the extracted release directory run
 `./coordproof-verify /path/to/delivery`. A successful check prints the project
 ID and the manifest digest. See the
-[release guide](https://github.com/Taz33m/coordproof-openbim-mep/blob/v1.2.0/docs/release.md)
+[release guide](https://github.com/Taz33m/coordproof-openbim-mep/blob/v1.2.1/docs/release.md)
 for download checks and sample deliveries.
 
 ## Build from source

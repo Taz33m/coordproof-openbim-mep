@@ -5,8 +5,21 @@ and uses semantic versioning for source and evidence-contract releases.
 
 ## [Unreleased]
 
+## [1.2.1] - 2027-01-02
+
 ### Fixed
 
+- Stop reporting a false overlap, up to 146 mm in one public project, for
+  doors and windows that fit flush in a wall. Version 1.2.0 made this more
+  likely in some models. Depth sampling now uses exact positions and treats
+  an overlap that is nowhere wider than 0.01 mm as a contact. Among 8,000
+  generated flush doors, 9 gave a false depth in 1.2.0 and none do now.
+- Measure the real overlap when a door is pushed into its wall. Beyond 64 m
+  from the model origin the result could be the distance needed to leave the
+  opening. This affected earlier versions too.
+- Update the [Salon Studios comparison](benchmarks/README.md#successive-project-revisions).
+  Per interval, 1 to 35 pairs that only touch have left the review list.
+  New and resolved counts are unchanged.
 - Refuse an IFC file that defines a record number twice, in the browser and
   the CLI. The two engines picked different records, which could hide a clash
   or show it as resolved.
@@ -300,7 +313,8 @@ and uses semantic versioning for source and evidence-contract releases.
 - The development test range starts at pytest 9.0.3, which fixes
   CVE-2025-71176 temporary-directory handling on UNIX.
 
-[Unreleased]: https://github.com/Taz33m/coordproof-openbim-mep/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/Taz33m/coordproof-openbim-mep/compare/v1.2.1...HEAD
+[1.2.1]: https://github.com/Taz33m/coordproof-openbim-mep/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/Taz33m/coordproof-openbim-mep/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/Taz33m/coordproof-openbim-mep/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/Taz33m/coordproof-openbim-mep/compare/v0.6.0...v1.0.0
