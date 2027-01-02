@@ -401,6 +401,27 @@ def test_lost_units_cannot_report_a_clear_model(clashing_ifcs, tmp_path: Path) -
         b_path.write_bytes(original)
 
 
+def test_model_needs_one_project_to_state_its_units(clashing_ifcs) -> None:
+    a_path, b_path, *_ = clashing_ifcs
+    _drop(b_path, "IFCPROJECT")
+    with pytest.raises(ClashInputError, match="exactly one IfcProject, found 0"):
+        run_external_clash(a_path, b_path)
+
+
+def test_model_removed_after_preflight_is_an_input_error(clashing_ifcs, monkeypatch) -> None:
+    a_path, b_path, *_ = clashing_ifcs
+    digest = external_ifc_clash._sha256
+
+    def read_then_remove(path: Path) -> str:
+        value = digest(path)
+        path.unlink()
+        return value
+
+    monkeypatch.setattr(external_ifc_clash, "_sha256", read_then_remove)
+    with pytest.raises(ClashInputError, match="side A IFC cannot be read"):
+        run_external_clash(a_path, b_path)
+
+
 def test_truncated_model_is_refused_even_at_a_record_boundary(clashing_ifcs) -> None:
     a_path, b_path, *_ = clashing_ifcs
     text = b_path.read_text(encoding="latin-1")
