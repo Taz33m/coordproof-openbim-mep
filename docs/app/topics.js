@@ -142,6 +142,20 @@ function transition(a, b) {
   return '';
 }
 
+// Tools write one instant with Z, an offset or extra decimals. Compare whole
+// seconds when both the time and zone are known. Keep any other text as is.
+function instant(value) {
+  if (!/T\d.*(?:Z|[+-]\d\d:?\d\d)$/i.test(value)) return value;
+  const time = Date.parse(value);
+  return Number.isFinite(time) ? Math.floor(time / 1000) : value;
+}
+function comparable(topic, key) {
+  const value = topic[key];
+  if (key === 'due') return instant(value);
+  if (key === 'comments') return JSON.stringify(value.map((c) => ({ ...c, date: instant(c.date) })));
+  return Array.isArray(value) ? JSON.stringify(value) : value;
+}
+
 export function compareTopics(baseline, current) {
   const a = baseline.source,
     b = current.source;
@@ -156,12 +170,7 @@ export function compareTopics(baseline, current) {
     const changed = [];
     if (before && after) {
       shared++;
-      for (const key of fields) {
-        const same = Array.isArray(before[key])
-          ? JSON.stringify(before[key]) === JSON.stringify(after[key])
-          : before[key] === after[key];
-        if (!same) changed.push(key);
-      }
+      for (const key of fields) if (comparable(before, key) !== comparable(after, key)) changed.push(key);
     }
     const kind = !before ? 'New' : !after ? 'Absent' : changed.length ? 'Changed' : 'Unchanged';
     counts[kind]++;

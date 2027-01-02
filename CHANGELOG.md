@@ -95,6 +95,16 @@ and uses semantic versioning for source and evidence-contract releases.
   JSON whitespace and object key order changed. Pair IDs, evidence values,
   row order, schema and exit codes are unchanged.
 
+### Fixed
+
+- Measure rotated box-shaped parts exactly at any distance from the model
+  origin. Beyond about 30 m, rounding made the browser treat them as
+  irregular and sample the depth, which could read low or high. On four
+  real projects, 101 of 14,359 depths changed, by up to 12 mm. No clash was
+  added or removed.
+- Compare BCF comment and due dates as instants. The same time written with
+  `Z`, an offset or extra decimals no longer counts as a change.
+
 ## [1.1.0] - 2026-12-28
 
 ### Added
