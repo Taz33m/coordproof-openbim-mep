@@ -96,7 +96,11 @@ test('a door that exactly fills its opening has no depth at any position', () =>
     const pick = random(seed);
     for (let i = 0; i < 400; i++) {
       const measured = depth(pick, i, 0);
-      if (measured) assert.ok(measured.mm <= 0.01, `seed ${seed} door ${i}: ${JSON.stringify(measured)}`);
+      if (measured)
+        assert.ok(
+          measured.mm !== null && measured.mm <= 0.01,
+          `seed ${seed} door ${i}: ${JSON.stringify(measured)}`,
+        );
     }
   }
 });
@@ -106,6 +110,9 @@ test('a door pushed into its wall measures the push and not the way out of the o
   for (let i = 0; i < 600; i++) {
     const push = [0.05, 0.15, 0.5, 2, 8][i % 5];
     const measured = depth(pick, i, ((i % 2 ? 1 : -1) * push) / 1000);
-    assert.ok(measured && Math.abs(measured.mm - push) <= 0.01, `door ${i}: ${JSON.stringify(measured)}`);
+    assert.ok(
+      measured && measured.mm !== null && Math.abs(measured.mm - push) <= 0.01,
+      `door ${i}: ${JSON.stringify(measured)}`,
+    );
   }
 });

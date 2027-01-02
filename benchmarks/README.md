@@ -130,8 +130,11 @@ validating penetration depths or measuring recall.
 
 Version 1.2.1 lists 1 to 35 fewer active pairs per interval than the
 figures first published here. Those parts only touch, and the older depth
-estimate was wrong or missing. All 122 pair readings that crossed 0.1 mm
-were checked on the source solids. None overlaps by more than 0.03 mm.
+estimate was wrong or missing. A separate one-off check covered all 122
+pair readings that crossed 0.1 mm. Open CASCADE found a shared volume of
+measurable thickness in only one pair, 0.024 mm by twice its volume over
+its surface area. The committed solid checker tests for shared volume and
+does not measure thickness.
 Open CASCADE gave inconsistent results for five window and wall pairs,
 because each window contains a zero-volume piece. Random points placed
 where their bounds meet found none inside both parts.
@@ -139,7 +142,7 @@ where their bounds meet found none inside both parts.
 Each row uses three fresh offline pages in Chrome 159 on macOS arm64,
 all supported classes within one model, and a 0.1 mm threshold. The timing
 starts at Compare and ends two frames after canvas creation. Other work
-was running on the machine, so treat these times as upper estimates. The
+was running on the machine, so treat these times as noisy estimates. The
 [runner](../web/successive.mjs) checks input hashes, status counts,
 coverage and repeatable pair IDs and depths. Use the browser prerequisites
 below. Only the explicit download option fetches models from GitLab.
