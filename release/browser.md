@@ -20,9 +20,9 @@ WebAssembly and WebGL 2.
    py -3 -m http.server 8000 --bind 127.0.0.1 --directory website
    ```
 
-3. Open <http://127.0.0.1:8000/app/?sample> and expect one new, one resolved
-   and two persistent pairs. Then open <http://127.0.0.1:8000/app/> for your
-   own IFC files or <http://127.0.0.1:8000/app/bcf.html> for two BCF exports.
+3. Open <http://127.0.0.1:8000/> and try the sample models. Expect one new,
+   one resolved and two persistent pairs. Then compare your own IFC revisions
+   or two BCF exports.
 4. Stop the server with Ctrl+C.
 
 Keep project files outside the `website` folder. The browser profile stores

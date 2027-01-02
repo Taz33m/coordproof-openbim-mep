@@ -41,8 +41,8 @@ project. It needs Python 3.11 or later to serve the files.
 python3 -m http.server 8000 --bind 127.0.0.1 --directory coordproof-1.2.0-browser/website
 ```
 
-Open <http://127.0.0.1:8000/app/?sample>. Expect one new, one resolved and two
-persistent pairs. The included `README.md` covers Windows and BCF exports.
+Open <http://127.0.0.1:8000/> and try the sample models. Expect one new, one
+resolved and two persistent pairs. The included `README.md` covers Windows and BCF exports.
 The hosted app follows `main` and can change between releases.
 
 ## Review the revision example
