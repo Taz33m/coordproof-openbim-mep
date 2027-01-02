@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
 import { unzipSync, strFromU8 } from 'fflate';
 import { serve } from '../serve.mjs';
+import { example } from '../../docs/app/envelope-example.js';
 import { complete, referenceScan } from '../../docs/app/step.js';
 
 function dangling(text, size = text.length) {
@@ -138,4 +139,34 @@ ENDSEC;\nEND-ISO`,
   const report = await compare(without(property));
   assert.equal(report.partial, false);
   assert.deepEqual(report.changes, clean.changes);
+});
+
+test('envelope review keeps every pair on a wall unverified when its opening is lost', async (t) => {
+  const server = await serve();
+  t.after(() => server.close());
+  const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(15000);
+  const revised = example(true);
+  const opening = revised.match(/\n#\d+=IFCOPENINGELEMENT[^\n]*/)[0];
+  for (const [text, statuses] of [
+    [revised, ['new', 'persistent', 'persistent', 'persistent']],
+    [revised.replace(opening, ''), ['unverified', 'unverified', 'unverified', 'unverified']],
+  ]) {
+    await page.goto(server.url + '?envelope');
+    await page.waitForSelector('body[data-ready]');
+    for (const [slot, source] of [example(false), text].entries())
+      await page.setInputFiles('#slot' + slot + ' input', {
+        name: slot + '.ifc',
+        mimeType: 'application/octet-stream',
+        buffer: Buffer.from(source, 'latin1'),
+      });
+    await page.click('#run');
+    await page.waitForSelector('#view canvas');
+    const pending = page.waitForEvent('download');
+    await page.click('#save');
+    const report = JSON.parse(await readFile(await (await pending).path(), 'utf8'));
+    assert.deepEqual(report.changes.map((row) => row.status).sort(), statuses);
+  }
 });

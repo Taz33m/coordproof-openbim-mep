@@ -202,18 +202,15 @@ const lostShape = (line, missing) =>
 
 // A wall is meshed solid when the record that describes its opening is lost.
 // A pipe through that opening would then look like a new clash.
-function excludeUncut(model, expected, excluded, missing) {
+function* lostOpenings(model, missing) {
   for (const index of lineIds(model, api.GetTypeCodeFromName('IFCRELVOIDSELEMENT'))) {
     const relation = api.GetLine(model, index);
-    const host = expected.get(relation?.RelatingBuildingElement?.value),
+    const host = relation?.RelatingBuildingElement?.value,
       opening = relation?.RelatedOpeningElement?.value;
     if (!host || !opening) continue;
     const line = api.GetRawLineData(model, opening)?.arguments ? api.GetLine(model, opening) : null;
     const lost = line ? lostShape(line, missing) : opening;
-    if (!lost) continue;
-    const expressId = relation.RelatingBuildingElement.value;
-    excluded.push({ id: host.id, type: host.type, expressId, missing: lost });
-    expected.delete(expressId);
+    if (lost) yield [host, lost];
   }
 }
 
@@ -286,8 +283,14 @@ function read(file, limits, filter, baseline, envelope) {
       ids.add(id);
       expected.set(index, { type, id, infill: true, parts: [], box: new Box3() });
     }
-    // Envelope review keeps such a host visible and marks it below instead.
-    if (missing && !envelope) excludeUncut(model, expected, integrity.excluded, missing);
+    for (const [host, lost] of missing ? lostOpenings(model, missing) : []) {
+      const item = expected.get(host) ?? groups.get(host);
+      if (!item) continue;
+      // Envelope review keeps the host visible. Its pairs stay unverified.
+      if (envelope) item.missingOpening = true;
+      else if (expected.delete(host))
+        integrity.excluded.push({ id: item.id, type: item.type, expressId: host, missing: lost });
+    }
     const openingHosts = new Map();
     for (const [index, host] of openings) {
       const panel = expected.get(host) ?? groups.get(host);
