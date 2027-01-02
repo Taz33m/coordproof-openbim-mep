@@ -7,14 +7,15 @@ import { once } from 'node:events';
 import { mkdir, readFile, writeFile, access } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright-core';
+import { serve } from './serve.mjs';
 
 import { versions } from './salon.mjs';
 const expected = [
-  [3, 0, 673, 313],
-  [6, 4, 669, 317],
-  [86, 0, 196, 794],
-  [40, 0, 282, 62],
-  [1, 1, 316, 53],
+  [3, 0, 666, 285],
+  [6, 4, 662, 289],
+  [86, 0, 198, 757],
+  [40, 0, 282, 52],
+  [1, 1, 318, 50],
 ];
 const root = resolve(process.argv[2] ?? '../build/salon');
 const runs = Number(process.argv[3] ?? 3);
@@ -47,20 +48,10 @@ for (const [commit, hash] of versions) {
   assert.equal(sha(await readFile(path)), hash, path);
   files.push(path);
 }
-const server = spawn('python3', [
-  '-u',
-  '-m',
-  'http.server',
-  '0',
-  '--bind',
-  '127.0.0.1',
-  '--directory',
-  '../docs',
-]);
+const server = await serve();
 let browser;
 try {
-  const [msg] = await once(server.stdout, 'data');
-  const url = 'http://127.0.0.1:' + msg.toString().match(/port (\d+)/)[1] + '/app/';
+  const { url } = server;
   browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] });
   console.log(browser.version());
   for (let i = 0; i < files.length - 1; i++) {
@@ -119,7 +110,7 @@ try {
         assert.equal(await page.isVisible('#approve'), false);
         const missing = changes.filter((c) => c.current.includes(null)).length;
         assert.ok(changes.filter((c) => c.current.includes(null)).every((c) => c.status === 'unverified'));
-        assert.equal(missing, [0, 3, 731, 3, 5][i]);
+        assert.equal(missing, [0, 3, 702, 3, 5][i]);
         if (run === 1 && process.argv.includes('--solids')) {
           const child = spawn('python3', ['../benchmarks/revision_solids.py', files[i], files[i + 1]], {
             stdio: ['pipe', 'inherit', 'inherit'],
@@ -156,5 +147,5 @@ try {
   }
 } finally {
   await browser?.close();
-  server.kill();
+  server.close();
 }

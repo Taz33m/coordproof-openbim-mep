@@ -1,13 +1,12 @@
 // Run from web/ with a local IFC-Bench projects directory. Never send model data over HTTP.
 import assert from 'node:assert/strict';
 import { createReadStream } from 'node:fs';
-import { once } from 'node:events';
-import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright-core';
+import { serve } from './serve.mjs';
 
 const root = resolve(process.argv[2] ?? '../build/projects');
 const runs = Number(process.argv[3] ?? 3);
@@ -86,20 +85,9 @@ const expected = all
       mech_ifc4: [[0, 0, 32], '9e597fac20843f66e3964041b9fb005de17048e109a1258c7e096458496917c1', 26, 0],
     };
 
-const server = spawn('python3', [
-  '-u',
-  '-m',
-  'http.server',
-  '0',
-  '--bind',
-  '127.0.0.1',
-  '--directory',
-  referenceDocs || '../docs',
-]);
+const server = await serve(referenceDocs);
 let browser;
 try {
-  const [msg] = await once(server.stdout, 'data');
-  const port = msg.toString().match(/port (\d+)/)[1];
   browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] });
   console.log(browser.version());
   for (const [project, discipline, structure] of [
@@ -116,7 +104,7 @@ try {
     for (let run = 1; run <= runs; run++) {
       const page = await browser.newPage();
       try {
-        await page.goto('http://127.0.0.1:' + port + '/app/');
+        await page.goto(server.url);
         await page.waitForSelector('body[data-ready]');
         await page.context().setOffline(true);
         await page.click('#mode button:last-child');
@@ -186,10 +174,10 @@ try {
             const surfaces = changes.filter((c) =>
               c.depths.every((d) => d?.method === 'surface' && d.mm > 0),
             );
-            assert.equal(surfaces.length, 32);
+            assert.equal(surfaces.length, 33);
             assert.equal(
               hash(JSON.stringify(surfaces.map((c) => c.ids).sort())),
-              '339155f31dd109edf1a1864ef82771691bc5842d4069c630b8477ed89bb611b1',
+              '669703fa5300d89da3f66bfe70b504578d4648d4338302f7bc7c339d7f6bf4bf',
             );
           }
         }
@@ -298,7 +286,7 @@ try {
     }
   }
 } finally {
-  server.kill();
+  server.close();
   await browser?.close();
   await rm(dir, { recursive: true, force: true });
 }

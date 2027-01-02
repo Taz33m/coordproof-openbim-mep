@@ -113,8 +113,8 @@ confirmed the 2,087 previously unmeasured overlaps. All agreed at the
 0.1 mm and 10 mm thresholds. These results apply to the pinned exports.
 
 [Five successive Salon Studios comparisons](benchmarks/README.md#successive-project-revisions)
-also exercise real changes in scope. In one revision, 731 pairs lost a current
-element. CoordProof marked all 731 **Unverified** and reported zero resolutions.
+also exercise real changes in scope. In one revision, 702 pairs lost a current
+element. CoordProof marked all 702 **Unverified** and reported zero resolutions.
 
 ## Self-host
 
@@ -127,8 +127,8 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory docs
 ```
 
 Open [127.0.0.1:8000/app/](http://127.0.0.1:8000/app/) in a browser with WebAssembly
-and WebGL 2. To skip Git or pin a version, download `coordproof-1.2.0-browser.zip`
-from the [release](https://github.com/Taz33m/coordproof-openbim-mep/releases/tag/v1.2.0). For confidential models, use a trusted local checkout.
+and WebGL 2. To skip Git or pin a version, download `coordproof-1.2.1-browser.zip`
+from the [release](https://github.com/Taz33m/coordproof-openbim-mep/releases/tag/v1.2.1). For confidential models, use a trusted local checkout.
 [Run the browser tests](web/README.md#development).
 
 ## Compare reports without installing

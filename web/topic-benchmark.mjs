@@ -1,11 +1,10 @@
 // Run from web/. The downloader only requests the public, pinned benchmark data.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { spawn } from 'node:child_process';
-import { once } from 'node:events';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright-core';
+import { serve } from './serve.mjs';
 
 const root = resolve(process.argv[2] ?? '../build/bcf');
 const runs = Number(process.argv[3] ?? 3);
@@ -87,20 +86,10 @@ for (const [name, url] of urls) {
     await writeFile(path, bytes, { flag: 'wx' });
   }
 }
-const server = spawn('python3', [
-  '-u',
-  '-m',
-  'http.server',
-  '0',
-  '--bind',
-  '127.0.0.1',
-  '--directory',
-  '../docs',
-]);
+const server = await serve();
 let browser;
 try {
-  const [line] = await once(server.stdout, 'data');
-  const url = 'http://127.0.0.1:' + line.toString().match(/port (\d+)/)[1] + '/app/bcf.html';
+  const url = server.url + 'bcf.html';
   browser = await chromium.launch({ channel: 'chrome' });
   console.log(browser.version());
   for (const [a, b, expected] of cases) {
@@ -166,5 +155,5 @@ try {
   }
 } finally {
   await browser?.close();
-  server.kill();
+  server.close();
 }
