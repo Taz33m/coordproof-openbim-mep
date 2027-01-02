@@ -15,16 +15,23 @@ function crc32(bytes) {
   for (const byte of bytes) crc = crcTable[(crc ^ byte) & 255] ^ (crc >>> 8);
   return ~crc >>> 0;
 }
-// Stored sums in directory order. Large ZIP64 directories have none here.
+// Stored sums in directory order. Locate the directory the way fflate does,
+// including ZIP64, so that both read the same entries.
 function checksums(bytes) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let end = bytes.length - 22;
   while (end >= 0 && view.getUint32(end, true) !== 0x06054b50) end--;
   if (end < 0) throw damaged();
-  const sums = [],
-    count = view.getUint16(end + 10, true);
-  let offset = view.getUint32(end + 16, true);
-  if (count === 0xffff || offset === 0xffffffff) return sums;
+  const sums = [];
+  let count = view.getUint16(end + 8, true),
+    offset = view.getUint32(end + 16, true);
+  if (end >= 20 && view.getUint32(end - 20, true) === 0x07064b50) {
+    const wide = Number(view.getBigUint64(end - 12, true));
+    if (view.getUint32(wide, true) === 0x06064b50) {
+      count = view.getUint32(wide + 32, true);
+      offset = Number(view.getBigUint64(wide + 48, true));
+    }
+  }
   for (let i = 0; i < count; i++) {
     if (offset + 46 > end || view.getUint32(offset, true) !== 0x02014b50) throw damaged();
     sums.push(view.getUint32(offset + 16, true));
@@ -36,14 +43,15 @@ function checksums(bytes) {
 
 export function unpack(bytes, { include, entries = maxEntries, listed = [] } = {}) {
   const names = new Set(),
-    sums = checksums(bytes),
     expected = new Map();
   let size = 0,
     index = 0,
+    sums,
     refused,
     files;
   const refuse = (message) => (refused = Error(message));
   try {
+    sums = checksums(bytes);
     files = unzipSync(bytes, {
       filter(entry) {
         const { name, originalSize } = entry,
@@ -73,7 +81,7 @@ export function unpack(bytes, { include, entries = maxEntries, listed = [] } = {
   } catch {
     throw refused ?? damaged();
   }
-  for (const [name, sum] of expected) if (sum !== undefined && crc32(files[name]) !== sum) throw damaged();
+  for (const [name, sum] of expected) if (crc32(files[name]) !== sum) throw damaged();
   return files;
 }
 

@@ -92,6 +92,34 @@ function corrupt(zip, text) {
   stored[at] ^= 1;
   return stored;
 }
+// The same archive with its directory located by ZIP64 records.
+function zip64(zip) {
+  const end = zip.length - 22,
+    count = zip.readUInt16LE(end + 10),
+    offset = zip.readUInt32LE(end + 16);
+  const wide = Buffer.alloc(76);
+  wide.writeUInt32LE(0x06064b50, 0);
+  wide.writeBigUInt64LE(44n, 4);
+  wide.writeBigUInt64LE(BigInt(count), 24);
+  wide.writeBigUInt64LE(BigInt(count), 32);
+  wide.writeBigUInt64LE(BigInt(zip.readUInt32LE(end + 12)), 40);
+  wide.writeBigUInt64LE(BigInt(offset), 48);
+  wide.writeUInt32LE(0x07064b50, 56);
+  wide.writeBigUInt64LE(BigInt(end), 64);
+  wide.writeUInt32LE(1, 72);
+  const tail = Buffer.from(zip.subarray(end));
+  tail.writeUInt16LE(0xffff, 8);
+  tail.writeUInt16LE(0xffff, 10);
+  tail.writeUInt32LE(0xffffffff, 16);
+  return Buffer.concat([zip.subarray(0, end), wide, tail]);
+}
+const withFolder = (name) =>
+  Buffer.from(
+    zipSync({
+      ...bytesOf({ 'bcf.version': '<Version VersionId="2.1"/>', ...entry(0, markup(0)) }),
+      [name]: new Uint8Array(),
+    }),
+  );
 const bytesOf = (files) => Object.fromEntries(Object.entries(files).map(([k, v]) => [k, strToU8(v)]));
 test('offline BCF review across versions, metadata changes, filtered CSV, full JSON and invalid exports', async (t) => {
   const server = await serve();
@@ -187,6 +215,8 @@ test('offline BCF review across versions, metadata changes, filtered CSV, full J
     [corrupt(archive(entry(0, markup(0))), 'Duct'), /archive is damaged/],
     [archive(entry(0, markup(0))).subarray(0, 300), /archive is damaged/],
     [Buffer.from('not a zip'), /archive is damaged/],
+    [corrupt(zip64(archive(entry(0, markup(0))))), /archive is damaged/],
+    [withFolder(guid(1) + '/'), /no markup.bcf.*000000000001/],
     [archive({ ...entry(0, markup(0)), [guid(1) + '/viewpoint.bcfv']: 'x' }), /no markup.bcf.*000000000001/],
     [
       Buffer.from(
@@ -204,6 +234,11 @@ test('offline BCF review across versions, metadata changes, filtered CSV, full J
     assert.match(await page.textContent('#notice'), expected);
     assert.ok(await page.isHidden('#results'));
   }
+  await choose('current', zip64(archive(entry(0, markup(0)))));
+  await page.click('#run');
+  await page.waitForSelector('#results:visible');
+  await page.click('#reset');
+  await choose('baseline', base);
   // XML allows UTF-16 with a byte order mark. Some Windows tools write it.
   for (const swap of [false, true]) {
     const utf16 = Buffer.from('\uFEFF' + markup(0, '<AssignedTo>Zo\u00eb</AssignedTo>'), 'utf16le');
